@@ -67,6 +67,17 @@ async function start() {
   requestPersist();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch((e) => console.warn('service worker', e));
+    // 新版裝好後自動重新載入；正在記錄或抽牌時先不打斷，回到其他頁面再換
+    const hadController = !!navigator.serviceWorker.controller;
+    let pending = false;
+    const busyRoute = () => /^#\/(new|edit|draw)/.test(location.hash);
+    const reloadWhenSafe = () => { if (pending && !busyRoute()) location.reload(); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || pending) return;
+      pending = true;
+      reloadWhenSafe();
+    });
+    window.addEventListener('hashchange', reloadWhenSafe);
   }
 }
 
