@@ -210,7 +210,7 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.6; }
 .edit-card .tcard { width: 38px; }
 .edit-card .info { flex: 1; min-width: 0; }
 .edit-card .info .n { font-size: 15px; }
-.edit-card .info input { width: 100%; border: 0; border-bottom: 1px dashed var(--divider); background: transparent; font-size: 13px; padding: 2px 0; color: var(--ink2); outline: none; }
+.edit-card .info input { width: 100%; border: 0; border-bottom: 1px dashed var(--divider); background: transparent; font-size: 16px; padding: 2px 0; color: var(--ink2); outline: none; }
 .edit-card .rvbtn { border: 1px solid var(--divider); background: #fff; border-radius: 8px; padding: 4px 8px; font-size: 13px; cursor: pointer; color: var(--ink2); }
 .edit-card .rvbtn.on { background: var(--teal); color: #fff; border-color: var(--teal); }
 .edit-card .x { border: 0; background: none; color: var(--ink2); font-size: 18px; cursor: pointer; padding: 4px; }
@@ -266,3 +266,7 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.6; }
 
 /* 搜尋框只用自己的清除鈕，不要瀏覽器內建的 */
 input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+
+/* 不要讓畫面被放大：點兩下、捏合都不縮放（抽牌畫面整個由程式處理手勢） */
+html, body { touch-action: manipulation; }
+.draw-wrap, .draw-wrap * { touch-action: none; }

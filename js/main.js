@@ -15,6 +15,22 @@ const routes = [
   [/^\/settings$/, 'settings', () => import('./views/settings.js')],
 ];
 
+// 不讓頁面被放大。iOS 的 Safari 不理會 user-scalable=no，所以把捏合手勢擋掉；
+// 萬一還是放大了，換畫面時把縮放拉回 1。
+for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+  document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+}
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+export function resetZoom() {
+  const vv = window.visualViewport;
+  if (!vv || vv.scale <= 1.01) return;
+  const meta = document.querySelector('meta[name=viewport]');
+  const content = meta.getAttribute('content');
+  meta.setAttribute('content', content.replace('maximum-scale=1', 'maximum-scale=1.0001'));
+  requestAnimationFrame(() => meta.setAttribute('content', content));
+}
+window.visualViewport?.addEventListener('resize', () => { if (window.visualViewport.scale > 1.01) setTimeout(resetZoom, 400); });
+
 const view = document.getElementById('view');
 let cleanup = null;
 let renderToken = 0;
@@ -25,6 +41,7 @@ async function render() {
   const path = decodeURIComponent(location.hash.replace(/^#/, '')) || '/';
   if (currentPath) scrollMemory.set(currentPath, window.scrollY);
   currentPath = path;
+  resetZoom();
   track(path);
   const token = ++renderToken;
   const match = routes.find(([re]) => re.test(path)) || routes[0];
