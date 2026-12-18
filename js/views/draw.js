@@ -5,7 +5,7 @@ import { h, openSheet, confirmSheet, toast } from '../util.js';
 import { loadDeck, DrawSession } from '../shuffle.js';
 import { newEntry } from '../model.js';
 import { setPending } from '../draft.js';
-import { go } from '../nav.js';
+import { go, back } from '../nav.js';
 
 const PREF = 'tarot-draw-pref';
 const loadPref = () => { try { return { count: 3, bottom: true, ...JSON.parse(localStorage.getItem(PREF) || '{}') }; } catch { return { count: 3, bottom: true }; } };
@@ -48,7 +48,7 @@ export async function render(root) {
     }
 
     root.replaceChildren(
-      h('div', { class: 'navbar' }, h('button', { class: 'nb', onclick: () => history.length > 1 ? history.back() : go('/', { replace: true }) }, '取消'), h('div', { class: 'title' }, 'app 抽牌'), h('span', { class: 'nb' })),
+      h('div', { class: 'navbar' }, h('button', { class: 'nb', onclick: () => back('/') }, '取消'), h('div', { class: 'title' }, 'app 抽牌'), h('span', { class: 'nb' })),
       h('div', { class: 'stack', style: { gap: '16px', paddingTop: '8px' } },
         h('div', { class: 'field' }, h('label', {}, '問題'), q),
         h('div', { class: 'field' }, h('label', {}, '抽幾張'), countSeg, spreadLine),
@@ -388,7 +388,8 @@ function startTable(root, session, question) {
     if (selectedIndex == null) return;
     const pos = session.nextPosition;
     if (!pos) return;
-    session.draw(selectedIndex, pos.index);
+    const d = session.draw(selectedIndex, pos.index);
+    if (d) ensureFront(vOf(d.card)); // 先載入牌面，翻牌時才不會空白
     selectedIndex = null;
     placeDrawn();
     fanOut();

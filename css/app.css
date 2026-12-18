@@ -241,7 +241,7 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.6; }
 .facts dd { margin: 0; }
 
 /* 抽牌 */
-.draw-wrap { position: fixed; inset: 0; display: flex; flex-direction: column; background: linear-gradient(#FFFFFF, #F8F3F1); }
+.draw-wrap { position: fixed; inset: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; display: flex; flex-direction: column; background: linear-gradient(#FFFFFF, #F8F3F1); }
 .draw-wrap .navbar { margin: 0; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .draw-stage { position: relative; flex: 1; min-height: 0; }
 .draw-stage canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; touch-action: none; display: block; }

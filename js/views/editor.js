@@ -354,7 +354,8 @@ export async function render(root, params, path) {
     }
     dirty = false;
     toast('已存進日記');
-    go(`/entry/${entry.id}`, { replace: true });
+    if (isNew) go(`/entry/${entry.id}`, { replace: true });
+    else back(`/entry/${entry.id}`);
   }
 
   async function cancel() {
