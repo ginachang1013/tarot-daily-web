@@ -1,6 +1,6 @@
 // 選牌面板：內建 78 張塔羅、或其他牌卡（只記牌組和牌名）
 import { CARDS, SUITS, KNOWN_OTHER_DECKS, cardThumb } from './cards.js';
-import { h, openSheet } from './util.js';
+import { h, openSheet, fill } from './util.js';
 
 /** 選一張塔羅牌。exclude：已經用掉的牌 ID（一副牌不會有兩張一樣的） */
 export function pickTarot({ title = '選牌', exclude = new Set() } = {}) {
@@ -11,7 +11,7 @@ export function pickTarot({ title = '選牌', exclude = new Set() } = {}) {
       const searchInput = h('input', { type: 'search', placeholder: '搜尋牌名（中英文都可以）' });
       const drawGrid = () => {
         const q = searchInput.value.trim().toLowerCase();
-        grid.replaceChildren();
+        fill(grid, );
         for (const s of SUITS) {
           const cs = CARDS.filter((c) => (c.arcana === 'major' ? 'major' : c.suit) === s.id)
             .filter((c) => !q || c.nameZh.includes(q) || c.nameEn.toLowerCase().includes(q));

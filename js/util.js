@@ -17,6 +17,12 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+/** 跟 el.append 一樣，但會略過 null／false */
+export function add(el, ...children) { append(el, children); return el; }
+
+/** 跟 el.replaceChildren 一樣，但會略過 null／false */
+export function fill(el, ...children) { el.replaceChildren(); append(el, children); return el; }
+
 function append(el, children) {
   for (const c of children) {
     if (c === null || c === undefined || c === false) continue;

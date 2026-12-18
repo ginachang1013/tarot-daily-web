@@ -263,3 +263,6 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.6; }
 .dom-card { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 50% 50%; border-radius: 4%; box-shadow: 0 0.5px 1.5px rgba(74,68,70,0.25); background: #EFE6E3; }
 .dom-card img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
 .dom-card img.front { transform: scaleX(-1); }
+
+/* 搜尋框只用自己的清除鈕，不要瀏覽器內建的 */
+input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }

@@ -1,7 +1,7 @@
 // app 抽牌：問題與張數 → 3D 洗牌 → 切牌 → 扇形攤牌選牌 → 翻牌 → 底牌 → 存進日記
 import * as THREE from '../../vendor/three.module.js';
 import { card, cardName, cardImage, BACK_IMAGE, SPREADS, freeSpread, spreadById, RWS } from '../cards.js';
-import { h, openSheet, confirmSheet, toast } from '../util.js';
+import { h, openSheet, confirmSheet, toast, fill } from '../util.js';
 import { loadDeck, DrawSession } from '../shuffle.js';
 import { newEntry } from '../model.js';
 import { setPending } from '../draft.js';
@@ -25,14 +25,14 @@ export async function render(root) {
     q.value = setup.question;
     q.addEventListener('input', () => { setup.question = q.value; });
     const countSeg = h('div', { class: 'seg' });
-    const drawCount = () => countSeg.replaceChildren(...[1, 2, 3].map((n) => h('button', {
+    const drawCount = () => fill(countSeg, ...[1, 2, 3].map((n) => h('button', {
       class: !setup.spreadID && setup.count === n ? 'on' : '', onclick: () => { setup.count = n; setup.spreadID = null; drawCount(); drawSpreadLine(); },
     }, `${n} 張`)));
     drawCount();
     const spreadLine = h('div');
     const drawSpreadLine = () => {
       const sp = setup.spreadID ? spreadById(setup.spreadID) : null;
-      spreadLine.replaceChildren(sp
+      fill(spreadLine, sp
         ? h('div', { class: 'row' }, h('span', { class: 'small' }, `目前使用牌陣：${sp.name}（${sp.positions.length} 張）`), h('span', { class: 'spacer' }),
           h('button', { class: 'btn small ghost', onclick: () => { setup.spreadID = null; drawCount(); drawSpreadLine(); } }, '不用牌陣'))
         : h('button', { class: 'btn small ghost', style: { paddingLeft: 0 }, onclick: chooseSpread }, '改用牌陣（三張牌陣、二擇一、凱爾特十字）'));
@@ -47,7 +47,7 @@ export async function render(root) {
           h('span', {}, h('div', { class: 't' }, s.name), h('div', { class: 'd' }, `${s.summary}・${s.positions.map((p) => p.name).join('、')}`))))));
     }
 
-    root.replaceChildren(
+    fill(root, 
       h('div', { class: 'navbar' }, h('button', { class: 'nb', onclick: () => back('/') }, '取消'), h('div', { class: 'title' }, 'app 抽牌'), h('span', { class: 'nb' })),
       h('div', { class: 'stack', style: { gap: '16px', paddingTop: '8px' } },
         h('div', { class: 'field' }, h('label', {}, '問題'), q),
@@ -98,7 +98,7 @@ function startTable(root, session, question) {
   const wrap = h('div', { class: 'draw-wrap' },
     h('div', { class: 'navbar' }, h('button', { class: 'nb', onclick: discard }, '放棄'), h('div', { class: 'title' }, question || '今日指引'), h('span', { class: 'nb' })),
     canvasHost, hint, controls);
-  root.replaceChildren(wrap);
+  fill(root, wrap);
 
   // three.js
   // 有 WebGL 用 three.js 畫；沒有（或建立失敗）就用一般網頁元素照同樣的位置排牌
@@ -238,7 +238,7 @@ function startTable(root, session, question) {
   // 位置標籤（HTML 疊在畫面上）
   const labels = [];
   function setLabels(list) {
-    labelLayer.replaceChildren();
+    fill(labelLayer, );
     labels.length = 0;
     for (const l of list) {
       const el = h('div', { style: { position: 'absolute', transform: 'translate(-50%, -100%)', fontSize: '12px', color: 'var(--ink2)', whiteSpace: 'nowrap', fontFamily: 'var(--serif)' } }, l.text);
@@ -539,7 +539,7 @@ function startTable(root, session, question) {
       }), b && bottomShown ? h('div', {}, h('span', { class: 'muted' }, '底牌：'), card(b.id).nameZh, b.isReversed ? h('span', { style: { color: 'var(--teal)' } }, '（逆位）') : '') : null));
       parts.push(h('button', { class: 'btn primary block', disabled: session.includeBottom && !bottomShown ? true : null, onclick: finish }, '下一步：問 Claude、存進日記'));
     }
-    controls.replaceChildren(...parts);
+    fill(controls, ...parts);
   }
 
   async function toCut() {
@@ -639,5 +639,5 @@ class DomRenderer {
       st.transform = `translate(${a.x - cw / 2}px, ${a.y - ch / 2}px) rotate(${-v.outer.rotation.y}rad) scaleX(${Math.abs(cos) < 0.02 ? 0.02 : cos})`;
     }
   }
-  dispose() { this.domElement.replaceChildren(); this.cards = []; }
+  dispose() { fill(this.domElement, ); this.cards = []; }
 }

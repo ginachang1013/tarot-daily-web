@@ -1,7 +1,7 @@
 // 牌庫：78 張牌的牌義與故事，以及每張牌在日記裡出現過幾次
 import { CARDS, SUITS, card, cardThumb, OTHER } from '../cards.js';
 import { allEntries } from '../db.js';
-import { h, fmtDate } from '../util.js';
+import { h, add, fmtDate, fill } from '../util.js';
 import { displayDate, heading } from '../model.js';
 import { back } from '../nav.js';
 
@@ -30,9 +30,9 @@ export async function render(root, params, path) {
   const grid = h('div', { class: 'lib-grid' });
   const seg = h('div', { class: 'seg' });
   const draw = () => {
-    seg.replaceChildren(...SUITS.map((s) => h('button', { class: suitFilter === s.id ? 'on' : '', onclick: () => { suitFilter = s.id; draw(); } }, s.name)));
+    fill(seg, ...SUITS.map((s) => h('button', { class: suitFilter === s.id ? 'on' : '', onclick: () => { suitFilter = s.id; draw(); } }, s.name)));
     const list = CARDS.filter((c) => (c.arcana === 'major' ? 'major' : c.suit) === suitFilter);
-    grid.replaceChildren(...list.map((c) => {
+    fill(grid, ...list.map((c) => {
       const n = used.get(c.id)?.length || 0;
       return h('a', { href: `#/card/${c.id}` }, cardThumb({ deckID: 'rws', cardID: c.id }), c.nameZh, n ? h('span', { class: 'cnt' }, `出現過 ${n} 次`) : h('span', { class: 'cnt' }, ' '));
     }));
@@ -52,7 +52,7 @@ function renderCard(root, id, used) {
   if (c.numerology) facts.push(['數字', c.numerology]);
   const reversedCount = list.filter((x) => x.reversed).length;
 
-  root.append(nav,
+  add(root, nav,
     h('div', { class: 'card-hero' }, cardThumb({ deckID: 'rws', cardID: id })),
     h('div', { class: 'center' }, h('h2', { style: { margin: '0', fontSize: '24px' } }, c.nameZh), h('div', { class: 'muted small' }, c.nameEn)),
     h('div', { class: 'section-title' }, '正位'),

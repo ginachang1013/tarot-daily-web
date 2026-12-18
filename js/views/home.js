@@ -1,7 +1,7 @@
 // 日記首頁：時間軸（月相節點）、月曆（單月／全年）、年度問題
 import { allEntries, onChange } from '../db.js';
 import { cardThumb, card, cardName, SUITS, CARDS } from '../cards.js';
-import { h, ymd, pad, fmtMonth, weekdayName, openSheet, debounce } from '../util.js';
+import { h, ymd, pad, fmtMonth, weekdayName, openSheet, debounce, fill } from '../util.js';
 import { displayDate, heading, cardNamesLine, thumbCard, isYearly, matchesSearch, SOURCE_LABEL } from '../model.js';
 import { moonSVG, moonName, nightOf } from '../moon.js';
 import { go } from '../nav.js';
@@ -19,7 +19,7 @@ export async function render(root) {
 
   const seg = h('div', { class: 'seg', role: 'tablist' });
   const modes = [['timeline', '時間軸'], ['calendar', '月曆'], ['yearly', '年度']];
-  const drawSeg = () => seg.replaceChildren(...modes.map(([k, t]) => h('button', {
+  const drawSeg = () => fill(seg, ...modes.map(([k, t]) => h('button', {
     class: ui.mode === k ? 'on' : '', role: 'tab', 'aria-selected': String(ui.mode === k),
     onclick: () => { ui.mode = k; drawSeg(); draw(); },
   }, t)));
@@ -55,7 +55,7 @@ export async function render(root) {
     } else {
       list.push(h('button', { class: 'chip', onclick: pickCardFilter }, '依牌篩選…'));
     }
-    chips.replaceChildren(...list);
+    fill(chips, ...list);
   }
 
   function pickCardFilter() {
@@ -79,20 +79,20 @@ export async function render(root) {
     drawChips();
     const list = filtered();
     if (!entries.length) {
-      body.replaceChildren(h('div', { class: 'empty' },
+      fill(body, h('div', { class: 'empty' },
         h('p', {}, '還沒有紀錄。'),
         h('p', { class: 'small' }, '按右下角＋記錄一次占卜，或到「設定」匯入備份檔。')));
       return;
     }
     if (ui.mode === 'calendar') return drawCalendar(list);
     if (ui.mode === 'yearly') return drawYearly(list);
-    body.replaceChildren(...timeline(list));
+    fill(body, ...timeline(list));
   }
 
   function drawYearly(list) {
     const yearly = list.filter(isYearly);
     if (!yearly.length) {
-      body.replaceChildren(h('div', { class: 'empty' }, h('p', {}, '沒有年度問題。'),
+      fill(body, h('div', { class: 'empty' }, h('p', {}, '沒有年度問題。'),
         h('p', { class: 'small' }, '問題裡有「今年」「明年」「年度」「代表牌」「流年」或「20xx 年」的占卜會列在這裡；也可以在紀錄右上角的「⋯」手動加入。')));
       return;
     }
@@ -107,7 +107,7 @@ export async function render(root) {
       out.push(h('div', { class: 'timeline-month' }, `${y} 年`, h('span', { class: 'muted small' }, `　${es.length} 則`)));
       out.push(h('div', { class: 'day-entries' }, ...es.map((e) => entryRow(e, { showDate: true }))));
     }
-    body.replaceChildren(...out);
+    fill(body, ...out);
   }
 
   function drawCalendar(list) {
@@ -150,7 +150,7 @@ export async function render(root) {
           },
         }, h('div', { class: 'mt' }, `${mi + 1} 月`, count ? h('span', {}, `${count} 次`) : null), h('div', { class: 'mg' }, ...cells)));
       }
-      body.replaceChildren(head, grid);
+      fill(body, head, grid);
       return;
     }
     const head = h('div', { class: 'cal-head' },
@@ -171,7 +171,7 @@ export async function render(root) {
     const below = ui.selDay
       ? (dayList.length ? h('div', { class: 'day-entries', style: { marginTop: '14px' } }, ...dayList.map((e) => entryRow(e))) : h('div', { class: 'empty' }, '這天沒有紀錄。'))
       : h('div', { class: 'muted small center', style: { marginTop: '14px' } }, '點有顏色的日子看當天的紀錄；點月份可以看全年。');
-    body.replaceChildren(head, grid, below);
+    fill(body, head, grid, below);
   }
 
   const unsub = onChange(async () => { entries = await allEntries(); draw(); });

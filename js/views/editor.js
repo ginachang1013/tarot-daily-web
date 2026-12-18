@@ -1,7 +1,7 @@
 // 記錄畫面：記錄實體占卜、app 抽牌後存檔、寫日記、編輯舊紀錄
 import { getEntry, getPhotos, saveEntry } from '../db.js';
 import { cardThumb, cardName, card, OTHER, RWS, TAG_PRESETS, FREE_PREFIX, spreadById } from '../cards.js';
-import { h, toLocalInput, openSheet, confirmSheet, toast, copyText, lightbox } from '../util.js';
+import { h, add, toLocalInput, openSheet, confirmSheet, toast, copyText, lightbox, fill } from '../util.js';
 import { newEntry, sortedCards } from '../model.js';
 import { physicalPrompt, appDrawPrompt, parseReply, MARKER } from '../reply.js';
 import { renderMarkdown } from '../markdown.js';
@@ -131,6 +131,14 @@ export async function render(root, params, path) {
       if (p.title) entry.title = p.title;
       if (p.summary) entry.summary = p.summary;
       if (p.tags.length) entry.tags = [...new Set([...entry.tags, ...p.tags])];
+      if (cardsLocked) {
+        // app 抽的牌不能換，但回覆裡寫的位置標籤（過去、現在…）可以補上
+        const mains = r.cards.filter((c) => c.role === 'main').sort((a, b) => a.positionIndex - b.positionIndex);
+        p.cards.forEach(({ card: c, label }, i) => {
+          const m = mains[i];
+          if (m && label && !m.positionName && m.cardID === c.cardID) m.positionName = label;
+        });
+      }
       if (!cardsLocked && (p.cards.length || p.bottom || p.others.length)) {
         const hasCards = r.cards.length > 0;
         const replace = !hasCards || await confirmSheet({ title: '用回覆裡的牌取代目前的牌？', message: '回覆裡列的牌跟目前選的牌會換成同一組。', ok: '取代', cancel: '保留目前的牌' });
@@ -147,7 +155,7 @@ export async function render(root, params, path) {
     markDirty();
     // 重畫整個表單，讓自動帶入的欄位顯示出來
     rerenderFields();
-    parseStatus.replaceChildren(
+    fill(parseStatus, 
       h('div', { class: 'ok', style: { marginTop: '8px' } }, `已讀取 ${text.trim().length} 字`),
       !p.hasDataBlock ? h('div', { class: 'warn', style: { marginTop: '6px' } }, `回覆裡沒有找到${MARKER}區塊。整段已存成解析，問題、牌和標籤請在下面手動補。`) : null,
       p.unrecognized.length ? h('div', { class: 'warn', style: { marginTop: '6px' } }, `有認不出來的牌名：${p.unrecognized.join('、')}。已先存成文字卡，可以在「牌」修改。`) : null);
@@ -159,13 +167,13 @@ export async function render(root, params, path) {
     const y = window.scrollY;
     const fresh = page.cloneNode(false);
     page.replaceWith(fresh);
-    root.replaceChildren(nav, fresh);
+    fill(root, nav, fresh);
     pageRebuild(fresh);
     window.scrollTo(0, y);
   }
 
   function pageRebuild(container) {
-    container.append(steps, mode === 'physical' ? photoBox : null, h('div', { class: 'section-title', style: { margin: '10px 4px 0' } }, '紀錄內容'),
+    add(container, steps, mode === 'physical' ? photoBox : null, h('div', { class: 'section-title', style: { margin: '10px 4px 0' } }, '紀錄內容'),
       questionField(), dateField(), field('牌', cardsBox), field('解析', analysisBox),
       field('一句話的重點', textInput(entry.summary, '可留空', (v) => { entry.summary = v; })),
       field('標題', textInput(entry.title, '可留空，例如：換工作的時機', (v) => { entry.title = v; })),
@@ -200,7 +208,7 @@ export async function render(root, params, path) {
       drawPhotos();
       toast('照片已加入');
     });
-    photoBox.replaceChildren(
+    fill(photoBox, 
       stepCard(3, '照片', '可以選多張，例如牌的照片加上 Claude 對話的截圖。占卜時間會用第一張照片的拍攝時間。',
         h('div', { class: 'photo-strip' },
           ...urls.map((u, i) => h('div', { class: 'ph' }, h('img', { src: u, alt: '照片', onclick: () => lightbox(u) }),
@@ -266,7 +274,7 @@ export async function render(root, params, path) {
         r.cards.push({ positionIndex: r.cards.filter((c) => c.role === 'other').length + 1, positionName: '', positionMeaning: '', role: 'other', deckID: OTHER, deckName: o.deckName, cardID: '', customName: o.customName, subtitle: o.subtitle, isReversed: false });
         markDirty(); drawCards();
       } }, '＋ 其他牌卡'));
-    cardsBox.replaceChildren(h('div', { class: 'edit-cards' },
+    fill(cardsBox, h('div', { class: 'edit-cards' },
       rows.length ? rows : h('div', { class: 'muted small' }, '還沒有牌。貼上回覆會自動帶入，也可以自己選。'),
       addRow,
       cardsLocked ? h('div', { class: 'muted small' }, 'app 抽到的牌已經鎖定，不能修改。') : null));
@@ -275,11 +283,11 @@ export async function render(root, params, path) {
   function drawAnalysis() {
     const a = r.analysis || '';
     if (!a.trim()) {
-      analysisBox.replaceChildren(h('div', { class: 'muted small' }, '貼上回覆後會出現在這裡。'),
+      fill(analysisBox, h('div', { class: 'muted small' }, '貼上回覆後會出現在這裡。'),
         h('button', { class: 'btn small', style: { marginTop: '6px' }, onclick: editAnalysis }, '自己寫'));
       return;
     }
-    analysisBox.replaceChildren(h('div', { class: 'panel' },
+    fill(analysisBox, h('div', { class: 'panel' },
       h('div', { class: 'md', style: { maxHeight: '160px', overflow: 'hidden', maskImage: 'linear-gradient(#000 70%, transparent)', WebkitMaskImage: 'linear-gradient(#000 70%, transparent)' }, html: renderMarkdown(a) }),
       h('div', { class: 'row', style: { marginTop: '8px' } },
         h('span', { class: 'muted small' }, `${a.length} 字`), h('span', { class: 'spacer' }),
@@ -312,7 +320,7 @@ export async function render(root, params, path) {
         const name = (prompt('新標籤') || '').trim();
         if (name && !entry.tags.includes(name)) { entry.tags.push(name); markDirty(); drawTags(); }
       } }, '＋ 新標籤');
-      box.replaceChildren(h('div', { class: 'chips' }, ...[...used].map((t) => h('button', {
+      fill(box, h('div', { class: 'chips' }, ...[...used].map((t) => h('button', {
         class: 'chip' + (entry.tags.includes(t) ? ' on' : ''),
         onclick: () => { entry.tags = entry.tags.includes(t) ? entry.tags.filter((x) => x !== t) : [...entry.tags, t]; markDirty(); drawTags(); },
       }, t)), add));

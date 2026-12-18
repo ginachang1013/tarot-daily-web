@@ -1,7 +1,7 @@
 // 紀錄詳情：照片 → 牌（標籤在上）→ 重點框 → 解析／我的補充／後來 分頁
 import { getEntry, getPhotos, saveEntry, deleteEntry, onChange } from '../db.js';
 import { cardThumb, cardName, card, OTHER } from '../cards.js';
-import { h, fmtDateTime, openSheet, confirmSheet, toast, lightbox } from '../util.js';
+import { h, fmtDateTime, openSheet, confirmSheet, toast, lightbox, fill } from '../util.js';
 import { displayDate, heading, sortedCards, cardLabel, outcomeText, isYearly, yearlyByText, SOURCE_LABEL } from '../model.js';
 import { renderMarkdown, splitKeyPoint } from '../markdown.js';
 import { go, back } from '../nav.js';
@@ -50,8 +50,8 @@ export async function render(root, [id]) {
       const seg = h('div', { class: 'seg', role: 'tablist', style: { marginTop: '14px' } });
       const show = (k) => {
         lastTab = k;
-        seg.replaceChildren(...tabs.map(([key, t]) => h('button', { class: lastTab === key ? 'on' : '', role: 'tab', id: 'detailTab-' + key, onclick: () => show(key) }, t)));
-        pane.replaceChildren(...tabContent(k, rest));
+        fill(seg, ...tabs.map(([key, t]) => h('button', { class: lastTab === key ? 'on' : '', role: 'tab', id: 'detailTab-' + key, onclick: () => show(key) }, t)));
+        fill(pane, ...tabContent(k, rest));
       };
       show(lastTab);
       parts.push(seg, pane);
@@ -60,7 +60,7 @@ export async function render(root, [id]) {
     }
 
     if (entry.tags?.length) parts.push(h('div', { class: 'chips', style: { marginTop: '8px' } }, ...entry.tags.map((t) => h('span', { class: 'chip tag' }, t))));
-    page.replaceChildren(...parts);
+    fill(page, ...parts);
   }
 
   function tabContent(k, rest) {
