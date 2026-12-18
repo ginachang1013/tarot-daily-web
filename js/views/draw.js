@@ -101,9 +101,16 @@ function startTable(root, session, question) {
   root.replaceChildren(wrap);
 
   // three.js
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // 有 WebGL 用 three.js 畫；沒有（或建立失敗）就用一般網頁元素照同樣的位置排牌
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+  } catch (err) {
+    console.warn('改用平面模式', err);
+    renderer = new DomRenderer();
+  }
   canvasHost.prepend(renderer.domElement);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 200);
@@ -143,6 +150,7 @@ function startTable(root, session, question) {
     back.userData.v = v;
     front.userData.v = v;
     visuals.set(c.id, v);
+    renderer.addCard?.(v);
   }
   const vOf = (c) => visuals.get(c.id);
 
@@ -585,4 +593,51 @@ function startTable(root, session, question) {
     for (const m of frontMats.values()) { m.map?.dispose(); m.dispose(); }
     document.body.classList.remove('fullscreen');
   };
+}
+
+
+/** 沒有 WebGL 時的替代畫法：每張牌是一個網頁元素，用同一台相機換算位置 */
+class DomRenderer {
+  constructor() {
+    this.domElement = h('div', { class: 'dom-table' });
+    this.cards = [];
+    this.w = 1; this.h = 1;
+    this._a = new THREE.Vector3(); this._b = new THREE.Vector3();
+  }
+  setSize(w, hh) { this.w = w; this.h = hh; }
+  addCard(v) {
+    const back = h('img', { src: BACK_IMAGE, alt: '', draggable: 'false' });
+    const front = h('img', { class: 'front', alt: '', draggable: 'false' });
+    const el = h('div', { class: 'dom-card' }, back, front);
+    this.domElement.append(el);
+    this.cards.push({ v, el, back, front, src: '' });
+  }
+  render(scene, camera) {
+    scene.updateMatrixWorld();
+    const { w, h: hh } = this;
+    const toScreen = (p) => { p.project(camera); return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * hh }; };
+    for (const c of this.cards) {
+      const { v } = c;
+      const pos = v.outer.position;
+      const s = v.outer.scale.x;
+      const a = toScreen(this._a.copy(pos));
+      const b = toScreen(this._b.set(pos.x + 1, pos.y, pos.z));
+      const unit = Math.hypot(b.x - a.x, b.y - a.y);
+      const cw = CARD_W * s * unit, ch = CARD_H * s * unit;
+      const cos = Math.cos(v.flip.rotation.z);
+      const showFront = cos < 0;
+      if (showFront) {
+        const src = v.front.material.map ? cardImage(v.id) : '';
+        if (src !== c.src) { c.src = src; if (src) c.front.src = src; else c.front.removeAttribute('src'); }
+      }
+      c.back.style.display = showFront ? 'none' : '';
+      c.front.style.display = showFront ? '' : 'none';
+      const st = c.el.style;
+      st.width = cw + 'px';
+      st.height = ch + 'px';
+      st.zIndex = String(Math.round(pos.y * 1000) + 10);
+      st.transform = `translate(${a.x - cw / 2}px, ${a.y - ch / 2}px) rotate(${-v.outer.rotation.y}rad) scaleX(${Math.abs(cos) < 0.02 ? 0.02 : cos})`;
+    }
+  }
+  dispose() { this.domElement.replaceChildren(); this.cards = []; }
 }

@@ -28,7 +28,7 @@ export async function render(root) {
   const searchInput = h('input', { type: 'search', placeholder: '搜尋問題、解析、牌名、標籤', value: ui.query, enterkeyhint: 'search' });
   const clearBtn = h('button', { class: 'clear' + (ui.query ? '' : ' hidden'), 'aria-label': '清除搜尋', onclick: () => { searchInput.value = ''; ui.query = ''; clearBtn.classList.add('hidden'); draw(); } }, '✕');
   searchInput.addEventListener('input', debounce(() => { ui.query = searchInput.value; clearBtn.classList.toggle('hidden', !ui.query); draw(); }, 200));
-  const search = h('div', { class: 'search' }, h('span', { class: 'muted' }, '⌕'), searchInput, clearBtn);
+  const search = h('div', { class: 'search' }, h('span', { class: 'search-icon', html: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg>' }), searchInput, clearBtn);
 
   const chips = h('div', { class: 'chips', style: { margin: '10px 0 4px' } });
   const body = h('div');

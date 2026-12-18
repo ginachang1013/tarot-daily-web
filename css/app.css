@@ -99,6 +99,7 @@ body.fullscreen #tabbar { display: none; }
 .input:focus { border-color: var(--primary); }
 textarea.input { min-height: 96px; resize: vertical; line-height: 1.6; }
 .search { display: flex; align-items: center; gap: 6px; background: var(--sunken); border-radius: 10px; padding: 0 10px; }
+.search-icon { color: var(--ink2); display: flex; }
 .search input { flex: 1; border: 0; background: transparent; padding: 8px 0; outline: none; font-size: 16px; }
 .search .clear { border: 0; background: none; color: var(--ink2); font-size: 16px; padding: 4px; cursor: pointer; }
 
@@ -244,7 +245,7 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.6; }
 .draw-wrap { position: fixed; inset: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; display: flex; flex-direction: column; background: linear-gradient(#FFFFFF, #F8F3F1); }
 .draw-wrap .navbar { margin: 0; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .draw-stage { position: relative; flex: 1; min-height: 0; }
-.draw-stage canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; touch-action: none; display: block; }
+.draw-stage canvas, .draw-stage .dom-table { position: absolute; inset: 0; width: 100% !important; height: 100% !important; touch-action: none; display: block; }
 .draw-hint { text-align: center; font-size: 14px; color: var(--ink2); padding: 0 16px; min-height: 22px; }
 .draw-qline { text-align: center; font-family: var(--serif); font-size: 16px; padding: 0 20px; }
 .draw-controls { padding: 10px 16px calc(var(--safe-bottom) + 14px); display: flex; flex-direction: column; gap: 8px; }
@@ -257,3 +258,8 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.6; }
 
 .lightbox { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.92); display: flex; align-items: center; justify-content: center; }
 .lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+.dom-table { overflow: hidden; }
+.dom-card { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 50% 50%; border-radius: 4%; box-shadow: 0 0.5px 1.5px rgba(74,68,70,0.25); background: #EFE6E3; }
+.dom-card img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
+.dom-card img.front { transform: scaleX(-1); }
