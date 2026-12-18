@@ -1,0 +1,138 @@
+// 離線快取。這個檔案由 tools/make-sw.py 產生，不要直接改。
+const VERSION = '3d11809d3a';
+const CACHE = 'tarot-diary-' + VERSION;
+const FILES = [
+  './',
+  'index.html',
+  'manifest.webmanifest',
+  'css/app.css',
+  'js/backup.js',
+  'js/cards.js',
+  'js/db.js',
+  'js/draft.js',
+  'js/main.js',
+  'js/markdown.js',
+  'js/model.js',
+  'js/moon.js',
+  'js/nav.js',
+  'js/photo.js',
+  'js/picker.js',
+  'js/reply.js',
+  'js/shuffle.js',
+  'js/util.js',
+  'js/views/detail.js',
+  'js/views/draw.js',
+  'js/views/editor.js',
+  'js/views/home.js',
+  'js/views/library.js',
+  'js/views/settings.js',
+  'data/cards.json',
+  'data/spreads.json',
+  'vendor/three.core.js',
+  'vendor/three.module.js',
+  'fonts/LXGWWenKaiTC-Medium-subset.woff2',
+  'icons/favicon-32.png',
+  'icons/icon-180.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'img/cards/back.webp',
+  'img/cards/cups-01.webp',
+  'img/cards/cups-02.webp',
+  'img/cards/cups-03.webp',
+  'img/cards/cups-04.webp',
+  'img/cards/cups-05.webp',
+  'img/cards/cups-06.webp',
+  'img/cards/cups-07.webp',
+  'img/cards/cups-08.webp',
+  'img/cards/cups-09.webp',
+  'img/cards/cups-10.webp',
+  'img/cards/cups-11.webp',
+  'img/cards/cups-12.webp',
+  'img/cards/cups-13.webp',
+  'img/cards/cups-14.webp',
+  'img/cards/major-00.webp',
+  'img/cards/major-01.webp',
+  'img/cards/major-02.webp',
+  'img/cards/major-03.webp',
+  'img/cards/major-04.webp',
+  'img/cards/major-05.webp',
+  'img/cards/major-06.webp',
+  'img/cards/major-07.webp',
+  'img/cards/major-08.webp',
+  'img/cards/major-09.webp',
+  'img/cards/major-10.webp',
+  'img/cards/major-11.webp',
+  'img/cards/major-12.webp',
+  'img/cards/major-13.webp',
+  'img/cards/major-14.webp',
+  'img/cards/major-15.webp',
+  'img/cards/major-16.webp',
+  'img/cards/major-17.webp',
+  'img/cards/major-18.webp',
+  'img/cards/major-19.webp',
+  'img/cards/major-20.webp',
+  'img/cards/major-21.webp',
+  'img/cards/pentacles-01.webp',
+  'img/cards/pentacles-02.webp',
+  'img/cards/pentacles-03.webp',
+  'img/cards/pentacles-04.webp',
+  'img/cards/pentacles-05.webp',
+  'img/cards/pentacles-06.webp',
+  'img/cards/pentacles-07.webp',
+  'img/cards/pentacles-08.webp',
+  'img/cards/pentacles-09.webp',
+  'img/cards/pentacles-10.webp',
+  'img/cards/pentacles-11.webp',
+  'img/cards/pentacles-12.webp',
+  'img/cards/pentacles-13.webp',
+  'img/cards/pentacles-14.webp',
+  'img/cards/swords-01.webp',
+  'img/cards/swords-02.webp',
+  'img/cards/swords-03.webp',
+  'img/cards/swords-04.webp',
+  'img/cards/swords-05.webp',
+  'img/cards/swords-06.webp',
+  'img/cards/swords-07.webp',
+  'img/cards/swords-08.webp',
+  'img/cards/swords-09.webp',
+  'img/cards/swords-10.webp',
+  'img/cards/swords-11.webp',
+  'img/cards/swords-12.webp',
+  'img/cards/swords-13.webp',
+  'img/cards/swords-14.webp',
+  'img/cards/wands-01.webp',
+  'img/cards/wands-02.webp',
+  'img/cards/wands-03.webp',
+  'img/cards/wands-04.webp',
+  'img/cards/wands-05.webp',
+  'img/cards/wands-06.webp',
+  'img/cards/wands-07.webp',
+  'img/cards/wands-08.webp',
+  'img/cards/wands-09.webp',
+  'img/cards/wands-10.webp',
+  'img/cards/wands-11.webp',
+  'img/cards/wands-12.webp',
+  'img/cards/wands-13.webp',
+  'img/cards/wands-14.webp',
+  'img/cards/來源.md'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(caches.keys()
+    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('tarot-diary-') && k !== CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+// 先用快取，沒有才上網抓；只處理這個網站自己的檔案
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  event.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
+    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+    return res;
+  }).catch(() => (req.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
+});

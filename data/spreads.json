@@ -1,0 +1,57 @@
+[
+  {
+    "id": "single",
+    "name": "單張",
+    "summary": "每日一抽，或只想看一個重點時",
+    "aspectRatio": 1.4,
+    "cardWidth": 0.28,
+    "positions": [
+      { "index": 1, "name": "指引", "meaning": "此刻最需要留意的訊息", "x": 0.5, "y": 0.5, "rotation": 0 }
+    ]
+  },
+  {
+    "id": "three",
+    "name": "三張牌陣",
+    "summary": "過去、現況、未來，看事情的脈絡",
+    "aspectRatio": 1.6,
+    "cardWidth": 0.24,
+    "positions": [
+      { "index": 1, "name": "過去", "meaning": "造成現況的背景與原因", "x": 0.2, "y": 0.5, "rotation": 0 },
+      { "index": 2, "name": "現況", "meaning": "目前的狀態與正在發生的事", "x": 0.5, "y": 0.5, "rotation": 0 },
+      { "index": 3, "name": "未來", "meaning": "照目前方向發展可能的走向", "x": 0.8, "y": 0.5, "rotation": 0 }
+    ]
+  },
+  {
+    "id": "two-choices",
+    "name": "二擇一",
+    "summary": "在兩個選項之間猶豫時",
+    "aspectRatio": 0.86,
+    "cardWidth": 0.2,
+    "positions": [
+      { "index": 1, "name": "現況", "meaning": "你目前的狀態與面對選擇的心情", "x": 0.5, "y": 0.8, "rotation": 0 },
+      { "index": 2, "name": "選項 A 的過程", "meaning": "選擇 A 之後會經歷的事", "x": 0.22, "y": 0.5, "rotation": 0 },
+      { "index": 3, "name": "選項 B 的過程", "meaning": "選擇 B 之後會經歷的事", "x": 0.78, "y": 0.5, "rotation": 0 },
+      { "index": 4, "name": "選項 A 的結果", "meaning": "選擇 A 可能帶來的結果", "x": 0.22, "y": 0.18, "rotation": 0 },
+      { "index": 5, "name": "選項 B 的結果", "meaning": "選擇 B 可能帶來的結果", "x": 0.78, "y": 0.18, "rotation": 0 }
+    ]
+  },
+  {
+    "id": "celtic-cross",
+    "name": "凱爾特十字",
+    "summary": "完整檢視一件事的各個面向",
+    "aspectRatio": 0.78,
+    "cardWidth": 0.15,
+    "positions": [
+      { "index": 1, "name": "現況", "meaning": "問題的核心與目前狀態", "x": 0.33, "y": 0.5, "rotation": 0 },
+      { "index": 2, "name": "阻礙", "meaning": "橫在面前的挑戰或助力", "x": 0.33, "y": 0.5, "rotation": 90 },
+      { "index": 3, "name": "根基", "meaning": "深層原因與潛意識", "x": 0.33, "y": 0.8, "rotation": 0 },
+      { "index": 4, "name": "過去", "meaning": "正在離開的影響", "x": 0.1, "y": 0.5, "rotation": 0 },
+      { "index": 5, "name": "目標", "meaning": "意識層面的期望或可能性", "x": 0.33, "y": 0.2, "rotation": 0 },
+      { "index": 6, "name": "近未來", "meaning": "即將到來的發展", "x": 0.56, "y": 0.5, "rotation": 0 },
+      { "index": 7, "name": "自我", "meaning": "你在這件事中的態度", "x": 0.86, "y": 0.86, "rotation": 0 },
+      { "index": 8, "name": "環境", "meaning": "周遭的人與外在影響", "x": 0.86, "y": 0.62, "rotation": 0 },
+      { "index": 9, "name": "希望與恐懼", "meaning": "內心期待或擔心的事", "x": 0.86, "y": 0.38, "rotation": 0 },
+      { "index": 10, "name": "結果", "meaning": "照目前發展的可能結果", "x": 0.86, "y": 0.14, "rotation": 0 }
+    ]
+  }
+]

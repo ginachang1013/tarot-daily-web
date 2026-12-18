@@ -1,0 +1,2164 @@
+[
+ {
+  "id": "major-00",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 0,
+  "suit": null,
+  "nameZh": "愚者",
+  "nameEn": "The Fool",
+  "uprightKeywords": [
+   "新的開始",
+   "冒險",
+   "天真",
+   "自由"
+  ],
+  "reversedKeywords": [
+   "魯莽",
+   "逃避責任",
+   "猶豫不前"
+  ],
+  "upright": "帶著好奇踏上未知的旅程，不必先想好所有答案，信任當下的直覺。",
+  "reversed": "衝動或不顧後果；也可能是想出發卻被恐懼綁住，遲遲不肯踏出第一步。",
+  "element": "air",
+  "astrology": "天王星（風元素）",
+  "numerology": "0：無限的可能，尚未成形的開始",
+  "symbols": [
+   "懸崖邊緣",
+   "白玫瑰",
+   "小狗",
+   "行囊",
+   "高掛的太陽"
+  ],
+  "story": "一個年輕人背著小小的行囊走向懸崖，抬頭望著天空，身邊的小狗吠叫提醒。他還不知道下一步會落在哪裡，但這份不知道正是旅程的起點。整副大牌就是愚者一路遇見的人生課題。"
+ },
+ {
+  "id": "major-01",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 1,
+  "suit": null,
+  "nameZh": "魔術師",
+  "nameEn": "The Magician",
+  "uprightKeywords": [
+   "行動力",
+   "資源到位",
+   "專注",
+   "創造"
+  ],
+  "reversedKeywords": [
+   "分心",
+   "能力未發揮",
+   "操弄"
+  ],
+  "upright": "手邊的資源已經足夠，把想法轉成行動的時機到了。",
+  "reversed": "有能力卻沒有用在正確的地方，或是話說得漂亮、行動跟不上。",
+  "element": "air",
+  "astrology": "水星",
+  "numerology": "1：起點、意志與獨立",
+  "symbols": [
+   "無限符號",
+   "高舉的權杖",
+   "桌上的四元素",
+   "玫瑰與百合"
+  ],
+  "story": "魔術師一手指天、一手指地，把天上的靈感帶進現實。桌上擺著權杖、聖杯、寶劍和錢幣，代表他已擁有需要的一切工具，差別只在於是否動手。"
+ },
+ {
+  "id": "major-02",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 2,
+  "suit": null,
+  "nameZh": "女祭司",
+  "nameEn": "The High Priestess",
+  "uprightKeywords": [
+   "直覺",
+   "沉靜",
+   "潛意識",
+   "等待"
+  ],
+  "reversedKeywords": [
+   "忽略直覺",
+   "隱瞞",
+   "與內在失聯"
+  ],
+  "upright": "答案不在外面，安靜下來聽自己內在的聲音；有些事還不到揭曉的時候。",
+  "reversed": "太依賴外在意見而忽略直覺，或有被隱藏的資訊、沒說出口的心事。",
+  "element": "water",
+  "astrology": "月亮",
+  "numerology": "2：二元、平衡與選擇",
+  "symbols": [
+   "黑白雙柱",
+   "石榴帷幕",
+   "律法卷軸",
+   "新月"
+  ],
+  "story": "女祭司坐在黑白兩根柱子之間，身後的帷幕遮住了更深處的祕密。她手上的卷軸只露出一半，提醒我們：知識有一部分只能靠感受去理解。"
+ },
+ {
+  "id": "major-03",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 3,
+  "suit": null,
+  "nameZh": "皇后",
+  "nameEn": "The Empress",
+  "uprightKeywords": [
+   "豐盛",
+   "滋養",
+   "感官",
+   "創造力"
+  ],
+  "reversedKeywords": [
+   "過度依賴",
+   "停滯",
+   "忽略照顧自己"
+  ],
+  "upright": "富足與滋養的能量，適合照顧自己與他人，讓事物自然成長。",
+  "reversed": "給予失衡或過度依附，創造力卡住；也可能忘了先照顧好自己。",
+  "element": "earth",
+  "astrology": "金星",
+  "numerology": "3：表達、成長與創造",
+  "symbols": [
+   "麥田",
+   "金星符號",
+   "十二星冠",
+   "流水"
+  ],
+  "story": "皇后慵懶地坐在豐收的麥田裡，身旁有溪水流過。她不急著做什麼，因為她知道萬物在適合的條件下會自己長大。"
+ },
+ {
+  "id": "major-04",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 4,
+  "suit": null,
+  "nameZh": "皇帝",
+  "nameEn": "The Emperor",
+  "uprightKeywords": [
+   "秩序",
+   "掌控",
+   "責任",
+   "穩定"
+  ],
+  "reversedKeywords": [
+   "控制慾",
+   "僵化",
+   "權威衝突"
+  ],
+  "upright": "建立結構與規則，用紀律和責任感把事情穩下來。",
+  "reversed": "過度控制或固執，也可能是在權威面前失去自己的主張。",
+  "element": "fire",
+  "astrology": "牡羊座",
+  "numerology": "4：穩定、結構與基礎",
+  "symbols": [
+   "石座",
+   "公羊頭",
+   "權杖與寶珠",
+   "荒涼山脈"
+  ],
+  "story": "皇帝坐在刻著公羊頭的石座上，身後是光禿的山。他的力量來自規則與承擔，而不是情感；他守住的是一個國度的秩序。"
+ },
+ {
+  "id": "major-05",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 5,
+  "suit": null,
+  "nameZh": "教皇",
+  "nameEn": "The Hierophant",
+  "uprightKeywords": [
+   "傳統",
+   "學習",
+   "信念",
+   "指導者"
+  ],
+  "reversedKeywords": [
+   "反叛",
+   "教條",
+   "不適合的規範"
+  ],
+  "upright": "向前人經驗或可信任的導師學習，在既有體系中找到依靠。",
+  "reversed": "對規範感到束縛，想走自己的路；或盲目遵從不適合自己的教條。",
+  "element": "earth",
+  "astrology": "金牛座",
+  "numerology": "5：變動、衝突與挑戰",
+  "symbols": [
+   "三重冠",
+   "交叉的鑰匙",
+   "兩位門徒",
+   "祝福手勢"
+  ],
+  "story": "教皇面對兩位門徒，手做祝福的姿勢，腳邊放著兩把鑰匙。他代表把智慧代代傳下去的制度，也提醒我們思考：哪些規則真正屬於自己。"
+ },
+ {
+  "id": "major-06",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 6,
+  "suit": null,
+  "nameZh": "戀人",
+  "nameEn": "The Lovers",
+  "uprightKeywords": [
+   "選擇",
+   "連結",
+   "價值一致",
+   "關係"
+  ],
+  "reversedKeywords": [
+   "價值衝突",
+   "失衡",
+   "逃避選擇"
+  ],
+  "upright": "真誠的連結，以及依照自己的價值做出選擇。",
+  "reversed": "關係中出現落差，或因為害怕承擔後果而遲遲不做決定。",
+  "element": "air",
+  "astrology": "雙子座",
+  "numerology": "6：和諧、給予與調整",
+  "symbols": [
+   "天使",
+   "智慧樹與生命樹",
+   "蛇",
+   "裸身的男女"
+  ],
+  "story": "天使在一對男女上方張開雙臂。女子望向天使，男子望向女子，這張牌談的不只是愛情，更是選擇時你把目光放在哪裡。"
+ },
+ {
+  "id": "major-07",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 7,
+  "suit": null,
+  "nameZh": "戰車",
+  "nameEn": "The Chariot",
+  "uprightKeywords": [
+   "意志力",
+   "前進",
+   "克服",
+   "自律"
+  ],
+  "reversedKeywords": [
+   "方向混亂",
+   "失控",
+   "受阻"
+  ],
+  "upright": "以意志力駕馭矛盾的力量，朝目標穩定前進。",
+  "reversed": "內在拉扯讓方向不明，或用力過猛反而失去控制。",
+  "element": "water",
+  "astrology": "巨蟹座",
+  "numerology": "7：內省、評估與考驗",
+  "symbols": [
+   "黑白人面獅",
+   "星辰華蓋",
+   "城牆",
+   "沒有韁繩的車"
+  ],
+  "story": "戰車上的戰士沒有握韁繩，卻能讓一黑一白兩隻人面獅往同一個方向走。他靠的是意志，而不是蠻力。"
+ },
+ {
+  "id": "major-08",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 8,
+  "suit": null,
+  "nameZh": "力量",
+  "nameEn": "Strength",
+  "uprightKeywords": [
+   "溫柔的力量",
+   "耐心",
+   "勇氣",
+   "自我接納"
+  ],
+  "reversedKeywords": [
+   "自我懷疑",
+   "壓抑",
+   "失去耐心"
+  ],
+  "upright": "以溫柔與耐心面對內在的野性，真正的力量是不必用力。",
+  "reversed": "對自己沒有信心，或把情緒硬壓下去，反而更難掌控。",
+  "element": "fire",
+  "astrology": "獅子座",
+  "numerology": "8：力量、行動與推進",
+  "symbols": [
+   "獅子",
+   "無限符號",
+   "花環",
+   "白衣女子"
+  ],
+  "story": "一位女子輕撫獅子的嘴，獅子溫順地低下頭。她沒有拿任何武器，靠的是理解與耐心，讓猛獸成為夥伴。"
+ },
+ {
+  "id": "major-09",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 9,
+  "suit": null,
+  "nameZh": "隱士",
+  "nameEn": "The Hermit",
+  "uprightKeywords": [
+   "獨處",
+   "內省",
+   "尋找答案",
+   "智慧"
+  ],
+  "reversedKeywords": [
+   "孤立",
+   "逃避人群",
+   "迷失"
+  ],
+  "upright": "暫時離開喧鬧，向內探索，答案會在安靜中浮現。",
+  "reversed": "退縮過頭變成孤立，或明明需要內省卻一直往外找答案。",
+  "element": "earth",
+  "astrology": "處女座",
+  "numerology": "9：接近完成、獨立與收穫",
+  "symbols": [
+   "提燈",
+   "六芒星",
+   "雪山頂",
+   "手杖"
+  ],
+  "story": "隱士站在雪山頂，提著一盞燈照亮腳前的一小段路。他不需要看清整座山，只要知道下一步該往哪裡走。"
+ },
+ {
+  "id": "major-10",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 10,
+  "suit": null,
+  "nameZh": "命運之輪",
+  "nameEn": "Wheel of Fortune",
+  "uprightKeywords": [
+   "轉變",
+   "循環",
+   "時機",
+   "機運"
+  ],
+  "reversedKeywords": [
+   "抗拒變化",
+   "時機未到",
+   "重複模式"
+  ],
+  "upright": "事情正在轉動，順勢而為；好運與變化都是循環的一部分。",
+  "reversed": "想控制無法控制的事，或一再陷入相同的模式。",
+  "element": "fire",
+  "astrology": "木星",
+  "numerology": "10：一個循環的結束與過渡",
+  "symbols": [
+   "轉輪",
+   "四隻有翼生物",
+   "人面獅",
+   "蛇與胡狼"
+  ],
+  "story": "巨大的輪子在雲中轉動，四個角落的生物各自讀著書。輪上的生物有升有降，提醒我們沒有任何狀態會永遠停留。"
+ },
+ {
+  "id": "major-11",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 11,
+  "suit": null,
+  "nameZh": "正義",
+  "nameEn": "Justice",
+  "uprightKeywords": [
+   "公平",
+   "因果",
+   "誠實",
+   "決斷"
+  ],
+  "reversedKeywords": [
+   "偏頗",
+   "逃避責任",
+   "不公平"
+  ],
+  "upright": "客觀面對事實，承擔選擇的後果，做出公正的判斷。",
+  "reversed": "判斷失準或自欺欺人，也可能感到受到不公平對待。",
+  "element": "air",
+  "astrology": "天秤座",
+  "numerology": "11 → 2：二元、平衡與選擇",
+  "symbols": [
+   "天秤",
+   "雙刃劍",
+   "紅袍",
+   "雙柱"
+  ],
+  "story": "正義女神一手持劍、一手持秤，直視前方。她不閉眼，因為真正的公平需要看清楚全部事實。"
+ },
+ {
+  "id": "major-12",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 12,
+  "suit": null,
+  "nameZh": "吊人",
+  "nameEn": "The Hanged Man",
+  "uprightKeywords": [
+   "換個角度",
+   "暫停",
+   "臣服",
+   "犧牲"
+  ],
+  "reversedKeywords": [
+   "拖延",
+   "無謂的犧牲",
+   "卡住"
+  ],
+  "upright": "暫停下來換個角度看，放下控制反而能看見新的可能。",
+  "reversed": "停滯太久變成拖延，或做出沒有意義的犧牲。",
+  "element": "water",
+  "astrology": "海王星",
+  "numerology": "12 → 3：表達、成長與創造",
+  "symbols": [
+   "倒吊",
+   "T 形樹",
+   "頭頂光環",
+   "交叉的腿"
+  ],
+  "story": "一個人倒吊在樹上，臉上卻很平靜，頭頂還發著光。從世界的角度看他被困住了，但他正從一個沒人看過的角度理解事情。"
+ },
+ {
+  "id": "major-13",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 13,
+  "suit": null,
+  "nameZh": "死神",
+  "nameEn": "Death",
+  "uprightKeywords": [
+   "結束",
+   "轉化",
+   "放下",
+   "新階段"
+  ],
+  "reversedKeywords": [
+   "抗拒結束",
+   "停滯",
+   "害怕改變"
+  ],
+  "upright": "一個階段的結束，為新的開始騰出空間。這張牌很少指真正的死亡。",
+  "reversed": "緊抓已經結束的東西不放，讓轉變卡在半途。",
+  "element": "water",
+  "astrology": "天蠍座",
+  "numerology": "13 → 4：穩定、結構與基礎",
+  "symbols": [
+   "騎白馬的骷髏",
+   "黑旗白玫瑰",
+   "升起的太陽",
+   "倒下的國王"
+  ],
+  "story": "穿著盔甲的骷髏騎著白馬前進，國王倒下，孩童迎上前。遠方的太陽正在升起，死神帶走的是舊的形式，而不是生命本身。"
+ },
+ {
+  "id": "major-14",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 14,
+  "suit": null,
+  "nameZh": "節制",
+  "nameEn": "Temperance",
+  "uprightKeywords": [
+   "平衡",
+   "調和",
+   "耐心",
+   "中庸"
+  ],
+  "reversedKeywords": [
+   "失衡",
+   "過度",
+   "急躁"
+  ],
+  "upright": "在兩端之間找到平衡，耐心地調和，讓事情慢慢融合。",
+  "reversed": "某方面過度或匱乏，生活節奏失衡，太急著看到結果。",
+  "element": "fire",
+  "astrology": "射手座",
+  "numerology": "14 → 5：變動、衝突與挑戰",
+  "symbols": [
+   "兩只杯子",
+   "一腳踏水一腳踏地",
+   "天使",
+   "遠方小徑"
+  ],
+  "story": "天使把水在兩只杯子間來回倒，一滴也沒灑出來。她一腳在水中、一腳在岸上，示範如何在兩個世界之間保持平衡。"
+ },
+ {
+  "id": "major-15",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 15,
+  "suit": null,
+  "nameZh": "惡魔",
+  "nameEn": "The Devil",
+  "uprightKeywords": [
+   "執著",
+   "慾望",
+   "束縛",
+   "誘惑"
+  ],
+  "reversedKeywords": [
+   "掙脫",
+   "覺察",
+   "釋放"
+  ],
+  "upright": "被慾望、習慣或恐懼綁住；看清楚這些鎖鏈其實是自己戴上的。",
+  "reversed": "開始意識到束縛，正在試著掙脫不健康的模式。",
+  "element": "earth",
+  "astrology": "摩羯座",
+  "numerology": "15 → 6：和諧、給予與調整",
+  "symbols": [
+   "鬆垮的鎖鏈",
+   "倒五芒星",
+   "火炬",
+   "被綁的男女"
+  ],
+  "story": "一男一女被鎖鏈拴在惡魔腳下，但仔細看，鎖鏈鬆得可以自己取下。這張牌問的是：你為什麼還留在原地？"
+ },
+ {
+  "id": "major-16",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 16,
+  "suit": null,
+  "nameZh": "高塔",
+  "nameEn": "The Tower",
+  "uprightKeywords": [
+   "突變",
+   "崩解",
+   "真相揭露",
+   "震撼"
+  ],
+  "reversedKeywords": [
+   "延遲的崩解",
+   "害怕改變",
+   "勉強維持"
+  ],
+  "upright": "不穩固的結構突然倒塌，雖然震撼，卻讓真相浮現。",
+  "reversed": "明知道該改變卻一直撐著，或是崩解以較緩慢的方式發生。",
+  "element": "fire",
+  "astrology": "火星",
+  "numerology": "16 → 7：內省、評估與考驗",
+  "symbols": [
+   "閃電",
+   "被擊落的王冠",
+   "墜落的人",
+   "火焰"
+  ],
+  "story": "閃電擊中高塔，王冠被打落，兩個人從塔上墜下。建在錯誤基礎上的東西終究會倒，倒下之後才能重新打地基。"
+ },
+ {
+  "id": "major-17",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 17,
+  "suit": null,
+  "nameZh": "星星",
+  "nameEn": "The Star",
+  "uprightKeywords": [
+   "希望",
+   "療癒",
+   "信心",
+   "平靜"
+  ],
+  "reversedKeywords": [
+   "失去信心",
+   "灰心",
+   "與希望斷線"
+  ],
+  "upright": "風暴之後的平靜與希望，相信事情會慢慢好起來。",
+  "reversed": "暫時看不見希望，或對自己失去信心。",
+  "element": "air",
+  "astrology": "水瓶座",
+  "numerology": "17 → 8：力量、行動與推進",
+  "symbols": [
+   "八芒星",
+   "倒水的女子",
+   "池水與大地",
+   "樹上的鳥"
+  ],
+  "story": "高塔倒下之後，一位女子在星空下把水倒回池中與大地。她不急不徐，像是在說：療癒是一點一滴發生的。"
+ },
+ {
+  "id": "major-18",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 18,
+  "suit": null,
+  "nameZh": "月亮",
+  "nameEn": "The Moon",
+  "uprightKeywords": [
+   "不安",
+   "幻象",
+   "潛意識",
+   "不確定"
+  ],
+  "reversedKeywords": [
+   "釐清",
+   "恐懼消散",
+   "看見真相"
+  ],
+  "upright": "看不清全貌時容易被想像放大恐懼，先別急著下結論。",
+  "reversed": "迷霧逐漸散去，開始分辨什麼是真實、什麼是想像。",
+  "element": "water",
+  "astrology": "雙魚座",
+  "numerology": "18 → 9：接近完成、獨立與收穫",
+  "symbols": [
+   "月亮",
+   "狗與狼",
+   "雙塔",
+   "爬出水的龍蝦",
+   "蜿蜒小路"
+  ],
+  "story": "月光下一條小路延伸到遠方，狗與狼對著月亮嚎叫，龍蝦從水裡爬出。月光照得見路，卻照不清細節。"
+ },
+ {
+  "id": "major-19",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 19,
+  "suit": null,
+  "nameZh": "太陽",
+  "nameEn": "The Sun",
+  "uprightKeywords": [
+   "喜悅",
+   "成功",
+   "活力",
+   "坦然"
+  ],
+  "reversedKeywords": [
+   "短暫低潮",
+   "過度樂觀",
+   "喜悅打折"
+  ],
+  "upright": "明亮、坦率與成功，事情清楚地朝好的方向發展。",
+  "reversed": "好事稍有延遲，或因為過度樂觀而忽略細節。",
+  "element": "fire",
+  "astrology": "太陽",
+  "numerology": "19 → 10：一個循環的結束與過渡",
+  "symbols": [
+   "太陽",
+   "騎白馬的孩子",
+   "向日葵",
+   "紅旗"
+  ],
+  "story": "一個孩子光著身子騎在白馬上，背後是盛開的向日葵。他不需要任何偽裝，因為在太陽底下，一切都是坦然的。"
+ },
+ {
+  "id": "major-20",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 20,
+  "suit": null,
+  "nameZh": "審判",
+  "nameEn": "Judgement",
+  "uprightKeywords": [
+   "覺醒",
+   "召喚",
+   "反省",
+   "重生"
+  ],
+  "reversedKeywords": [
+   "自我批判",
+   "錯過召喚",
+   "猶豫"
+  ],
+  "upright": "聽見內在的召喚，回顧過去、做出決定，迎接新的自己。",
+  "reversed": "對自己太嚴厲，或明明感覺到該改變卻不肯回應。",
+  "element": "fire",
+  "astrology": "冥王星（火元素）",
+  "numerology": "20 → 2：二元、平衡與選擇",
+  "symbols": [
+   "吹號角的天使",
+   "從棺木起身的人",
+   "十字旗",
+   "遠方的山"
+  ],
+  "story": "天使吹響號角，人們從棺木中起身張開雙臂。這不是審判誰對誰錯，而是醒過來，回應心底一直在呼喚你的聲音。"
+ },
+ {
+  "id": "major-21",
+  "deck": "rws",
+  "arcana": "major",
+  "number": 21,
+  "suit": null,
+  "nameZh": "世界",
+  "nameEn": "The World",
+  "uprightKeywords": [
+   "完成",
+   "圓滿",
+   "整合",
+   "新循環"
+  ],
+  "reversedKeywords": [
+   "未完成",
+   "缺最後一步",
+   "延遲"
+  ],
+  "upright": "一個循環圓滿完成，整合了一路的經驗，準備迎接下一段旅程。",
+  "reversed": "就差最後一步，或某些事還沒真正放下。",
+  "element": "earth",
+  "astrology": "土星",
+  "numerology": "21 → 3：表達、成長與創造",
+  "symbols": [
+   "月桂花環",
+   "舞者",
+   "四角的生物",
+   "兩根權杖"
+  ],
+  "story": "舞者在月桂花環中輕盈旋轉，四個角落的生物與命運之輪相呼應。愚者的旅程在這裡完成，然後又將重新開始。"
+ },
+ {
+  "id": "wands-01",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 1,
+  "suit": "wands",
+  "nameZh": "權杖一",
+  "nameEn": "Ace of Wands",
+  "uprightKeywords": [
+   "靈感",
+   "熱情",
+   "新計畫"
+  ],
+  "reversedKeywords": [
+   "動力不足",
+   "延遲",
+   "方向不明"
+  ],
+  "upright": "一股新的熱情或靈感出現，適合起頭。",
+  "reversed": "想做卻提不起勁，或計畫一直沒有真正開始。",
+  "element": "fire",
+  "astrology": "火象星座（牡羊、獅子、射手）",
+  "numerology": "1：起點、意志與獨立",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "wands-02",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 2,
+  "suit": "wands",
+  "nameZh": "權杖二",
+  "nameEn": "Two of Wands",
+  "uprightKeywords": [
+   "規劃",
+   "眺望",
+   "決定方向"
+  ],
+  "reversedKeywords": [
+   "害怕未知",
+   "計畫不周",
+   "猶豫"
+  ],
+  "upright": "站在起點評估未來，準備擴大格局。",
+  "reversed": "因為不安而不敢跨出舒適圈，或規劃不夠周全。",
+  "element": "fire",
+  "astrology": "火象星座（牡羊、獅子、射手）",
+  "numerology": "2：二元、平衡與選擇",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "wands-03",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 3,
+  "suit": "wands",
+  "nameZh": "權杖三",
+  "nameEn": "Three of Wands",
+  "uprightKeywords": [
+   "拓展",
+   "等待成果",
+   "遠見"
+  ],
+  "reversedKeywords": [
+   "延誤",
+   "受挫",
+   "視野受限"
+  ],
+  "upright": "已經付出努力，正在等待成果、往更遠的地方看。",
+  "reversed": "進度不如預期，或計畫遇到阻礙。",
+  "element": "fire",
+  "astrology": "火象星座（牡羊、獅子、射手）",
+  "numerology": "3：表達、成長與創造",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "wands-04",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 4,
+  "suit": "wands",
+  "nameZh": "權杖四",
+  "nameEn": "Four of Wands",
+  "uprightKeywords": [
+   "慶祝",
+   "穩定",
+   "歸屬感"
+  ],
+  "reversedKeywords": [
+   "不安定",
+   "關係摩擦",
+   "延後的慶祝"
+  ],
+  "upright": "階段性的成果值得慶祝，與重要的人共享喜悅。",
+  "reversed": "家庭或團體中有些不協調，安定感不足。",
+  "element": "fire",
+  "astrology": "火象星座（牡羊、獅子、射手）",
+  "numerology": "4：穩定、結構與基礎",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "wands-05",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 5,
+  "suit": "wands",
+  "nameZh": "權杖五",
+  "nameEn": "Five of Wands",
+  "uprightKeywords": [
+   "競爭",
+   "衝突",
+   "意見分歧"
+  ],
+  "reversedKeywords": [
+   "避免衝突",
+   "內耗",
+   "和解"
+  ],
+  "upright": "意見碰撞與競爭，混亂中也有磨合的機會。",
+  "reversed": "刻意迴避衝突，或衝突轉向內在消耗。",
+  "element": "fire",
+  "astrology": "火象星座（牡羊、獅子、射手）",
+  "numerology": "5：變動、衝突與挑戰",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "wands-06",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 6,
+  "suit": "wands",
+  "nameZh": "權杖六",
+  "nameEn": "Six of Wands",
+  "uprightKeywords": [
+   "勝利",
+   "認可",
+   "自信"
+  ],
+  "reversedKeywords": [
+   "自我懷疑",
+   "落空",
+   "得不到肯定"
+  ],
+  "upright": "努力被看見，獲得認可與勝利。",
+  "reversed": "期待的肯定沒有到來，或對成功感到不安。",
+  "element": "fire",
+  "astrology": "火象星座（牡羊、獅子、射手）",
+  "numerology": "6：和諧、給予與調整",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "wands-07",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 7,
+  "suit": "wands",
+  "nameZh": "權杖七",
+  "nameEn": "Seven of Wands",
+  "uprightKeywords": [
+   "堅守立場",
+   "防衛",
+   "勇氣"
+  ],
+  "reversedKeywords": [
+   "退讓",
+   "疲於應付",
+   "被壓倒"
+  ],
+  "upright": "面對挑戰時堅持自己的立場。",
+  "reversed": "壓力太大想放棄，或防衛過度。",
+  "element": "fire",
+  "astrology": "火象星座（牡羊、獅子、射手）",
+  "numerology": "7：內省、評估與考驗",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "wands-08",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 8,
+  "suit": "wands",
+  "nameZh": "權杖八",
+  "nameEn": "Eight of Wands",
+  "uprightKeywords": [
+   "快速進展",
+   "訊息",
+   "行動"
+  ],
+  "reversedKeywords": [
+   "延遲",
+   "倉促",
+   "失去方向"
+  ],
+  "upright": "事情快速推進，消息或機會接連到來。",
+  "reversed": "進度卡住，或太急而亂了步調。",
+  "element": "fire",
+  "astrology": "火象星座（牡羊、獅子、射手）",
+  "numerology": "8：力量、行動與推進",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "wands-09",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 9,
+  "suit": "wands",
+  "nameZh": "權杖九",
+  "nameEn": "Nine of Wands",
+  "uprightKeywords": [
+   "堅持",
+   "警覺",
+   "最後關頭"
+  ],
+  "reversedKeywords": [
+   "疲憊",
+   "多疑",
+   "撐不下去"
+  ],
+  "upright": "受過傷但仍在堅持，離終點不遠了。",
+  "reversed": "身心疲憊，對一切充滿防備。",
+  "element": "fire",
+  "astrology": "火象星座（牡羊、獅子、射手）",
+  "numerology": "9：接近完成、獨立與收穫",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "wands-10",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 10,
+  "suit": "wands",
+  "nameZh": "權杖十",
+  "nameEn": "Ten of Wands",
+  "uprightKeywords": [
+   "重擔",
+   "責任",
+   "過度承擔"
+  ],
+  "reversedKeywords": [
+   "放下",
+   "分工",
+   "被壓垮"
+  ],
+  "upright": "扛了太多責任，事情做得完但很辛苦。",
+  "reversed": "開始學著卸下重擔，或已經撐到極限。",
+  "element": "fire",
+  "astrology": "火象星座（牡羊、獅子、射手）",
+  "numerology": "10：一個循環的結束與過渡",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "wands-11",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 11,
+  "suit": "wands",
+  "nameZh": "權杖侍者",
+  "nameEn": "Page of Wands",
+  "uprightKeywords": [
+   "好奇",
+   "探索",
+   "新消息"
+  ],
+  "reversedKeywords": [
+   "三分鐘熱度",
+   "壞消息",
+   "不成熟"
+  ],
+  "upright": "對新事物充滿熱情，想嘗試看看。",
+  "reversed": "熱情來得快去得也快，或想法還不夠成熟。",
+  "element": "fire",
+  "astrology": "火象星座（牡羊、獅子、射手）",
+  "numerology": "侍者：學習、訊息與新手的熱忱",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "wands-12",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 12,
+  "suit": "wands",
+  "nameZh": "權杖騎士",
+  "nameEn": "Knight of Wands",
+  "uprightKeywords": [
+   "衝勁",
+   "冒險",
+   "熱情"
+  ],
+  "reversedKeywords": [
+   "衝動",
+   "計畫延宕",
+   "熱情不持久"
+  ],
+  "upright": "充滿行動力，勇敢追求想要的東西。",
+  "reversed": "衝勁過頭或計畫延宕，熱情不容易持續。",
+  "element": "fire",
+  "astrology": "火象星座（牡羊、獅子、射手）",
+  "numerology": "騎士：行動、追求與前進",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "wands-13",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 13,
+  "suit": "wands",
+  "nameZh": "權杖皇后",
+  "nameEn": "Queen of Wands",
+  "uprightKeywords": [
+   "自信",
+   "魅力",
+   "獨立"
+  ],
+  "reversedKeywords": [
+   "嫉妒",
+   "自信不足",
+   "情緒化"
+  ],
+  "upright": "溫暖而有自信，能感染身邊的人。",
+  "reversed": "失去自信或變得強勢、情緒化。",
+  "element": "fire",
+  "astrology": "火象星座（牡羊、獅子、射手）",
+  "numerology": "皇后：成熟的內在與滋養",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "wands-14",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 14,
+  "suit": "wands",
+  "nameZh": "權杖國王",
+  "nameEn": "King of Wands",
+  "uprightKeywords": [
+   "領導",
+   "遠見",
+   "企圖心"
+  ],
+  "reversedKeywords": [
+   "專斷",
+   "急躁",
+   "期望過高"
+  ],
+  "upright": "有遠見的領導者，能帶動他人實現願景。",
+  "reversed": "過於專斷或急躁，對人對己要求太高。",
+  "element": "fire",
+  "astrology": "火象星座（牡羊、獅子、射手）",
+  "numerology": "國王：掌控、責任與外在權威",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "cups-01",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 1,
+  "suit": "cups",
+  "nameZh": "聖杯一",
+  "nameEn": "Ace of Cups",
+  "uprightKeywords": [
+   "新感情",
+   "情感流動",
+   "直覺"
+  ],
+  "reversedKeywords": [
+   "情感封閉",
+   "失落",
+   "壓抑"
+  ],
+  "upright": "情感上的新開始，心是打開的。",
+  "reversed": "情感被壓抑，或期待落空。",
+  "element": "water",
+  "astrology": "水象星座（巨蟹、天蠍、雙魚）",
+  "numerology": "1：起點、意志與獨立",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "cups-02",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 2,
+  "suit": "cups",
+  "nameZh": "聖杯二",
+  "nameEn": "Two of Cups",
+  "uprightKeywords": [
+   "連結",
+   "互相吸引",
+   "伙伴"
+  ],
+  "reversedKeywords": [
+   "失衡",
+   "誤會",
+   "疏離"
+  ],
+  "upright": "兩個人之間互相理解與吸引的連結。",
+  "reversed": "關係中出現落差或溝通不良。",
+  "element": "water",
+  "astrology": "水象星座（巨蟹、天蠍、雙魚）",
+  "numerology": "2：二元、平衡與選擇",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "cups-03",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 3,
+  "suit": "cups",
+  "nameZh": "聖杯三",
+  "nameEn": "Three of Cups",
+  "uprightKeywords": [
+   "友誼",
+   "慶祝",
+   "合作"
+  ],
+  "reversedKeywords": [
+   "過度玩樂",
+   "小圈圈",
+   "孤立"
+  ],
+  "upright": "合作與支持；身邊有能一起把事情完成的人。",
+  "reversed": "玩樂過度，或人際中出現排擠感。",
+  "element": "water",
+  "astrology": "水象星座（巨蟹、天蠍、雙魚）",
+  "numerology": "3：表達、成長與創造",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "cups-04",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 4,
+  "suit": "cups",
+  "nameZh": "聖杯四",
+  "nameEn": "Four of Cups",
+  "uprightKeywords": [
+   "倦怠",
+   "冷淡",
+   "沉思"
+  ],
+  "reversedKeywords": [
+   "重新投入",
+   "接受機會",
+   "走出低潮"
+  ],
+  "upright": "對眼前的事提不起興趣，可能錯過身邊的機會。",
+  "reversed": "開始願意重新投入、看見新的可能。",
+  "element": "water",
+  "astrology": "水象星座（巨蟹、天蠍、雙魚）",
+  "numerology": "4：穩定、結構與基礎",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "cups-05",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 5,
+  "suit": "cups",
+  "nameZh": "聖杯五",
+  "nameEn": "Five of Cups",
+  "uprightKeywords": [
+   "失落",
+   "遺憾",
+   "悲傷"
+  ],
+  "reversedKeywords": [
+   "接受",
+   "釋懷",
+   "向前走"
+  ],
+  "upright": "專注在失去的東西，忽略了還留著的。",
+  "reversed": "慢慢從失落中走出來，看見還擁有的。",
+  "element": "water",
+  "astrology": "水象星座（巨蟹、天蠍、雙魚）",
+  "numerology": "5：變動、衝突與挑戰",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "cups-06",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 6,
+  "suit": "cups",
+  "nameZh": "聖杯六",
+  "nameEn": "Six of Cups",
+  "uprightKeywords": [
+   "回憶",
+   "童心",
+   "單純"
+  ],
+  "reversedKeywords": [
+   "沉溺過去",
+   "長大",
+   "放下懷舊"
+  ],
+  "upright": "美好的回憶或單純的善意。",
+  "reversed": "困在過去，或該從回憶裡走出來了。",
+  "element": "water",
+  "astrology": "水象星座（巨蟹、天蠍、雙魚）",
+  "numerology": "6：和諧、給予與調整",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "cups-07",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 7,
+  "suit": "cups",
+  "nameZh": "聖杯七",
+  "nameEn": "Seven of Cups",
+  "uprightKeywords": [
+   "幻想",
+   "選擇太多",
+   "白日夢"
+  ],
+  "reversedKeywords": [
+   "釐清",
+   "做出決定",
+   "回到現實"
+  ],
+  "upright": "選項很多卻看不清哪個是真的。",
+  "reversed": "開始分辨幻想與現實，做出選擇。",
+  "element": "water",
+  "astrology": "水象星座（巨蟹、天蠍、雙魚）",
+  "numerology": "7：內省、評估與考驗",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "cups-08",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 8,
+  "suit": "cups",
+  "nameZh": "聖杯八",
+  "nameEn": "Eight of Cups",
+  "uprightKeywords": [
+   "離開",
+   "尋找意義",
+   "放下"
+  ],
+  "reversedKeywords": [
+   "不敢離開",
+   "徘徊",
+   "逃避"
+  ],
+  "upright": "離開已經無法滿足自己的事，去找更深的意義。",
+  "reversed": "明知該走卻捨不得，或是用離開逃避問題。",
+  "element": "water",
+  "astrology": "水象星座（巨蟹、天蠍、雙魚）",
+  "numerology": "8：力量、行動與推進",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "cups-09",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 9,
+  "suit": "cups",
+  "nameZh": "聖杯九",
+  "nameEn": "Nine of Cups",
+  "uprightKeywords": [
+   "滿足",
+   "願望實現",
+   "享受"
+  ],
+  "reversedKeywords": [
+   "不滿足",
+   "物質空虛",
+   "自滿"
+  ],
+  "upright": "願望實現，對現況感到滿足。",
+  "reversed": "得到了卻不快樂，或太過自滿。",
+  "element": "water",
+  "astrology": "水象星座（巨蟹、天蠍、雙魚）",
+  "numerology": "9：接近完成、獨立與收穫",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "cups-10",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 10,
+  "suit": "cups",
+  "nameZh": "聖杯十",
+  "nameEn": "Ten of Cups",
+  "uprightKeywords": [
+   "幸福",
+   "家庭",
+   "和諧"
+  ],
+  "reversedKeywords": [
+   "家庭失和",
+   "理想落差",
+   "疏離"
+  ],
+  "upright": "情感上的圓滿與家庭的和諧。",
+  "reversed": "家庭或關係中出現裂痕，理想與現實有落差。",
+  "element": "water",
+  "astrology": "水象星座（巨蟹、天蠍、雙魚）",
+  "numerology": "10：一個循環的結束與過渡",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "cups-11",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 11,
+  "suit": "cups",
+  "nameZh": "聖杯侍者",
+  "nameEn": "Page of Cups",
+  "uprightKeywords": [
+   "敏感",
+   "創意",
+   "情感訊息"
+  ],
+  "reversedKeywords": [
+   "情緒化",
+   "不成熟",
+   "逃避感受"
+  ],
+  "upright": "溫柔敏感，帶來情感上的好消息或創意。",
+  "reversed": "情緒起伏大，或不敢面對自己的感受。",
+  "element": "water",
+  "astrology": "水象星座（巨蟹、天蠍、雙魚）",
+  "numerology": "侍者：學習、訊息與新手的熱忱",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "cups-12",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 12,
+  "suit": "cups",
+  "nameZh": "聖杯騎士",
+  "nameEn": "Knight of Cups",
+  "uprightKeywords": [
+   "浪漫",
+   "追求",
+   "邀請"
+  ],
+  "reversedKeywords": [
+   "不切實際",
+   "情緒反覆",
+   "承諾不足"
+  ],
+  "upright": "帶著浪漫與理想主動追求。",
+  "reversed": "想像大於行動，或情感上不夠穩定。",
+  "element": "water",
+  "astrology": "水象星座（巨蟹、天蠍、雙魚）",
+  "numerology": "騎士：行動、追求與前進",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "cups-13",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 13,
+  "suit": "cups",
+  "nameZh": "聖杯皇后",
+  "nameEn": "Queen of Cups",
+  "uprightKeywords": [
+   "同理心",
+   "溫柔",
+   "直覺"
+  ],
+  "reversedKeywords": [
+   "情緒依賴",
+   "過度犧牲",
+   "界線模糊"
+  ],
+  "upright": "以同理心照顧他人，也相信自己的直覺。",
+  "reversed": "太在意別人的感受而忽略自己。",
+  "element": "water",
+  "astrology": "水象星座（巨蟹、天蠍、雙魚）",
+  "numerology": "皇后：成熟的內在與滋養",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "cups-14",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 14,
+  "suit": "cups",
+  "nameZh": "聖杯國王",
+  "nameEn": "King of Cups",
+  "uprightKeywords": [
+   "情緒成熟",
+   "包容",
+   "平衡"
+  ],
+  "reversedKeywords": [
+   "情緒壓抑",
+   "操控",
+   "冷漠"
+  ],
+  "upright": "能穩定處理情緒，包容而不失分寸。",
+  "reversed": "表面平靜卻壓抑情緒，或用情感控制他人。",
+  "element": "water",
+  "astrology": "水象星座（巨蟹、天蠍、雙魚）",
+  "numerology": "國王：掌控、責任與外在權威",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "swords-01",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 1,
+  "suit": "swords",
+  "nameZh": "寶劍一",
+  "nameEn": "Ace of Swords",
+  "uprightKeywords": [
+   "清晰",
+   "突破",
+   "真相"
+  ],
+  "reversedKeywords": [
+   "混亂",
+   "判斷失準",
+   "誤解"
+  ],
+  "upright": "思緒清晰，看見真相，做出果斷的判斷。",
+  "reversed": "想法混亂，或用錯了力氣。",
+  "element": "air",
+  "astrology": "風象星座（雙子、天秤、水瓶）",
+  "numerology": "1：起點、意志與獨立",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "swords-02",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 2,
+  "suit": "swords",
+  "nameZh": "寶劍二",
+  "nameEn": "Two of Swords",
+  "uprightKeywords": [
+   "僵局",
+   "逃避決定",
+   "權衡"
+  ],
+  "reversedKeywords": [
+   "做出決定",
+   "資訊過多",
+   "壓力爆發"
+  ],
+  "upright": "兩難之間選擇不看，暫時維持平衡。",
+  "reversed": "不得不面對選擇，或內在拉扯到極限。",
+  "element": "air",
+  "astrology": "風象星座（雙子、天秤、水瓶）",
+  "numerology": "2：二元、平衡與選擇",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "swords-03",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 3,
+  "suit": "swords",
+  "nameZh": "寶劍三",
+  "nameEn": "Three of Swords",
+  "uprightKeywords": [
+   "心碎",
+   "悲傷",
+   "痛苦的真相"
+  ],
+  "reversedKeywords": [
+   "療傷",
+   "釋放",
+   "原諒"
+  ],
+  "upright": "讓人心痛的事實，需要時間療傷。",
+  "reversed": "傷口慢慢癒合，開始放下痛苦。",
+  "element": "air",
+  "astrology": "風象星座（雙子、天秤、水瓶）",
+  "numerology": "3：表達、成長與創造",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "swords-04",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 4,
+  "suit": "swords",
+  "nameZh": "寶劍四",
+  "nameEn": "Four of Swords",
+  "uprightKeywords": [
+   "休息",
+   "復原",
+   "暫停"
+  ],
+  "reversedKeywords": [
+   "勉強撐著",
+   "休息結束",
+   "焦躁"
+  ],
+  "upright": "需要停下來休息，讓身心恢復。",
+  "reversed": "該休息卻不肯停，或準備重新出發。",
+  "element": "air",
+  "astrology": "風象星座（雙子、天秤、水瓶）",
+  "numerology": "4：穩定、結構與基礎",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "swords-05",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 5,
+  "suit": "swords",
+  "nameZh": "寶劍五",
+  "nameEn": "Five of Swords",
+  "uprightKeywords": [
+   "衝突",
+   "輸贏",
+   "代價"
+  ],
+  "reversedKeywords": [
+   "和解",
+   "放下爭執",
+   "反省"
+  ],
+  "upright": "贏了爭執卻付出關係的代價。",
+  "reversed": "願意放下輸贏，修補關係。",
+  "element": "air",
+  "astrology": "風象星座（雙子、天秤、水瓶）",
+  "numerology": "5：變動、衝突與挑戰",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "swords-06",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 6,
+  "suit": "swords",
+  "nameZh": "寶劍六",
+  "nameEn": "Six of Swords",
+  "uprightKeywords": [
+   "過渡",
+   "離開困境",
+   "前往平靜"
+  ],
+  "reversedKeywords": [
+   "困住",
+   "未完成的過渡",
+   "抗拒離開"
+  ],
+  "upright": "慢慢離開困難，往較平靜的地方前進。",
+  "reversed": "想離開卻走不了，或舊問題跟著一起走。",
+  "element": "air",
+  "astrology": "風象星座（雙子、天秤、水瓶）",
+  "numerology": "6：和諧、給予與調整",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "swords-07",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 7,
+  "suit": "swords",
+  "nameZh": "寶劍七",
+  "nameEn": "Seven of Swords",
+  "uprightKeywords": [
+   "策略",
+   "隱瞞",
+   "取巧"
+  ],
+  "reversedKeywords": [
+   "坦白",
+   "被識破",
+   "良心不安"
+  ],
+  "upright": "用策略或迂迴的方式處理事情。",
+  "reversed": "隱瞞的事被揭開，或開始選擇坦白。",
+  "element": "air",
+  "astrology": "風象星座（雙子、天秤、水瓶）",
+  "numerology": "7：內省、評估與考驗",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "swords-08",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 8,
+  "suit": "swords",
+  "nameZh": "寶劍八",
+  "nameEn": "Eight of Swords",
+  "uprightKeywords": [
+   "受困",
+   "自我設限",
+   "無力感"
+  ],
+  "reversedKeywords": [
+   "掙脫",
+   "看清處境",
+   "重獲自由"
+  ],
+  "upright": "自我設限的受困感，束縛多半來自想法，而不是現實。",
+  "reversed": "開始看清束縛，找到走出去的方法。",
+  "element": "air",
+  "astrology": "風象星座（雙子、天秤、水瓶）",
+  "numerology": "8：力量、行動與推進",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "swords-09",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 9,
+  "suit": "swords",
+  "nameZh": "寶劍九",
+  "nameEn": "Nine of Swords",
+  "uprightKeywords": [
+   "焦慮",
+   "失眠",
+   "過度擔憂"
+  ],
+  "reversedKeywords": [
+   "焦慮減輕",
+   "面對恐懼",
+   "求助"
+  ],
+  "upright": "擔憂在腦中不斷放大，讓人難以入睡。",
+  "reversed": "焦慮開始減輕，或願意向人說出來。",
+  "element": "air",
+  "astrology": "風象星座（雙子、天秤、水瓶）",
+  "numerology": "9：接近完成、獨立與收穫",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "swords-10",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 10,
+  "suit": "swords",
+  "nameZh": "寶劍十",
+  "nameEn": "Ten of Swords",
+  "uprightKeywords": [
+   "谷底",
+   "結束",
+   "痛苦到極點"
+  ],
+  "reversedKeywords": [
+   "復原",
+   "最壞已過",
+   "重新站起"
+  ],
+  "upright": "最痛苦的時刻，但也意味著不會更糟了。",
+  "reversed": "最壞的已經過去，慢慢恢復。",
+  "element": "air",
+  "astrology": "風象星座（雙子、天秤、水瓶）",
+  "numerology": "10：一個循環的結束與過渡",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "swords-11",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 11,
+  "suit": "swords",
+  "nameZh": "寶劍侍者",
+  "nameEn": "Page of Swords",
+  "uprightKeywords": [
+   "好奇",
+   "觀察",
+   "新想法"
+  ],
+  "reversedKeywords": [
+   "八卦",
+   "說話不經思考",
+   "多疑"
+  ],
+  "upright": "對新知充滿好奇，觀察敏銳。",
+  "reversed": "說話不經思考，或疑神疑鬼。",
+  "element": "air",
+  "astrology": "風象星座（雙子、天秤、水瓶）",
+  "numerology": "侍者：學習、訊息與新手的熱忱",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "swords-12",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 12,
+  "suit": "swords",
+  "nameZh": "寶劍騎士",
+  "nameEn": "Knight of Swords",
+  "uprightKeywords": [
+   "果斷",
+   "直接",
+   "快速行動"
+  ],
+  "reversedKeywords": [
+   "魯莽",
+   "說話傷人",
+   "衝動"
+  ],
+  "upright": "目標明確，快速果斷地行動。",
+  "reversed": "太急太衝，言語容易傷人。",
+  "element": "air",
+  "astrology": "風象星座（雙子、天秤、水瓶）",
+  "numerology": "騎士：行動、追求與前進",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "swords-13",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 13,
+  "suit": "swords",
+  "nameZh": "寶劍皇后",
+  "nameEn": "Queen of Swords",
+  "uprightKeywords": [
+   "清醒",
+   "獨立",
+   "誠實"
+  ],
+  "reversedKeywords": [
+   "冷漠",
+   "尖銳",
+   "過度批判"
+  ],
+  "upright": "以清晰的頭腦與誠實面對事情。",
+  "reversed": "變得冷漠或過度批判。",
+  "element": "air",
+  "astrology": "風象星座（雙子、天秤、水瓶）",
+  "numerology": "皇后：成熟的內在與滋養",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "swords-14",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 14,
+  "suit": "swords",
+  "nameZh": "寶劍國王",
+  "nameEn": "King of Swords",
+  "uprightKeywords": [
+   "理性",
+   "權威",
+   "判斷力"
+  ],
+  "reversedKeywords": [
+   "專制",
+   "冷酷",
+   "濫用權力"
+  ],
+  "upright": "以理性和原則做出公正判斷。",
+  "reversed": "過於冷酷，或用權力壓人。",
+  "element": "air",
+  "astrology": "風象星座（雙子、天秤、水瓶）",
+  "numerology": "國王：掌控、責任與外在權威",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "pentacles-01",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 1,
+  "suit": "pentacles",
+  "nameZh": "錢幣一",
+  "nameEn": "Ace of Pentacles",
+  "uprightKeywords": [
+   "新機會",
+   "實質收穫",
+   "穩定開端"
+  ],
+  "reversedKeywords": [
+   "錯失機會",
+   "財務不穩",
+   "計畫落空"
+  ],
+  "upright": "實質的新機會出現，例如工作或收入。",
+  "reversed": "機會擦身而過，或基礎還不夠穩。",
+  "element": "earth",
+  "astrology": "土象星座（金牛、處女、摩羯）",
+  "numerology": "1：起點、意志與獨立",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "pentacles-02",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 2,
+  "suit": "pentacles",
+  "nameZh": "錢幣二",
+  "nameEn": "Two of Pentacles",
+  "uprightKeywords": [
+   "平衡",
+   "兼顧",
+   "彈性"
+  ],
+  "reversedKeywords": [
+   "手忙腳亂",
+   "失衡",
+   "過度承諾"
+  ],
+  "upright": "在多件事之間保持彈性與平衡。",
+  "reversed": "事情太多顧不來，生活失衡。",
+  "element": "earth",
+  "astrology": "土象星座（金牛、處女、摩羯）",
+  "numerology": "2：二元、平衡與選擇",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "pentacles-03",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 3,
+  "suit": "pentacles",
+  "nameZh": "錢幣三",
+  "nameEn": "Three of Pentacles",
+  "uprightKeywords": [
+   "合作",
+   "專業",
+   "技能"
+  ],
+  "reversedKeywords": [
+   "缺乏協調",
+   "品質不佳",
+   "不被重視"
+  ],
+  "upright": "團隊合作，專業與技能被看見。",
+  "reversed": "團隊合作不順，或付出沒有被重視。",
+  "element": "earth",
+  "astrology": "土象星座（金牛、處女、摩羯）",
+  "numerology": "3：表達、成長與創造",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "pentacles-04",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 4,
+  "suit": "pentacles",
+  "nameZh": "錢幣四",
+  "nameEn": "Four of Pentacles",
+  "uprightKeywords": [
+   "保守",
+   "守成",
+   "安全感"
+  ],
+  "reversedKeywords": [
+   "放手",
+   "過度節儉",
+   "執著"
+  ],
+  "upright": "緊守手上擁有的，追求穩定與安全感。",
+  "reversed": "過度執著或開始學著放手。",
+  "element": "earth",
+  "astrology": "土象星座（金牛、處女、摩羯）",
+  "numerology": "4：穩定、結構與基礎",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "pentacles-05",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 5,
+  "suit": "pentacles",
+  "nameZh": "錢幣五",
+  "nameEn": "Five of Pentacles",
+  "uprightKeywords": [
+   "匱乏",
+   "困境",
+   "被排除"
+  ],
+  "reversedKeywords": [
+   "好轉",
+   "接受幫助",
+   "走出困境"
+  ],
+  "upright": "物質或情感上的匱乏感，覺得被排除在外。",
+  "reversed": "情況漸漸好轉，願意接受幫助。",
+  "element": "earth",
+  "astrology": "土象星座（金牛、處女、摩羯）",
+  "numerology": "5：變動、衝突與挑戰",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "pentacles-06",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 6,
+  "suit": "pentacles",
+  "nameZh": "錢幣六",
+  "nameEn": "Six of Pentacles",
+  "uprightKeywords": [
+   "給予",
+   "分享",
+   "互惠"
+  ],
+  "reversedKeywords": [
+   "不對等",
+   "附帶條件",
+   "施恩"
+  ],
+  "upright": "資源的給予與分享，關係中的互惠。",
+  "reversed": "給予與接受不對等，或幫助附帶條件。",
+  "element": "earth",
+  "astrology": "土象星座（金牛、處女、摩羯）",
+  "numerology": "6：和諧、給予與調整",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "pentacles-07",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 7,
+  "suit": "pentacles",
+  "nameZh": "錢幣七",
+  "nameEn": "Seven of Pentacles",
+  "uprightKeywords": [
+   "耐心",
+   "評估",
+   "長期投資"
+  ],
+  "reversedKeywords": [
+   "焦急",
+   "收穫不如預期",
+   "投入錯方向"
+  ],
+  "upright": "耕耘一段時間，停下來評估成果。",
+  "reversed": "等不及看到成果，或發現投入的方向不對。",
+  "element": "earth",
+  "astrology": "土象星座（金牛、處女、摩羯）",
+  "numerology": "7：內省、評估與考驗",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "pentacles-08",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 8,
+  "suit": "pentacles",
+  "nameZh": "錢幣八",
+  "nameEn": "Eight of Pentacles",
+  "uprightKeywords": [
+   "專注",
+   "精進",
+   "勤奮"
+  ],
+  "reversedKeywords": [
+   "敷衍",
+   "倦怠",
+   "完美主義"
+  ],
+  "upright": "專心磨練技能，一步一步累積。",
+  "reversed": "做事變得敷衍，或卡在完美主義裡。",
+  "element": "earth",
+  "astrology": "土象星座（金牛、處女、摩羯）",
+  "numerology": "8：力量、行動與推進",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "pentacles-09",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 9,
+  "suit": "pentacles",
+  "nameZh": "錢幣九",
+  "nameEn": "Nine of Pentacles",
+  "uprightKeywords": [
+   "獨立",
+   "自給自足",
+   "享受成果"
+  ],
+  "reversedKeywords": [
+   "過度依賴",
+   "揮霍",
+   "不安全感"
+  ],
+  "upright": "靠自己的努力獲得富足與自在。",
+  "reversed": "財務或情感上依賴他人，或不懂得珍惜。",
+  "element": "earth",
+  "astrology": "土象星座（金牛、處女、摩羯）",
+  "numerology": "9：接近完成、獨立與收穫",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "pentacles-10",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 10,
+  "suit": "pentacles",
+  "nameZh": "錢幣十",
+  "nameEn": "Ten of Pentacles",
+  "uprightKeywords": [
+   "傳承",
+   "長久穩定",
+   "家族"
+  ],
+  "reversedKeywords": [
+   "家庭紛爭",
+   "財務損失",
+   "傳統束縛"
+  ],
+  "upright": "長期累積的穩定與財富，家族的支持。",
+  "reversed": "家庭或財務出現問題，或被傳統綁住。",
+  "element": "earth",
+  "astrology": "土象星座（金牛、處女、摩羯）",
+  "numerology": "10：一個循環的結束與過渡",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "pentacles-11",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 11,
+  "suit": "pentacles",
+  "nameZh": "錢幣侍者",
+  "nameEn": "Page of Pentacles",
+  "uprightKeywords": [
+   "學習",
+   "務實",
+   "新機會"
+  ],
+  "reversedKeywords": [
+   "拖延",
+   "缺乏目標",
+   "眼高手低"
+  ],
+  "upright": "腳踏實地學習新東西。",
+  "reversed": "缺乏行動，或想得多做得少。",
+  "element": "earth",
+  "astrology": "土象星座（金牛、處女、摩羯）",
+  "numerology": "侍者：學習、訊息與新手的熱忱",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "pentacles-12",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 12,
+  "suit": "pentacles",
+  "nameZh": "錢幣騎士",
+  "nameEn": "Knight of Pentacles",
+  "uprightKeywords": [
+   "穩健",
+   "負責",
+   "按部就班"
+  ],
+  "reversedKeywords": [
+   "停滯",
+   "過於保守",
+   "懶散"
+  ],
+  "upright": "可靠而有耐心，一步步把事情做好。",
+  "reversed": "過度保守而停滯不前。",
+  "element": "earth",
+  "astrology": "土象星座（金牛、處女、摩羯）",
+  "numerology": "騎士：行動、追求與前進",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "pentacles-13",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 13,
+  "suit": "pentacles",
+  "nameZh": "錢幣皇后",
+  "nameEn": "Queen of Pentacles",
+  "uprightKeywords": [
+   "務實照顧",
+   "豐足",
+   "可靠"
+  ],
+  "reversedKeywords": [
+   "忽略自己",
+   "過度操勞",
+   "物質焦慮"
+  ],
+  "upright": "務實地照顧自己與身邊的人。",
+  "reversed": "為了照顧別人而忽略自己。",
+  "element": "earth",
+  "astrology": "土象星座（金牛、處女、摩羯）",
+  "numerology": "皇后：成熟的內在與滋養",
+  "symbols": [],
+  "story": ""
+ },
+ {
+  "id": "pentacles-14",
+  "deck": "rws",
+  "arcana": "minor",
+  "number": 14,
+  "suit": "pentacles",
+  "nameZh": "錢幣國王",
+  "nameEn": "King of Pentacles",
+  "uprightKeywords": [
+   "富足",
+   "成就",
+   "穩定"
+  ],
+  "reversedKeywords": [
+   "物質主義",
+   "固執",
+   "控制"
+  ],
+  "upright": "事業與財務穩定，有成就也有餘裕。",
+  "reversed": "過度重視物質，或用金錢控制他人。",
+  "element": "earth",
+  "astrology": "土象星座（金牛、處女、摩羯）",
+  "numerology": "國王：掌控、責任與外在權威",
+  "symbols": [],
+  "story": ""
+ }
+]
