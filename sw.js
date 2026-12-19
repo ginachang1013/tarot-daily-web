@@ -1,5 +1,5 @@
 // 離線快取。這個檔案由 tools/make-sw.py 產生，不要直接改。
-const VERSION = 'e222dc8ba1';
+const VERSION = 'c5fbb457e6';
 const CACHE = 'tarot-diary-' + VERSION;
 const FILES = [
   './',
@@ -118,6 +118,21 @@ const FILES = [
   'img/cards/wands-13.webp',
   'img/cards/wands-14.webp',
   'img/cards/來源.md',
+  'img/decks/cat-ai/back.webp',
+  'img/decks/cat-ai/cups-01.webp',
+  'img/decks/cat-ai/cups-02.webp',
+  'img/decks/cat-ai/cups-03.webp',
+  'img/decks/cat-ai/cups-04.webp',
+  'img/decks/cat-ai/cups-05.webp',
+  'img/decks/cat-ai/cups-06.webp',
+  'img/decks/cat-ai/cups-07.webp',
+  'img/decks/cat-ai/cups-08.webp',
+  'img/decks/cat-ai/cups-09.webp',
+  'img/decks/cat-ai/cups-10.webp',
+  'img/decks/cat-ai/cups-11.webp',
+  'img/decks/cat-ai/cups-12.webp',
+  'img/decks/cat-ai/cups-13.webp',
+  'img/decks/cat-ai/cups-14.webp',
   'img/decks/cat-ai/major-00.webp',
   'img/decks/cat-ai/major-01.webp',
   'img/decks/cat-ai/major-02.webp',
@@ -140,6 +155,20 @@ const FILES = [
   'img/decks/cat-ai/major-19.webp',
   'img/decks/cat-ai/major-20.webp',
   'img/decks/cat-ai/major-21.webp',
+  'img/decks/cat-ai/pentacles-01.webp',
+  'img/decks/cat-ai/pentacles-02.webp',
+  'img/decks/cat-ai/pentacles-03.webp',
+  'img/decks/cat-ai/pentacles-04.webp',
+  'img/decks/cat-ai/pentacles-05.webp',
+  'img/decks/cat-ai/pentacles-06.webp',
+  'img/decks/cat-ai/pentacles-07.webp',
+  'img/decks/cat-ai/pentacles-08.webp',
+  'img/decks/cat-ai/pentacles-09.webp',
+  'img/decks/cat-ai/pentacles-10.webp',
+  'img/decks/cat-ai/pentacles-11.webp',
+  'img/decks/cat-ai/pentacles-12.webp',
+  'img/decks/cat-ai/pentacles-13.webp',
+  'img/decks/cat-ai/pentacles-14.webp',
   'img/decks/cat-ai/swords-01.webp',
   'img/decks/cat-ai/swords-02.webp',
   'img/decks/cat-ai/swords-03.webp',
@@ -153,7 +182,21 @@ const FILES = [
   'img/decks/cat-ai/swords-11.webp',
   'img/decks/cat-ai/swords-12.webp',
   'img/decks/cat-ai/swords-13.webp',
-  'img/decks/cat-ai/swords-14.webp'
+  'img/decks/cat-ai/swords-14.webp',
+  'img/decks/cat-ai/wands-01.webp',
+  'img/decks/cat-ai/wands-02.webp',
+  'img/decks/cat-ai/wands-03.webp',
+  'img/decks/cat-ai/wands-04.webp',
+  'img/decks/cat-ai/wands-05.webp',
+  'img/decks/cat-ai/wands-06.webp',
+  'img/decks/cat-ai/wands-07.webp',
+  'img/decks/cat-ai/wands-08.webp',
+  'img/decks/cat-ai/wands-09.webp',
+  'img/decks/cat-ai/wands-10.webp',
+  'img/decks/cat-ai/wands-11.webp',
+  'img/decks/cat-ai/wands-12.webp',
+  'img/decks/cat-ai/wands-13.webp',
+  'img/decks/cat-ai/wands-14.webp'
 ];
 
 self.addEventListener('install', (event) => {
