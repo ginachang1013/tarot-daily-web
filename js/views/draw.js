@@ -81,7 +81,7 @@ const WORLD_H = 12.6;
 const SLOT_CZ = -3.0; // 牌陣區中心
 const SLOT_BOX = { w: 6.8, h: 5.6 };
 const DECK_C = { x: 0, z: 0.4 }; // 洗牌、切牌時牌堆的位置
-const DECK_S = 2.1; // 手機上牌堆要夠大（切牌時右邊那疊不能超出畫面：1.65 × DECK_S ≤ 3.6）
+const DECK_S = 2.6; // 手機上牌堆要夠大；洗牌分成兩疊時 1.28 × DECK_S 不能超過畫面半寬 3.6
 const FAN = { cx: 0, cz: 9.8, r: 6.3, spread: 0.5, s: 1.12 };
 
 function startTable(root, session, question) {
@@ -332,7 +332,8 @@ function startTable(root, session, question) {
   async function doCut() {
     busy = true;
     const top = session.deck.slice(0, cutIndex);
-    top.forEach((c, i) => setTarget(vOf(c), { x: DECK_C.x + 1.15 * DECK_S, y: (top.length - 1 - i) * THICK * DECK_S, z: DECK_C.z }));
+    // 上面那疊往右上方拿開（往正右邊會超出手機畫面）
+    top.forEach((c, i) => setTarget(vOf(c), { x: DECK_C.x + 0.8 * DECK_S, y: (top.length - 1 - i) * THICK * DECK_S + 0.3, z: DECK_C.z - 0.6 * CARD_H * DECK_S }));
     await after(380);
     session.doCut(cutIndex);
     stackTargets(session.deck, { stagger: 3 });
