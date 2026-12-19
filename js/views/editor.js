@@ -72,14 +72,14 @@ export async function render(root, params, path) {
   const cardsBox = h('div');
   const analysisBox = h('div');
   steps.append(
-    stepCard(1, '到 Claude 問', mode === 'physical'
-      ? '在你的塔羅專案裡丟照片和問題就好。還沒把回覆格式加進專案的話，先複製提示詞一起貼過去。'
-      : '複製提示詞貼給 Claude，裡面已經帶好問題和抽到的牌。',
+    stepCard(1, '問 AI', mode === 'physical'
+      ? '複製提示詞，跟照片一起貼給你用的 AI（Claude、ChatGPT、Gemini 都可以），提示詞裡已經帶好回覆格式。如果你的 AI 專案已經加了回覆格式，直接丟照片和問題也可以。'
+      : '複製提示詞貼給你用的 AI（Claude、ChatGPT、Gemini 都可以），裡面已經帶好問題、抽到的牌和回覆格式。',
     h('button', { class: 'btn small', onclick: async () => {
       const text = mode === 'physical' ? physicalPrompt(r.question) : appDrawPrompt(r.question, r.cards);
       toast((await copyText(text)) ? '已複製提示詞' : '複製失敗，請手動選取');
     } }, '複製提示詞')),
-    stepCard(2, '貼上 Claude 的回覆', '在 Claude 的回覆下面按「複製」，回到這裡貼上，會自動整理成下面的欄位。',
+    stepCard(2, '貼上 AI 的回覆', '在 AI 的回覆下面按「複製」，回到這裡貼上，會自動整理成下面的欄位。',
       h('div', { class: 'row' },
         h('button', { class: 'btn small primary', onclick: pasteFromClipboard }, '從剪貼簿貼上'),
         h('button', { class: 'btn small', onclick: () => openReplySheet() }, '手動貼上')),
@@ -116,7 +116,7 @@ export async function render(root, params, path) {
     openSheet((close) => {
       const ta = h('textarea', { class: 'input', style: { minHeight: '50vh' }, placeholder: '長按這裡 → 貼上' });
       setTimeout(() => ta.focus(), 250);
-      return h('div', { class: 'stack' }, h('h3', { class: 'serif' }, '貼上 Claude 的回覆'), ta,
+      return h('div', { class: 'stack' }, h('h3', { class: 'serif' }, '貼上 AI 的回覆'), ta,
         h('button', { class: 'btn primary block', onclick: () => { if (ta.value.trim()) { applyReply(ta.value); close(); } } }, '整理'),
         h('button', { class: 'btn block', onclick: close }, '取消'));
     }, { full: true });
@@ -126,7 +126,7 @@ export async function render(root, params, path) {
     const p = parseReply(text);
     lastParse = p;
     r.analysis = p.analysis;
-    r.analysisSource = p.analysis ? 'Claude' : '';
+    r.analysisSource = p.analysis ? 'AI' : '';
     if (p.hasDataBlock) {
       if (p.question && !r.question.trim()) r.question = p.question;
       if (p.title) entry.title = p.title;
@@ -210,7 +210,7 @@ export async function render(root, params, path) {
       toast('照片已加入');
     });
     fill(photoBox, 
-      stepCard(3, '照片', '可以選多張，例如牌的照片加上 Claude 對話的截圖。占卜時間會用第一張照片的拍攝時間。',
+      stepCard(3, '照片', '可以選多張，例如牌的照片加上 AI 對話的截圖。占卜時間會用第一張照片的拍攝時間。',
         h('div', { class: 'photo-strip' },
           ...urls.map((u, i) => h('div', { class: 'ph' }, h('img', { src: u, alt: '照片', onclick: () => lightbox(u) }),
             h('button', { 'aria-label': '移除照片', onclick: () => { photos.splice(i, 1); markDirty(); drawPhotos(); } }, '✕'))),

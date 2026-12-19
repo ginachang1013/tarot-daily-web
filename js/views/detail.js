@@ -66,9 +66,9 @@ export async function render(root, [id]) {
   function tabContent(k, rest) {
     const r = entry.reading;
     if (k === 'analysis') {
-      if (!r.analysis.trim()) return [h('p', { class: 'muted' }, '還沒有解析。'), h('button', { class: 'btn small', onclick: () => go(`/edit/${entry.id}`) }, '貼上 Claude 的回覆')];
+      if (!r.analysis.trim()) return [h('p', { class: 'muted' }, '還沒有解析。'), h('button', { class: 'btn small', onclick: () => go(`/edit/${entry.id}`) }, '貼上 AI 的回覆')];
       return [h('div', { class: 'md', html: renderMarkdown(rest || r.analysis) }),
-        r.analysisSource ? h('div', { class: 'muted small', style: { marginTop: '8px' } }, `解析來源：${r.analysisSource}`) : null];
+        r.analysisSource ? h('div', { class: 'muted small', style: { marginTop: '8px' } }, `解析來源：${r.analysisSource === 'Claude' ? 'AI' : r.analysisSource}`) : null];
     }
     if (k === 'note') {
       return [entry.content.trim() ? h('div', { class: 'md', html: renderMarkdown(entry.content) }) : h('p', { class: 'muted' }, '還沒有寫補充。'),

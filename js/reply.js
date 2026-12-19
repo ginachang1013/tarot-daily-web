@@ -1,11 +1,35 @@
-// 讀 Claude 回覆最後面的【塔羅日記】資料區塊，和產生要貼給 Claude 的提示詞。
-// 移植自原生版 ClaudeReplyParser / PromptBuilder；兩邊格式一樣，Claude 專案裡的回覆格式不用改。
+// 讀 AI 回覆最後面的【塔羅日記】資料區塊，和產生要貼給 AI 的提示詞。
+// 資料區塊的格式跟原生版一樣；提示詞本身就帶著完整格式，沒有設定專案的一般 AI 也能照著回。
 import { matchCardName, card, cardName, RWS, OTHER } from './cards.js';
 
 export const MARKER = '【塔羅日記】';
 const EMPTY = new Set(['無', '没有', '沒有', 'none', 'n/a', 'na', '-', '—', 'x', '']);
 
-export const FORMAT_INSTRUCTIONS = `解析寫完之後，請在整則回覆的最後面，另外附上一段給「塔羅日記」app 讀取的資料區塊。格式固定如下，一個欄位一行，欄位名稱不要改：
+/** 解析本文的寫法。app 會把「## 重點」那段放進詳情頁最上面的重點框 */
+export const ANALYSIS_FORMAT = `請用繁體中文、以塔羅老師的角度解析，分成下面四段，段落標題照寫：
+
+## 重點
+兩三句話講這次最重要的結論。
+
+## 整體解析
+把所有牌放在一起看，說明牌和牌之間的關係，以及整體的走向。
+
+## 牌義
+每張牌一行，寫成「位置・牌名（正位或逆位）：解讀」，沒有位置就省略「位置・」。
+底牌寫成「底牌・牌名（正位）：解讀」。神諭卡等其他牌卡寫成「牌名（牌組名稱）：解讀」。
+如果問題有好幾個選項（例如二擇一），先寫一行粗體的選項名稱，再列那個選項的牌。
+
+## 建議
+具體可以怎麼做。`;
+
+/** 我抽牌的習慣：一般 AI 沒有專案設定時也要知道 */
+export const READING_RULES = `關於我的抽牌方式：
+- 一個問題通常抽 1 到 3 張塔羅牌，有時另外看一張「底牌」。底牌一律當正位解讀。
+- 我有時會一起用神諭卡（例如靈魂之聲神諭卡、月亮女神牌），這些不是塔羅牌，請分開看，不要當成塔羅牌。`;
+
+export const FORMAT_INSTRUCTIONS = `${ANALYSIS_FORMAT}
+
+解析寫完之後，請在整則回覆的最後面，另外附上一段給「塔羅日記」app 讀取的資料區塊。格式固定如下，一個欄位一行，欄位名稱不要改：
 
 ${MARKER}
 問題：我問的問題原文（照片上有寫就照抄）
@@ -21,21 +45,27 @@ ${MARKER}
 注意事項：
 - 「牌」只列為這個問題抽的塔羅牌，用常見的中文牌名，例如 權杖一、寶劍騎士、女祭司。
 - 神諭卡、月亮女神牌這類不是塔羅的牌，寫在「其他牌卡」。
+- 資料區塊用純文字，不要加粗、不要放進程式碼框。
 - 這個區塊後面不要再接其他文字。`;
 
-export const PROJECT_INSTRUCTIONS = `【回覆格式】每次幫我解析完一個問題（一組牌）之後：
+/** 加進 AI 專案指示的文字（ChatGPT 的專案、Claude 的專案、Gemini 的 Gem 都可以） */
+export const PROJECT_INSTRUCTIONS = `【回覆格式】每次幫我解析完一個問題（一組牌）之後，照下面的格式回覆。
+
+${READING_RULES}
 
 ${FORMAT_INSTRUCTIONS}`;
 
 export function physicalPrompt(question) {
   const q = (question || '').trim();
   return `這是我剛抽的牌（見照片）。${q ? `我的問題：${q}` : '問題寫在照片上。'}
-請先辨認每張牌和正逆位，再幫我解析。
+請先辨認照片裡每張牌的牌名和正逆位，再幫我解析。如果有牌看不清楚，請在解析最前面說明，資料區塊照你最可能的判斷填寫，我之後可以在 app 裡修改。
+
+${READING_RULES}
 
 ${FORMAT_INSTRUCTIONS}`;
 }
 
-/** app 抽牌：牌已經確定，直接列給 Claude。cards 是紀錄裡的牌（含 role） */
+/** app 抽牌：牌已經確定，直接列給 AI。cards 是紀錄裡的牌（含 role） */
 export function appDrawPrompt(question, cards) {
   const lines = ['我用塔羅日記 app 抽了牌，請幫我解析。', ''];
   const q = (question || '').trim();
@@ -44,8 +74,8 @@ export function appDrawPrompt(question, cards) {
   const main = cards.filter((c) => c.role === 'main').sort((a, b) => a.positionIndex - b.positionIndex);
   for (const c of main) lines.push(`${c.positionIndex}. ${cardName(c)}｜${c.isReversed ? '逆位' : '正位'}${c.positionName ? `｜${c.positionName}` : ''}`);
   const bottom = cards.find((c) => c.role === 'bottom');
-  if (bottom) lines.push(`底牌：${cardName(bottom)}｜正位`); // 底牌一律正位
-  lines.push('', FORMAT_INSTRUCTIONS);
+  if (bottom) lines.push(`底牌：${cardName(bottom)}｜正位（底牌一律當正位解讀）`);
+  lines.push('', '這些牌已經確定，請照上面的牌和正逆位解析，資料區塊也照抄。', '', FORMAT_INSTRUCTIONS);
   return lines.join('\n');
 }
 

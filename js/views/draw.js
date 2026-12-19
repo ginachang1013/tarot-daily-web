@@ -539,7 +539,7 @@ function startTable(root, session, question) {
         const p = spread.positions.find((x) => x.index === d.positionIndex);
         return h('div', {}, h('span', { class: 'muted' }, (p.name || `第 ${p.index} 張`) + '：'), card(d.card.id).nameZh, d.card.isReversed ? h('span', { style: { color: 'var(--teal)' } }, '（逆位）') : '');
       }), b && bottomShown ? h('div', {}, h('span', { class: 'muted' }, '底牌：'), card(b.id).nameZh) : null));
-      parts.push(h('button', { class: 'btn primary block', disabled: session.includeBottom && !bottomShown ? true : null, onclick: finish }, '下一步：問 Claude、存進日記'));
+      parts.push(h('button', { class: 'btn primary block', disabled: session.includeBottom && !bottomShown ? true : null, onclick: finish }, '下一步：問 AI、存進日記'));
     }
     fill(controls, ...parts);
   }

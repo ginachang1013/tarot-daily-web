@@ -231,7 +231,7 @@ function timeline(list) {
 function openAddSheet() {
   openSheet((close) => h('div', {},
     h('h3', { class: 'serif' }, '新增'),
-    choice('🂠', '記錄實體占卜', '用自己的牌抽完，拍照、記下問題和 Claude 的解析', () => { close(); go('/new/physical'); }),
+    choice('🂠', '記錄實體占卜', '用自己的牌抽完，拍照、記下問題和 AI 的解析', () => { close(); go('/new/physical'); }),
     choice('✦', 'app 抽牌', '沒帶牌的時候，在這裡洗牌、切牌、抽牌', () => { close(); go('/draw'); }),
     choice('✎', '寫日記', '不抽牌，只寫下今天的想法', () => { close(); go('/new/diary'); })));
 }

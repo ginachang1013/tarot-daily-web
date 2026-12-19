@@ -1,4 +1,4 @@
-// 設定：備份（匯出／匯入）、Claude 專案的回覆格式、抽牌、關於
+// 設定：備份（匯出／匯入）、AI 專案的回覆格式、抽牌、關於
 import { allEntries, kvGet, kvSet } from '../db.js';
 import { makeBackupFile, shareOrDownload, importBackup } from '../backup.js';
 import { PROJECT_INSTRUCTIONS } from '../reply.js';
@@ -48,6 +48,17 @@ export async function render(root) {
     }
   }
 
+  async function shareApp() {
+    // 網址用目前這個網頁的位置，不帶 #/settings 和 ?r= 這類參數
+    const url = location.origin + location.pathname;
+    const text = '塔羅日記：記錄塔羅占卜、3D 洗牌抽牌的網頁。用 Safari 打開，按分享鈕 →「加入主畫面」就能像 app 一樣用，日記只存在自己的手機裡。';
+    if (navigator.share) {
+      try { await navigator.share({ title: '塔羅日記', text, url }); } catch (err) { if (err?.name !== 'AbortError') toast('分享失敗：' + (err?.message || err)); }
+      return;
+    }
+    toast((await copyText(`${text}\n${url}`)) ? '已複製網址，可以貼給朋友' : '複製失敗：' + url, 3000);
+  }
+
   root.append(
     h('div', { class: 'topbar' }, h('h1', {}, '設定')),
 
@@ -60,9 +71,14 @@ export async function render(root) {
       `共 ${count} 則紀錄。${lastBackup ? `上次匯出：${fmtDateTime(new Date(lastBackup))}。` : '還沒有匯出過。'}`,
       h('br'), '日記只存在這支手機的這個網頁裡，不會上傳到任何地方。建議定期匯出，存到 iCloud Drive。匯入時已經存在的紀錄會略過，不會重複；如果原本沒有照片、備份檔裡有，會把照片補上。'),
 
-    h('div', { class: 'section-title' }, 'Claude'),
+    h('div', { class: 'section-title' }, 'AI'),
     h('div', { class: 'list' },
-      h('button', { class: 'item', onclick: showFormat }, 'Claude 專案的回覆格式', h('span', { class: 'chev' }, '›'))),
+      h('button', { class: 'item', onclick: showFormat }, 'AI 專案的回覆格式', h('span', { class: 'chev' }, '›'))),
+
+    h('div', { class: 'section-title' }, '分享'),
+    h('div', { class: 'list' },
+      h('button', { class: 'item', onclick: shareApp }, '分享給朋友', h('span', { class: 'chev' }, '›'))),
+    h('p', { class: 'muted small', style: { margin: '8px 4px' } }, '只會分享這個網頁的網址，不會帶到你的任何日記。朋友打開後加到主畫面，日記也只存在他們自己的手機裡。'),
 
     h('div', { class: 'section-title' }, '抽牌'),
     h('div', { class: 'list' },
@@ -87,8 +103,8 @@ export async function render(root) {
 
   function showFormat() {
     openSheet((close) => h('div', { class: 'stack' },
-      h('h3', { class: 'serif' }, 'Claude 專案的回覆格式'),
-      h('p', { class: 'muted small', style: { margin: 0 } }, '把這段加進你的 Claude 塔羅專案指示裡（加在原本的指示後面，不用改掉原本的內容）。之後 Claude 解析完就會附上資料區塊，貼回這裡會自動整理。'),
+      h('h3', { class: 'serif' }, 'AI 專案的回覆格式'),
+      h('p', { class: 'muted small', style: { margin: 0 } }, '如果你在 AI 的專案裡解牌（Claude 的專案、ChatGPT 的專案、Gemini 的 Gem 都可以），把這段加進專案指示（加在原本的指示後面，不用改掉原本的內容），之後直接丟照片和問題就會照格式回。沒有專案也沒關係：記錄頁「複製提示詞」貼過去的提示詞已經帶著同樣的格式。'),
       h('pre', { class: 'panel', style: { whiteSpace: 'pre-wrap', fontSize: '13px', margin: 0, fontFamily: 'var(--sans)' } }, PROJECT_INSTRUCTIONS),
       h('button', { class: 'btn primary block', onclick: async () => { toast((await copyText(PROJECT_INSTRUCTIONS)) ? '已複製' : '複製失敗'); } }, '複製'),
       h('button', { class: 'btn block', onclick: close }, '關閉')), { full: true });
