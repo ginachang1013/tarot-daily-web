@@ -81,8 +81,8 @@ const WORLD_H = 12.6;
 const SLOT_CZ = -3.0; // 牌陣區中心
 const SLOT_BOX = { w: 6.8, h: 5.6 };
 const DECK_C = { x: 0, z: 0.4 }; // 洗牌、切牌時牌堆的位置
-const DECK_S = 1.45;
-const FAN = { cx: 0, cz: 9.8, r: 6.3, spread: 0.5, s: 0.92 };
+const DECK_S = 2.1; // 手機上牌堆要夠大（切牌時右邊那疊不能超出畫面：1.65 × DECK_S ≤ 3.6）
+const FAN = { cx: 0, cz: 9.8, r: 6.3, spread: 0.5, s: 1.12 };
 
 function startTable(root, session, question) {
   document.body.classList.add('fullscreen');
@@ -436,7 +436,8 @@ function startTable(root, session, question) {
       const b = session.bottomCard;
       const v = vOf(b);
       ensureFront(v);
-      setTarget(v, { x: cx + 2.0, y: 0.08, z: cz, flip: 0, s });
+      // 底牌一律正位：翻開時轉正
+      setTarget(v, { x: cx + 2.0, y: 0.08, z: cz, yaw: v.baseYaw, flip: 0, s });
       await after(450);
       setTarget(v, { flip: Math.PI });
       bottomShown = true;
@@ -536,7 +537,7 @@ function startTable(root, session, question) {
       parts.push(h('div', { class: 'small', style: { lineHeight: 1.7 } }, ...session.drawn.slice().sort((a, b2) => a.positionIndex - b2.positionIndex).map((d) => {
         const p = spread.positions.find((x) => x.index === d.positionIndex);
         return h('div', {}, h('span', { class: 'muted' }, (p.name || `第 ${p.index} 張`) + '：'), card(d.card.id).nameZh, d.card.isReversed ? h('span', { style: { color: 'var(--teal)' } }, '（逆位）') : '');
-      }), b && bottomShown ? h('div', {}, h('span', { class: 'muted' }, '底牌：'), card(b.id).nameZh, b.isReversed ? h('span', { style: { color: 'var(--teal)' } }, '（逆位）') : '') : null));
+      }), b && bottomShown ? h('div', {}, h('span', { class: 'muted' }, '底牌：'), card(b.id).nameZh) : null));
       parts.push(h('button', { class: 'btn primary block', disabled: session.includeBottom && !bottomShown ? true : null, onclick: finish }, '下一步：問 Claude、存進日記'));
     }
     fill(controls, ...parts);
@@ -570,7 +571,7 @@ function startTable(root, session, question) {
       return { positionIndex: p.index, positionName: p.name || '', positionMeaning: p.meaning || '', role: 'main', deckID: RWS, deckName: '', cardID: d.card.id, customName: '', subtitle: '', isReversed: d.card.isReversed };
     });
     const b = session.includeBottom ? session.bottomCard : null;
-    if (b) r.cards.push({ positionIndex: 0, positionName: '', positionMeaning: '', role: 'bottom', deckID: RWS, deckName: '', cardID: b.id, customName: '', subtitle: '', isReversed: b.isReversed });
+    if (b) r.cards.push({ positionIndex: 0, positionName: '', positionMeaning: '', role: 'bottom', deckID: RWS, deckName: '', cardID: b.id, customName: '', subtitle: '', isReversed: false }); // 底牌一律正位
     setPending({ entry, finalDeck: session.finalDeck() });
     go('/new/app', { replace: true });
   }

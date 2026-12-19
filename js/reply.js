@@ -12,7 +12,7 @@ ${MARKER}
 牌：
 1. 牌名｜正位或逆位｜位置或月份（沒有位置就省略最後這段）
 2. 牌名｜正位或逆位
-底牌：牌名｜正位或逆位（沒有底牌就寫「無」）
+底牌：牌名｜正位（底牌一律算正位；沒有底牌就寫「無」）
 其他牌卡：牌組名稱｜牌名｜牌名下的小字（沒有小字就省略最後這段；沒有其他牌卡就寫「無」；有多張就用頓號分開）
 標題：12 個字以內的短標題
 摘要：50 個字以內，一句話講這次解析的重點
@@ -44,7 +44,7 @@ export function appDrawPrompt(question, cards) {
   const main = cards.filter((c) => c.role === 'main').sort((a, b) => a.positionIndex - b.positionIndex);
   for (const c of main) lines.push(`${c.positionIndex}. ${cardName(c)}｜${c.isReversed ? '逆位' : '正位'}${c.positionName ? `｜${c.positionName}` : ''}`);
   const bottom = cards.find((c) => c.role === 'bottom');
-  if (bottom) lines.push(`底牌：${cardName(bottom)}｜${bottom.isReversed ? '逆位' : '正位'}`);
+  if (bottom) lines.push(`底牌：${cardName(bottom)}｜正位`); // 底牌一律正位
   lines.push('', FORMAT_INSTRUCTIONS);
   return lines.join('\n');
 }
@@ -167,7 +167,8 @@ export function parseReply(text) {
   if (bp) {
     const c = matchCardName(bp.name);
     if (!c) reply.unrecognized.push(bp.name);
-    reply.bottom = c ? tarotCard(c, bp.isReversed) : customCard('', bp.name, bp.isReversed);
+    // 底牌一律正位，回覆寫成逆位也當正位
+    reply.bottom = c ? tarotCard(c, false) : customCard('', bp.name, false);
   }
   for (const line of expandInline(got.others || [])) {
     const parts = splitParts(removeListPrefix(line));
