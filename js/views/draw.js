@@ -1,6 +1,6 @@
 // app 抽牌：問題與張數 → 3D 洗牌 → 切牌 → 扇形攤牌選牌 → 翻牌 → 底牌 → 存進日記
 import * as THREE from '../../vendor/three.module.js';
-import { card, cardName, cardImage, BACK_IMAGE, SPREADS, freeSpread, spreadById, RWS } from '../cards.js';
+import { card, cardName, cardImage, backImage, SPREADS, freeSpread, spreadById, RWS } from '../cards.js';
 import { h, openSheet, confirmSheet, toast, fill } from '../util.js';
 import { loadDeck, DrawSession } from '../shuffle.js';
 import { newEntry } from '../model.js';
@@ -118,7 +118,7 @@ function startTable(root, session, question) {
 
   const loader = new THREE.TextureLoader();
   const tex = (url) => { const t = loader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-  const backMat = new THREE.MeshBasicMaterial({ map: tex(BACK_IMAGE) });
+  const backMat = new THREE.MeshBasicMaterial({ map: tex(backImage()) });
   const blankMat = new THREE.MeshBasicMaterial({ color: 0xEFE6E3 });
   const plane = new THREE.PlaneGeometry(CARD_W, CARD_H);
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x4A4446, transparent: true, opacity: 0.12 });
@@ -608,7 +608,7 @@ class DomRenderer {
   }
   setSize(w, hh) { this.w = w; this.h = hh; }
   addCard(v) {
-    const back = h('img', { src: BACK_IMAGE, alt: '', draggable: 'false' });
+    const back = h('img', { src: backImage(), alt: '', draggable: 'false' });
     const front = h('img', { class: 'front', alt: '', draggable: 'false' });
     const el = h('div', { class: 'dom-card' }, back, front);
     this.domElement.append(el);

@@ -1,5 +1,6 @@
 // 78 張牌、牌陣、牌名比對（移植自原生版 CardCatalog、Spread、CardNameMatcher）
 import { h } from './util.js';
+import { deckImage } from './decks.js';
 
 export let CARDS = [];
 export let SPREADS = [];
@@ -16,8 +17,9 @@ export async function loadCatalog() {
 }
 
 export const card = (id) => byId.get(id);
-export const cardImage = (id) => `img/cards/${id}.webp`;
-export const BACK_IMAGE = 'img/cards/back.webp';
+/** 牌面和牌背的圖片跟著目前選的牌組 */
+export const cardImage = (id) => deckImage(id);
+export const backImage = () => deckImage('back');
 export const RWS = 'rws';
 export const OTHER = 'other';
 export const KNOWN_OTHER_DECKS = ['靈魂之聲神諭卡', '月亮女神牌'];
@@ -38,7 +40,7 @@ export function cardName(c) {
 
 /** 牌的小圖：塔羅用 1909 原圖，其他牌組用文字卡 */
 export function cardThumb(c, { faceDown = false } = {}) {
-  if (faceDown) return h('div', { class: 'tcard back', 'aria-label': '牌背' });
+  if (faceDown) return h('div', { class: 'tcard back', 'aria-label': '牌背' }, h('img', { src: backImage(), alt: '' }));
   if (c.deckID === OTHER || !card(c.cardID)) {
     return h('div', { class: 'tcard text', 'aria-label': cardName(c) },
       c.customName || '？', c.deckName ? h('span', { class: 'deck' }, c.deckName) : null);

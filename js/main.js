@@ -1,5 +1,6 @@
 // 進入點：載入牌義、路由、分頁列、離線快取
 import { loadCatalog } from './cards.js';
+import { loadDecks } from './decks.js';
 import { requestPersist, uprightBottomCards } from './db.js';
 import { h } from './util.js';
 import { track } from './nav.js';
@@ -13,6 +14,7 @@ const routes = [
   [/^\/library$/, 'library', () => import('./views/library.js')],
   [/^\/card\/([^/]+)$/, 'library', () => import('./views/library.js')],
   [/^\/settings$/, 'settings', () => import('./views/settings.js')],
+  [/^\/deck\/([^/]+)$/, 'settings', () => import('./views/deck.js')],
 ];
 
 // 不讓頁面被放大。iOS 的 Safari 不理會 user-scalable=no，所以把捏合手勢擋掉；
@@ -72,6 +74,7 @@ async function start() {
     view.replaceChildren(h('div', { class: 'empty' }, '牌義資料讀不到，請確認網路後重新整理。'));
     return;
   }
+  try { await loadDecks(); } catch (err) { console.warn('牌組', err); }
   try { await uprightBottomCards(); } catch (err) { console.warn('底牌轉正', err); }
   window.addEventListener('hashchange', render);
   // 點目前所在的分頁：回到該分頁的第一層

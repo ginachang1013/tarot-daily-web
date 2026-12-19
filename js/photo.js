@@ -72,3 +72,30 @@ function parseExif(v, tiff) {
   if (offset && /^[+-]\d{2}:\d{2}$/.test(offset)) return new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}${offset}`);
   return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
 }
+
+/** 牌組圖片：從中間裁成牌的比例（825 × 1429），縮成 600 px 寬存成 JPEG */
+export const CARD_W_PX = 600;
+export const CARD_H_PX = Math.round(600 * 1429 / 825);
+export async function processCardImage(file) {
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch {
+    bitmap = await loadViaImage(file);
+  }
+  const want = CARD_W_PX / CARD_H_PX;
+  let sw = bitmap.width, sh = bitmap.height;
+  if (sw / sh > want) sw = Math.round(sh * want); else sh = Math.round(sw / want);
+  const sx = Math.round((bitmap.width - sw) / 2), sy = Math.round((bitmap.height - sh) / 2);
+  const canvas = document.createElement('canvas');
+  canvas.width = CARD_W_PX; canvas.height = CARD_H_PX;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, CARD_W_PX, CARD_H_PX);
+  ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, CARD_W_PX, CARD_H_PX);
+  bitmap.close?.();
+  const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.85));
+  canvas.width = canvas.height = 0;
+  if (!blob) throw new Error('這張圖片處理不了');
+  return blob;
+}

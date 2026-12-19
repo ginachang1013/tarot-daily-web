@@ -1,7 +1,7 @@
 // 資料只存在這台手機的瀏覽器（IndexedDB），不會傳到任何伺服器。
 // 紀錄的欄位跟原生版匯出格式第 2 版一樣，只是照片另外存成 Blob。
 const DB_NAME = 'tarot-diary';
-const DB_VERSION = 1;
+const DB_VERSION = 2; // 2：加上自訂牌組（decks、deckImages）
 let dbPromise;
 
 function open() {
@@ -13,6 +13,8 @@ function open() {
         if (!db.objectStoreNames.contains('entries')) db.createObjectStore('entries', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos');
         if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+        if (!db.objectStoreNames.contains('decks')) db.createObjectStore('decks', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('deckImages')) db.createObjectStore('deckImages');
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -168,4 +170,48 @@ export async function requestPersist() {
   try {
     if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist();
   } catch { /* 不支援就算了 */ }
+}
+
+// ---- 自訂牌組：牌組資料存在 decks，圖片存在 deckImages（鍵是「牌組ID/牌ID」，牌背的牌ID是 back） ----
+export async function listCustomDecks() {
+  const db = await open();
+  const all = await reqP(db.transaction('decks').objectStore('decks').getAll());
+  return all.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+}
+
+export async function saveCustomDeck(deck) {
+  const db = await open();
+  const tx = db.transaction('decks', 'readwrite');
+  tx.objectStore('decks').put(deck);
+  await done(tx);
+}
+
+/** images：{ 牌ID: Blob 或 null }，null 表示刪掉那張 */
+export async function putDeckImages(deckId, images) {
+  const fresh = {};
+  for (const [k, b] of Object.entries(images)) fresh[k] = b ? await freshCopy(b) : null;
+  const db = await open();
+  const tx = db.transaction('deckImages', 'readwrite');
+  const store = tx.objectStore('deckImages');
+  for (const [k, b] of Object.entries(fresh)) {
+    if (b) store.put(b, `${deckId}/${k}`); else store.delete(`${deckId}/${k}`);
+  }
+  await done(tx);
+}
+
+/** 回傳 Map(牌ID → Blob) */
+export async function getDeckImages(deckId) {
+  const db = await open();
+  const store = db.transaction('deckImages').objectStore('deckImages');
+  const range = IDBKeyRange.bound(`${deckId}/`, `${deckId}/\uffff`);
+  const [keys, values] = await Promise.all([reqP(store.getAllKeys(range)), reqP(store.getAll(range))]);
+  return new Map(keys.map((k, i) => [k.slice(deckId.length + 1), values[i]]));
+}
+
+export async function deleteCustomDeck(deckId) {
+  const db = await open();
+  const tx = db.transaction(['decks', 'deckImages'], 'readwrite');
+  tx.objectStore('decks').delete(deckId);
+  tx.objectStore('deckImages').delete(IDBKeyRange.bound(`${deckId}/`, `${deckId}/\uffff`));
+  await done(tx);
 }

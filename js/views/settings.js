@@ -3,6 +3,8 @@ import { allEntries, kvGet, kvSet } from '../db.js';
 import { makeBackupFile, shareOrDownload, importBackup } from '../backup.js';
 import { PROJECT_INSTRUCTIONS } from '../reply.js';
 import { resetDeck } from '../shuffle.js';
+import { allDecks, currentDeck, useDeck, createCustomDeck, customDecks, BASE_DECK } from '../decks.js';
+import { go } from '../nav.js';
 import { h, fmtDateTime, toast, copyText, openSheet, confirmSheet } from '../util.js';
 
 export async function render(root) {
@@ -25,6 +27,7 @@ export async function render(root) {
       close();
       const parts = [`新增 ${res.imported} 則`];
       if (res.photosAdded) parts.push(`補上 ${res.photosAdded} 則的照片`);
+      if (res.decks) parts.push(`加入 ${res.decks} 套自訂牌組`);
       if (res.skipped) parts.push(`${res.skipped} 則已經存在，略過`);
       await confirmSheet({ title: '匯入完成', message: parts.join('，') + '。', ok: '好', cancel: '關閉' });
       location.reload();
@@ -37,7 +40,12 @@ export async function render(root) {
   async function doExport() {
     toast('準備備份檔中…', 5000);
     try {
-      const { file, count: n } = await makeBackupFile();
+      let withDecks = false;
+      if (customDecks().length) {
+        withDecks = await confirmSheet({ title: '要一起帶自訂牌組的圖片嗎？', message: '帶上圖片的話，換手機時牌組也能一起搬過去，但備份檔會大很多。', ok: '一起帶', cancel: '只帶日記' });
+        toast('準備備份檔中…', 5000);
+      }
+      const { file, count: n } = await makeBackupFile({ withDecks });
       const how = await shareOrDownload(file);
       if (how !== 'cancelled') {
         await kvSet('lastBackupAt', new Date().toISOString());
@@ -46,6 +54,20 @@ export async function render(root) {
     } catch (err) {
       toast('匯出失敗：' + (err?.message || err), 4000);
     }
+  }
+
+  function newDeck() {
+    const input = h('input', { class: 'input', placeholder: '例如：我的貓咪塔羅', maxlength: '30' });
+    openSheet((close) => h('div', { class: 'stack' },
+      h('h3', { class: 'serif' }, '新增自訂牌組'),
+      input,
+      h('button', { class: 'btn primary block', onclick: async () => {
+        const d = await createCustomDeck(input.value);
+        close();
+        go(`/deck/${d.id}`);
+      } }, '建立'),
+      h('button', { class: 'btn block', onclick: close }, '取消')));
+    setTimeout(() => input.focus(), 50);
   }
 
   async function shareApp() {
@@ -74,6 +96,22 @@ export async function render(root) {
     h('div', { class: 'section-title' }, 'AI'),
     h('div', { class: 'list' },
       h('button', { class: 'item', onclick: showFormat }, 'AI 專案的回覆格式', h('span', { class: 'chev' }, '›'))),
+
+    h('div', { class: 'section-title' }, '牌組'),
+    h('div', { class: 'list' },
+      ...allDecks().map((d) => h('button', { class: 'item deck-row', onclick: async () => {
+        if (!d.builtin) { go(`/deck/${d.id}`); return; }
+        await useDeck(d.id);
+        toast(`已換成「${d.name}」`);
+        root.replaceChildren();
+        await render(root);
+      } },
+        h('div', { class: 'tcard' }, h('img', { src: d.builtin ? `${d.path}back.${d.ext || 'webp'}` : 'img/cards/back.webp', alt: '' })),
+        h('span', { class: 'name' }, d.name, h('br'), h('span', { class: 'muted small' }, d.builtin ? (d.note || '內建') : `自訂・${(d.cardIds || []).filter((k) => k !== 'back').length} / 78 張・只在這支手機`)),
+        currentDeck().id === d.id ? h('span', { class: 'check' }, '✓') : null,
+        d.builtin ? null : h('span', { class: 'chev' }, '›'))),
+      h('button', { class: 'item', onclick: newDeck }, '＋ 新增自訂牌組', h('span', { class: 'chev' }, '›'))),
+    h('p', { class: 'muted small', style: { margin: '8px 4px' } }, '抽牌、日記和牌庫都會用打勾的那套牌組顯示。自訂牌組用你自己的照片，沒放的牌用偉特牌補。'),
 
     h('div', { class: 'section-title' }, '分享'),
     h('div', { class: 'list' },

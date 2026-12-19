@@ -1,5 +1,6 @@
 // 備份檔：跟原生版「匯出格式第 2 版」一樣，原生版和網頁版的備份檔可以互相讀。
-import { allEntries, getPhotos, photosReadable, saveMany } from './db.js';
+import { allEntries, getPhotos, photosReadable, saveMany, listCustomDecks, getDeckImages } from './db.js';
+import { restoreCustomDeck } from './decks.js';
 import { isoSeconds } from './util.js';
 
 export const FORMAT_VERSION = 2;
@@ -60,13 +61,28 @@ async function exportEntry(e) {
 }
 
 /** 產生備份檔（一筆一筆轉成文字再接起來，照片很多時比較不吃記憶體） */
-export async function makeBackupFile() {
+export async function makeBackupFile({ withDecks = false } = {}) {
   const entries = await allEntries();
   const parts = [`{"formatVersion":${FORMAT_VERSION},"exportedAt":"${isoSeconds(new Date())}","appVersion":"${APP_VERSION}","entries":[`];
   for (let i = 0; i < entries.length; i++) {
     parts.push((i ? ',' : '') + JSON.stringify(await exportEntry(entries[i])));
   }
-  parts.push(']}');
+  parts.push(']');
+  // 自訂牌組的圖片（原生版會略過這個欄位）
+  if (withDecks) {
+    const decks = await listCustomDecks();
+    if (decks.length) {
+      parts.push(',"customDecks":[');
+      for (let i = 0; i < decks.length; i++) {
+        const d = decks[i];
+        const images = {};
+        for (const [k, b] of await getDeckImages(d.id)) images[k] = await blobToBase64(b);
+        parts.push((i ? ',' : '') + JSON.stringify({ id: d.id, name: d.name, createdAt: d.createdAt, images }));
+      }
+      parts.push(']');
+    }
+  }
+  parts.push('}');
   const d = new Date();
   const name = `塔羅日記備份-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
   return { file: new File(parts, name, { type: 'application/json' }), count: entries.length };
@@ -134,7 +150,7 @@ export async function importBackup(text, onProgress) {
   const existing = [...(await allEntries())];
   const byId = new Map(existing.map((e) => [e.id, e]));
   const byReading = new Map(existing.filter((e) => e.reading).map((e) => [e.reading.id, e]));
-  const summary = { imported: 0, skipped: 0, photosAdded: 0 };
+  const summary = { imported: 0, skipped: 0, photosAdded: 0, decks: 0 };
   const items = [];
   for (const [i, x] of bundle.entries.entries()) {
     onProgress?.(i + 1, bundle.entries.length);
@@ -163,5 +179,12 @@ export async function importBackup(text, onProgress) {
   }
   // 分批寫進資料庫，避免一次交易太大
   for (let i = 0; i < items.length; i += 20) await saveMany(items.slice(i, i + 20));
+  for (const d of Array.isArray(bundle.customDecks) ? bundle.customDecks : []) {
+    if (!d?.id || !String(d.id).startsWith('custom-') || !d.images) continue;
+    const images = {};
+    for (const [k, b64] of Object.entries(d.images)) if (typeof b64 === 'string') images[k] = base64ToBlob(b64);
+    await restoreCustomDeck(d, images);
+    summary.decks++;
+  }
   return summary;
 }
