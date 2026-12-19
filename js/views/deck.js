@@ -94,7 +94,7 @@ export async function render(root, params) {
   function tile(key, label) {
     const has = urls.has(key);
     const src = has ? urls.get(key) : `img/cards/${key}.webp`;
-    return h('div', { class: 'deck-tile' + (has ? '' : ' empty') },
+    return h('div', { class: 'deck-tile' + (has ? '' : ' blank') },
       h('button', { class: 'pick', 'aria-label': `換「${label}」的圖`, onclick: () => pickOne(key) },
         h('div', { class: 'tcard' }, h('img', { src, alt: '', loading: 'lazy' })),
         h('span', {}, label)),

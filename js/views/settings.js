@@ -106,7 +106,7 @@ export async function render(root) {
         root.replaceChildren();
         await render(root);
       } },
-        h('div', { class: 'tcard' }, h('img', { src: d.builtin ? `${d.path}back.${d.ext || 'webp'}` : 'img/cards/back.webp', alt: '' })),
+        h('div', { class: 'tcard' }, h('img', { src: d.builtin && (d.cards === 'all' || (d.cards || []).includes('back')) ? `${d.path}back.${d.ext || 'webp'}` : 'img/cards/back.webp', alt: '' })),
         h('span', { class: 'name' }, d.name, h('br'), h('span', { class: 'muted small' }, d.builtin ? (d.note || '內建') : `自訂・${(d.cardIds || []).filter((k) => k !== 'back').length} / 78 張・只在這支手機`)),
         currentDeck().id === d.id ? h('span', { class: 'check' }, '✓') : null,
         d.builtin ? null : h('span', { class: 'chev' }, '›'))),
