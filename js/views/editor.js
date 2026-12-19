@@ -241,7 +241,7 @@ export async function render(root, params, path) {
           h('div', { class: 'n' }, cardName(c), h('span', { class: 'muted small' }, `　${roleName}`)),
           c.deckID === OTHER && c.subtitle ? h('div', { class: 'muted small' }, c.subtitle) : null,
           label),
-        cardsLocked || (c.role === 'bottom' && !c.isReversed) ? (c.isReversed ? h('span', { class: 'rvbtn on' }, '逆位') : null) : h('button', {
+        cardsLocked || c.role === 'bottom' ? (c.isReversed ? h('span', { class: 'rvbtn on' }, '逆位') : null) : h('button', {
           class: 'rvbtn' + (c.isReversed ? ' on' : ''), 'aria-pressed': String(c.isReversed),
           onclick: () => { c.isReversed = !c.isReversed; markDirty(); drawCards(); },
         }, '逆位'),

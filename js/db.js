@@ -97,6 +97,15 @@ export async function saveMany(items) {
   emit();
 }
 
+/** 底牌一律正位：把已存的紀錄裡逆位的底牌轉正。每次打開都檢查，沒有要改的就不寫入。 */
+export async function uprightBottomCards() {
+  const fixed = (await allEntries()).filter((e) => (e.reading?.cards || []).some((c) => c.role === 'bottom' && c.isReversed));
+  if (!fixed.length) return 0;
+  for (const e of fixed) e.reading.cards.forEach((c) => { if (c.role === 'bottom') c.isReversed = false; });
+  await saveMany(fixed.map((entry) => ({ entry, photos: null })));
+  return fixed.length;
+}
+
 export async function deleteEntry(entry) {
   const db = await open();
   const tx = db.transaction(['entries', 'photos'], 'readwrite');

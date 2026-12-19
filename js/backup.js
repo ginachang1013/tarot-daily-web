@@ -110,7 +110,7 @@ function toInternal(x) {
       cards: (r.cards || []).map((c) => ({
         positionIndex: c.positionIndex || 0, positionName: c.positionName || '', positionMeaning: c.positionMeaning || '',
         role: c.role || 'main', deckID: c.deckID || 'rws', deckName: c.deckName || '', cardID: c.cardID || '',
-        customName: c.customName || '', subtitle: c.subtitle || '', isReversed: !!c.isReversed,
+        customName: c.customName || '', subtitle: c.subtitle || '', isReversed: c.role === 'bottom' ? false : !!c.isReversed, // 底牌一律正位
       })),
       followUps: (r.followUps || []).map((f) => ({ remindAt: f.remindAt, outcome: f.outcome ?? null, completedAt: f.completedAt || null })),
       photoCount: 0,

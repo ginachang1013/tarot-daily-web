@@ -1,6 +1,6 @@
 // 進入點：載入牌義、路由、分頁列、離線快取
 import { loadCatalog } from './cards.js';
-import { requestPersist } from './db.js';
+import { requestPersist, uprightBottomCards } from './db.js';
 import { h } from './util.js';
 import { track } from './nav.js';
 
@@ -72,6 +72,7 @@ async function start() {
     view.replaceChildren(h('div', { class: 'empty' }, '牌義資料讀不到，請確認網路後重新整理。'));
     return;
   }
+  try { await uprightBottomCards(); } catch (err) { console.warn('底牌轉正', err); }
   window.addEventListener('hashchange', render);
   // 點目前所在的分頁：回到該分頁的第一層
   document.querySelectorAll('#tabbar a').forEach((a) => a.addEventListener('click', (e) => {
