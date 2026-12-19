@@ -1,5 +1,5 @@
 // 備份檔：跟原生版「匯出格式第 2 版」一樣，原生版和網頁版的備份檔可以互相讀。
-import { allEntries, getPhotos, saveMany } from './db.js';
+import { allEntries, getPhotos, photosReadable, saveMany } from './db.js';
 import { isoSeconds } from './util.js';
 
 export const FORMAT_VERSION = 2;
@@ -136,7 +136,7 @@ export async function importBackup(text, onProgress) {
   const byReading = new Map(existing.filter((e) => e.reading).map((e) => [e.reading.id, e]));
   const summary = { imported: 0, skipped: 0, photosAdded: 0 };
   const items = [];
-  bundle.entries.forEach((x, i) => {
+  for (const [i, x] of bundle.entries.entries()) {
     onProgress?.(i + 1, bundle.entries.length);
     const incoming = toInternal(x);
     const photos64 = x.reading?.photosBase64 || [];
@@ -146,20 +146,21 @@ export async function importBackup(text, onProgress) {
         && e.reading.question.trim() === incoming.reading.question.trim());
     }
     if (match) {
-      if (match.reading && !(match.reading.photoCount > 0) && photos64.length) {
+      // 原本沒有照片，或照片壞掉讀不到時，用備份檔裡的照片補上
+      if (match.reading && photos64.length && !(match.reading.photoCount > 0 && await photosReadable(match))) {
         items.push({ entry: match, photos: photos64.map(base64ToBlob) });
         summary.photosAdded++;
       } else {
         summary.skipped++;
       }
-      return;
+      continue;
     }
     items.push({ entry: incoming, photos: incoming.reading ? photos64.map(base64ToBlob) : null });
     byId.set(incoming.id, incoming);
     if (incoming.reading) byReading.set(incoming.reading.id, incoming);
     existing.push(incoming);
     summary.imported++;
-  });
+  }
   // 分批寫進資料庫，避免一次交易太大
   for (let i = 0; i < items.length; i += 20) await saveMany(items.slice(i, i + 20));
   return summary;

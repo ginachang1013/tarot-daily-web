@@ -59,13 +59,16 @@ export async function getEntry(id) {
 
 /** 存一筆紀錄。photos 是 Blob 陣列時會一起取代這筆的照片；undefined 表示照片不動 */
 export async function saveEntry(entry, photos) {
+  // iPhone 的 Safari 把從資料庫讀出來的照片原封不動寫回去時，可能會把照片弄壞。
+  // 所以先把每張照片的內容讀成新的一份再寫。讀不到的照片就保留資料庫裡原本的那張。
+  if (photos !== undefined && entry.reading) photos = await Promise.all(photos.map(freshCopy));
   const db = await open();
   const tx = db.transaction(['entries', 'photos'], 'readwrite');
   if (photos !== undefined && entry.reading) {
     const store = tx.objectStore('photos');
     const old = entry.reading.photoCount || 0;
     for (let i = 0; i < Math.max(old, photos.length); i++) {
-      if (i < photos.length) store.put(photos[i], `${entry.id}/${i}`);
+      if (i < photos.length) { if (photos[i]) store.put(photos[i], `${entry.id}/${i}`); }
       else store.delete(`${entry.id}/${i}`);
     }
     entry.reading.photoCount = photos.length;
@@ -114,6 +117,29 @@ export async function deleteEntry(entry) {
   await done(tx);
   cache = (await allEntries()).filter((e) => e.id !== entry.id);
   emit();
+}
+
+async function freshCopy(blob) {
+  try {
+    const buf = await blob.arrayBuffer();
+    return buf.byteLength ? new Blob([buf], { type: blob.type || 'image/jpeg' }) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 這筆紀錄的照片是不是都讀得到（壞掉的照片匯入時可以補回來） */
+export async function photosReadable(entry) {
+  const n = entry.reading?.photoCount || 0;
+  if (!n) return false;
+  const db = await open();
+  const store = db.transaction('photos').objectStore('photos');
+  const all = await Promise.all([...Array(n)].map((_, i) => reqP(store.get(`${entry.id}/${i}`))));
+  for (const b of all) {
+    if (!b) return false;
+    try { if (!(await b.arrayBuffer()).byteLength) return false; } catch { return false; }
+  }
+  return true;
 }
 
 export async function getPhotos(entry) {

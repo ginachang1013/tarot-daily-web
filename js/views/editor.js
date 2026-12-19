@@ -13,7 +13,7 @@ import { allEntries } from '../db.js';
 import { go, back } from '../nav.js';
 
 export async function render(root, params, path) {
-  let entry, photos = [], mode, isNew = true, pending = null;
+  let entry, photos = [], originalPhotos = null, mode, isNew = true, pending = null;
   const [arg] = params;
 
   if (path.startsWith('/edit/')) {
@@ -21,6 +21,7 @@ export async function render(root, params, path) {
     if (!found) { root.append(h('div', { class: 'empty' }, '找不到這則紀錄。')); return; }
     entry = structuredClone(found);
     photos = await getPhotos(found);
+    originalPhotos = [...photos];
     isNew = false;
     mode = !entry.reading ? 'diary' : entry.reading.source === 'app' ? 'appEdit' : 'physical';
   } else if (arg === 'app') {
@@ -351,7 +352,10 @@ export async function render(root, params, path) {
     entry.title = entry.title.trim();
     entry.summary = entry.summary.trim();
     try {
-      await saveEntry(entry, r ? photos : undefined);
+      // 照片沒有動過就不重寫，只有新增或移除時才存
+      const photosSame = originalPhotos && originalPhotos.length === photos.length && photos.every((p, i) => p === originalPhotos[i])
+        && originalPhotos.length === (entry.reading?.photoCount || 0);
+      await saveEntry(entry, r && !photosSame ? photos : undefined);
     } catch (err) {
       toast('存檔失敗：' + (err?.message || err), 4000);
       return;
