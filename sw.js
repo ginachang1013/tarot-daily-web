@@ -1,5 +1,5 @@
 // 離線快取。這個檔案由 tools/make-sw.py 產生，不要直接改。
-const VERSION = 'da27995f5b';
+const VERSION = 'e222dc8ba1';
 const CACHE = 'tarot-diary-' + VERSION;
 const FILES = [
   './',
@@ -139,7 +139,21 @@ const FILES = [
   'img/decks/cat-ai/major-18.webp',
   'img/decks/cat-ai/major-19.webp',
   'img/decks/cat-ai/major-20.webp',
-  'img/decks/cat-ai/major-21.webp'
+  'img/decks/cat-ai/major-21.webp',
+  'img/decks/cat-ai/swords-01.webp',
+  'img/decks/cat-ai/swords-02.webp',
+  'img/decks/cat-ai/swords-03.webp',
+  'img/decks/cat-ai/swords-04.webp',
+  'img/decks/cat-ai/swords-05.webp',
+  'img/decks/cat-ai/swords-06.webp',
+  'img/decks/cat-ai/swords-07.webp',
+  'img/decks/cat-ai/swords-08.webp',
+  'img/decks/cat-ai/swords-09.webp',
+  'img/decks/cat-ai/swords-10.webp',
+  'img/decks/cat-ai/swords-11.webp',
+  'img/decks/cat-ai/swords-12.webp',
+  'img/decks/cat-ai/swords-13.webp',
+  'img/decks/cat-ai/swords-14.webp'
 ];
 
 self.addEventListener('install', (event) => {

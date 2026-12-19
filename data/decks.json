@@ -10,7 +10,7 @@
   {
     "id": "cat-ai",
     "name": "貓咪塔羅（AI 生成）",
-    "note": "由 AI（Gemini）生成，目前只有 22 張大牌，小牌和牌背用偉特牌",
+    "note": "由 AI（Gemini）生成，目前有大牌和寶劍，其他小牌和牌背用偉特牌",
     "path": "img/decks/cat-ai/",
     "ext": "webp",
     "cards": [
@@ -35,7 +35,21 @@
       "major-18",
       "major-19",
       "major-20",
-      "major-21"
+      "major-21",
+      "swords-01",
+      "swords-02",
+      "swords-03",
+      "swords-04",
+      "swords-05",
+      "swords-06",
+      "swords-07",
+      "swords-08",
+      "swords-09",
+      "swords-10",
+      "swords-11",
+      "swords-12",
+      "swords-13",
+      "swords-14"
     ]
   }
 ]
