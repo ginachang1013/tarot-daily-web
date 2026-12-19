@@ -135,6 +135,7 @@ export async function render(root) {
     h('div', { class: 'section-title' }, '關於'),
     h('div', { class: 'panel small muted', style: { lineHeight: 1.8 } },
       h('div', {}, '牌面：1909 年 Pamela Colman Smith 原版掃描（Wikimedia Commons，公有領域）。'),
+      h('div', {}, '貓咪塔羅牌面：由 AI（Google Gemini）生成。'),
       h('div', {}, '標題字體：霞鶩文楷 TC（SIL Open Font License 1.1）。'),
       h('div', {}, '3D：three.js（MIT License）。'),
       h('div', {}, '網頁版 1.0')));

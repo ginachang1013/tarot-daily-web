@@ -6,5 +6,36 @@
     "path": "img/cards/",
     "ext": "webp",
     "cards": "all"
+  },
+  {
+    "id": "cat-ai",
+    "name": "貓咪塔羅（AI 生成）",
+    "note": "由 AI（Gemini）生成，目前只有 22 張大牌，小牌和牌背用偉特牌",
+    "path": "img/decks/cat-ai/",
+    "ext": "webp",
+    "cards": [
+      "major-00",
+      "major-01",
+      "major-02",
+      "major-03",
+      "major-04",
+      "major-05",
+      "major-06",
+      "major-07",
+      "major-08",
+      "major-09",
+      "major-10",
+      "major-11",
+      "major-12",
+      "major-13",
+      "major-14",
+      "major-15",
+      "major-16",
+      "major-17",
+      "major-18",
+      "major-19",
+      "major-20",
+      "major-21"
+    ]
   }
 ]

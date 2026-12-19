@@ -1,5 +1,5 @@
 // 離線快取。這個檔案由 tools/make-sw.py 產生，不要直接改。
-const VERSION = '2ec1b3d109';
+const VERSION = 'da27995f5b';
 const CACHE = 'tarot-diary-' + VERSION;
 const FILES = [
   './',
@@ -117,7 +117,29 @@ const FILES = [
   'img/cards/wands-12.webp',
   'img/cards/wands-13.webp',
   'img/cards/wands-14.webp',
-  'img/cards/來源.md'
+  'img/cards/來源.md',
+  'img/decks/cat-ai/major-00.webp',
+  'img/decks/cat-ai/major-01.webp',
+  'img/decks/cat-ai/major-02.webp',
+  'img/decks/cat-ai/major-03.webp',
+  'img/decks/cat-ai/major-04.webp',
+  'img/decks/cat-ai/major-05.webp',
+  'img/decks/cat-ai/major-06.webp',
+  'img/decks/cat-ai/major-07.webp',
+  'img/decks/cat-ai/major-08.webp',
+  'img/decks/cat-ai/major-09.webp',
+  'img/decks/cat-ai/major-10.webp',
+  'img/decks/cat-ai/major-11.webp',
+  'img/decks/cat-ai/major-12.webp',
+  'img/decks/cat-ai/major-13.webp',
+  'img/decks/cat-ai/major-14.webp',
+  'img/decks/cat-ai/major-15.webp',
+  'img/decks/cat-ai/major-16.webp',
+  'img/decks/cat-ai/major-17.webp',
+  'img/decks/cat-ai/major-18.webp',
+  'img/decks/cat-ai/major-19.webp',
+  'img/decks/cat-ai/major-20.webp',
+  'img/decks/cat-ai/major-21.webp'
 ];
 
 self.addEventListener('install', (event) => {
