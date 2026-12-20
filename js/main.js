@@ -4,6 +4,7 @@ import { loadDecks } from './decks.js';
 import { requestPersist, uprightBottomCards } from './db.js';
 import { h } from './util.js';
 import { track } from './nav.js';
+import { tourSeen, showTour } from './tour.js';
 
 const routes = [
   [/^\/?$/, 'journal', () => import('./views/home.js')],
@@ -15,6 +16,7 @@ const routes = [
   [/^\/card\/([^/]+)$/, 'library', () => import('./views/library.js')],
   [/^\/settings$/, 'settings', () => import('./views/settings.js')],
   [/^\/deck\/([^/]+)$/, 'settings', () => import('./views/deck.js')],
+  [/^\/guide$/, 'settings', () => import('./views/guide.js')],
 ];
 
 // 不讓頁面被放大。iOS 的 Safari 不理會 user-scalable=no，所以把捏合手勢擋掉；
@@ -85,6 +87,7 @@ async function start() {
     }
   }));
   render();
+  if (!tourSeen()) setTimeout(showTour, 300);
   requestPersist();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch((e) => console.warn('service worker', e));

@@ -84,6 +84,9 @@ export async function render(root) {
   root.append(
     h('div', { class: 'topbar' }, h('h1', {}, '設定')),
 
+    h('div', { class: 'list', style: { marginTop: '8px' } },
+      h('button', { class: 'item', onclick: () => go('/guide') }, '使用說明', h('span', { class: 'chev' }, '›'))),
+
     h('div', { class: 'section-title' }, '備份'),
     h('div', { class: 'list' },
       h('button', { class: 'item', onclick: doExport }, '匯出全部日記（JSON）', h('span', { class: 'chev' }, '›')),
