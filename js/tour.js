@@ -1,21 +1,36 @@
 // 第一次開啟時的簡短導覽（可左右滑、可略過），看完記在 localStorage；設定 →「使用說明」可以重看
 import { h } from './util.js';
-import { cardImage, backImage } from './cards.js';
 
 const SEEN = 'tarot-tour-seen';
 
+// 每頁一張真實畫面的截圖（示範資料）；hl 是要框起來的地方，單位是截圖的像素 [x, y, 寬, 高]
 const PAGES = [
-  { art: () => [backImage(), cardImage('major-17'), backImage()], title: '歡迎來到塔羅日記',
-    text: '把每一次塔羅占卜、牌、問題和解析記在同一頁，日後回頭看。資料只存在這支手機，不會上傳。' },
-  { art: () => [backImage(), backImage(), backImage()], title: '沒帶牌也能抽',
-    text: '右下角「＋」→「app 抽牌」：寫下問題、選 1 到 3 張（也可以改用牌陣、看底牌），按住牌堆洗牌、切牌，再從扇形裡挑牌翻開。' },
-  { art: () => [cardImage('major-01'), cardImage('cups-03'), cardImage('major-19')], title: '請 AI 幫你解析',
-    text: '用自己的牌抽完就選「記錄實體占卜」。按「複製提示詞」貼給你用的 AI（連同照片），再把 AI 的回覆整段貼回來，牌、標題、解析會自動填好。' },
-  { art: () => [cardImage('major-02'), cardImage('major-21'), cardImage('major-18')], title: '回頭看你的日記',
-    text: '日記頁有時間軸、月曆和年度三種看法，可以搜尋問題或解析，也能依標籤或某張牌篩選。牌庫可以看每張牌的意思和出現過幾次。' },
-  { art: () => [cardImage('major-00'), cardImage('major-10'), cardImage('major-09')], title: '加到主畫面，記得備份',
-    text: '在 Safari 按分享鈕 →「加入主畫面」，就能像 app 一樣離線使用。到「設定」可以換牌組、匯出備份檔，建議定期存到雲端。' },
+  { shot: 'home', size: [500, 900], hl: [407, 768, 60, 60], round: true, title: '歡迎來到塔羅日記',
+    text: '每一次占卜的照片、牌、問題和解析都記在同一頁，日後回頭看。右下角的「＋」可以記錄占卜、在 app 裡抽牌或寫日記。' },
+  { shot: 'editor', size: [500, 600], hl: [12, 56, 461, 322], title: '請 AI 幫你解析',
+    text: '用自己的牌抽完，選「記錄實體占卜」。按「複製提示詞」連同照片貼給你用的 AI，再把 AI 的回覆貼回來，牌、標題和解析會自動填好。' },
+  { shot: 'fan', size: [500, 790], hl: [8, 436, 484, 190], title: '沒帶牌也能抽',
+    text: '選「app 抽牌」：寫下問題、選 1 到 3 張，按住牌堆洗牌、切牌，再從扇形裡挑牌翻開。' },
+  { shot: 'detail', size: [500, 840], hl: [12, 682, 461, 101], title: '一次占卜，一頁看完',
+    text: '照片、抽到的牌和位置、AI 整理的重點都在同一頁。下方可以切換解析、我的補充，和後來實際發生的事。' },
+  { shot: 'calendar', size: [500, 840], hl: [12, 60, 461, 48], title: '回頭看你的日記',
+    text: '日記頁可以切換時間軸、月曆和年度，也能搜尋，或依標籤、某張牌篩選。牌庫可以看每張牌的意思和出現過幾次。' },
+  { shot: 'settings', size: [500, 380], hl: [12, 168, 461, 116], title: '加到主畫面，記得備份',
+    text: '在 Safari 按分享鈕 →「加入主畫面」，就能像 app 一樣離線使用。日記只存在這支手機，請定期到「設定」匯出備份，存到雲端。' },
 ];
+
+const pct = (v, total) => `${(v / total * 100).toFixed(2)}%`;
+
+// 一張畫面截圖加上框線，導覽和使用說明共用
+export function screenShot(name, size, hl, round) {
+  const [w, h0] = size;
+  const box = h('div', { class: 'shot' }, h('img', { src: `img/guide/${name}.webp`, alt: '', width: w, height: h0}));
+  if (hl) {
+    const [x, y, bw, bh] = hl;
+    box.append(h('div', { class: 'shot-hl' + (round ? ' round' : ''), style: { left: pct(x, w), top: pct(y, h0), width: pct(bw, w), height: pct(bh, h0) } }));
+  }
+  return box;
+}
 
 export function tourSeen() { try { return localStorage.getItem(SEEN) === '1'; } catch { return true; } }
 
@@ -27,7 +42,7 @@ export function showTour() {
   const next = h('button', { class: 'btn primary block', 'aria-label': '下一步' }, '下一步');
   const skip = h('button', { class: 'tour-skip', onclick: done }, '略過');
   PAGES.forEach((p, i) => {
-    const art = h('div', { class: 'tour-art' }, ...p.art().map((src) => h('div', { class: 'tcard' }, h('img', { src, alt: '' }))));
+    const art = h('div', { class: 'tour-art' }, screenShot(p.shot, p.size, p.hl, p.round));
     track.append(h('section', { class: 'tour-page', 'aria-label': `第 ${i + 1} 頁，共 ${PAGES.length} 頁` }, art, h('h2', { class: 'serif' }, p.title), h('p', {}, p.text)));
     dots.append(h('span', { class: 'dot' }));
   });

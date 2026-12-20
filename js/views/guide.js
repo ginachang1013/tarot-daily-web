@@ -1,7 +1,16 @@
 // 使用說明：設定 →「使用說明」，完整版
 import { h } from '../util.js';
 import { back } from '../nav.js';
-import { showTour } from '../tour.js';
+import { showTour, screenShot } from '../tour.js';
+
+// 各段搭配的畫面截圖（示範資料）：[檔名, [寬, 高]]
+const SHOTS = {
+  '記錄一次實體占卜': [['addmenu', [500, 330]], ['editor', [500, 600]]],
+  '在 app 裡抽牌': [['drawsetup', [500, 490]], ['fan', [500, 790]]],
+  '回頭看': [['home', [500, 900]], ['detail', [500, 840]], ['calendar', [500, 840]]],
+  '牌庫': [['library', [500, 840]]],
+  '設定': [['settings', [500, 380]]],
+};
 
 const SECTIONS = [
   ['開始之前', [
@@ -42,5 +51,7 @@ export function render(root) {
     h('button', { class: 'btn block', style: { margin: '12px 0 4px' }, onclick: showTour }, '重看開場導覽'),
     ...SECTIONS.map(([title, items]) => h('div', {},
       h('div', { class: 'section-title' }, title),
-      h('div', { class: 'panel guide' }, ...items.map((t) => h('p', {}, t))))));
+      h('div', { class: 'panel guide' },
+        SHOTS[title] ? h('div', { class: 'guide-shots' }, ...SHOTS[title].map(([n, size]) => screenShot(n, size))) : null,
+        ...items.map((t) => h('p', {}, t))))));
 }

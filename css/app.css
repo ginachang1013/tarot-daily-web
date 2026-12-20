@@ -294,11 +294,19 @@ body.no-scroll { overflow: hidden; }
 .tour-page { flex: 0 0 100%; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 32px; box-sizing: border-box; text-align: center; max-width: 100vw; }
 .tour-page h2 { font-size: 24px; margin: 28px 0 10px; color: var(--ink); }
 .tour-page p { margin: 0; max-width: 360px; color: var(--ink2); font-size: 15px; line-height: 1.75; }
-.tour-art { display: flex; align-items: flex-end; justify-content: center; height: 190px; }
-.tour-art .tcard { width: 86px; margin: 0 -10px; }
-.tour-art .tcard:nth-child(1) { transform: rotate(-9deg) translateY(10px); }
-.tour-art .tcard:nth-child(2) { width: 100px; z-index: 1; }
-.tour-art .tcard:nth-child(3) { transform: rotate(9deg) translateY(10px); }
+.tour-art { display: flex; justify-content: center; max-width: 100%; }
+.tour-page h2 { margin-top: 22px; }
+/* 畫面截圖（導覽、使用說明共用）：框線＋聚光框 */
+.shot { position: relative; display: inline-block; max-width: 100%; border-radius: 16px; overflow: hidden; border: 1px solid var(--divider); box-shadow: 0 6px 24px rgba(74, 68, 70, .12); background: #fff; line-height: 0; }
+.shot img { display: block; max-width: 100%; height: auto; }
+.tour .shot img { max-height: min(46vh, 440px); width: auto; max-width: min(100%, 330px); }
+.shot-hl { position: absolute; border: 2.5px solid var(--teal); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(74, 68, 70, .22); animation: hl-pulse 1.8s ease-in-out infinite; pointer-events: none; }
+.shot-hl.round { border-radius: 50%; }
+@keyframes hl-pulse { 0%, 100% { outline: 0 solid rgba(79, 134, 132, .35); } 50% { outline: 6px solid rgba(79, 134, 132, 0); } }
+@media (prefers-reduced-motion: reduce) { .shot-hl { animation: none; } }
+.guide-shots { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 0 0 14px; }
+.guide-shots .shot { flex: 0 1 calc(50% - 5px); border-radius: 12px; box-shadow: none; }
+.guide-shots .shot:only-child { flex-basis: 70%; }
 .tour-bottom { padding: 0 24px calc(var(--safe-bottom) + 20px); display: flex; flex-direction: column; gap: 18px; align-items: center; }
 .tour-bottom .btn { max-width: 360px; }
 .tour-dots { display: flex; gap: 8px; }
