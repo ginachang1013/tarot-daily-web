@@ -25,7 +25,7 @@ const pct = (v, total) => `${(v / total * 100).toFixed(2)}%`;
 export function screenShot(name, size, hl, round, zoom = false) {
   const [w, h0] = size;
   const src = `img/guide/${name}.webp`;
-  const box = h(zoom ? 'button' : 'div', { class: 'shot', ...(zoom ? { 'aria-label': '放大畫面', onclick: () => zoomShot(src) } : {}) },
+  const box = h(zoom ? 'button' : 'div', { class: 'shot', style: { '--ar': String(w / h0) }, ...(zoom ? { 'aria-label': '放大畫面', onclick: () => zoomShot(src) } : {}) },
     h('img', { src, alt: '', width: w, height: h0 }));
   if (hl) {
     const [x, y, bw, bh] = hl;
