@@ -5,7 +5,7 @@ const SEEN = 'tarot-tour-seen';
 
 // 每頁一張真實畫面的截圖（示範資料）；hl 是要框起來的地方，單位是截圖的像素 [x, y, 寬, 高]
 const PAGES = [
-  { shot: 'home', size: [500, 900], hl: [407, 768, 60, 60], round: true, title: '歡迎來到塔羅日記',
+  { shot: 'home', size: [500, 900], hl: [399, 760, 76, 76], round: true, title: '歡迎來到塔羅日記',
     text: '每一次占卜的照片、牌、問題和解析都記在同一頁，日後回頭看。右下角的「＋」可以記錄占卜、在 app 裡抽牌或寫日記。' },
   { shot: 'editor', size: [500, 600], hl: [12, 56, 461, 322], title: '請 AI 幫你解析',
     text: '用自己的牌抽完，選「記錄實體占卜」。按「複製提示詞」連同照片貼給你用的 AI，再把 AI 的回覆貼回來，牌、標題和解析會自動填好。' },
@@ -22,14 +22,24 @@ const PAGES = [
 const pct = (v, total) => `${(v / total * 100).toFixed(2)}%`;
 
 // 一張畫面截圖加上框線，導覽和使用說明共用
-export function screenShot(name, size, hl, round) {
+export function screenShot(name, size, hl, round, zoom = false) {
   const [w, h0] = size;
-  const box = h('div', { class: 'shot' }, h('img', { src: `img/guide/${name}.webp`, alt: '', width: w, height: h0}));
+  const src = `img/guide/${name}.webp`;
+  const box = h(zoom ? 'button' : 'div', { class: 'shot', ...(zoom ? { 'aria-label': '放大畫面', onclick: () => zoomShot(src) } : {}) },
+    h('img', { src, alt: '', width: w, height: h0 }));
   if (hl) {
     const [x, y, bw, bh] = hl;
     box.append(h('div', { class: 'shot-hl' + (round ? ' round' : ''), style: { left: pct(x, w), top: pct(y, h0), width: pct(bw, w), height: pct(bh, h0) } }));
   }
   return box;
+}
+
+// 使用說明裡點截圖放大看，點任何地方關閉
+function zoomShot(src) {
+  const close = () => { ov.remove(); document.body.classList.remove('no-scroll'); };
+  const ov = h('div', { class: 'shot-zoom', role: 'dialog', 'aria-label': '畫面放大', onclick: close }, h('img', { src, alt: '' }));
+  document.body.append(ov);
+  document.body.classList.add('no-scroll');
 }
 
 export function tourSeen() { try { return localStorage.getItem(SEEN) === '1'; } catch { return true; } }

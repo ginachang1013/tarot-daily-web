@@ -299,11 +299,14 @@ body.no-scroll { overflow: hidden; }
 /* 畫面截圖（導覽、使用說明共用）：框線＋聚光框 */
 .shot { position: relative; display: inline-block; max-width: 100%; border-radius: 16px; overflow: hidden; border: 1px solid var(--divider); box-shadow: 0 6px 24px rgba(74, 68, 70, .12); background: #fff; line-height: 0; }
 .shot img { display: block; max-width: 100%; height: auto; }
-.tour .shot img { max-height: min(46vh, 440px); width: auto; max-width: min(100%, 330px); }
-.shot-hl { position: absolute; border: 2.5px solid var(--teal); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(74, 68, 70, .22); animation: hl-pulse 1.8s ease-in-out infinite; pointer-events: none; }
+.tour .shot img { max-height: min(52vh, 500px); width: auto; max-width: min(100%, 340px); }
+.shot-hl { position: absolute; border: 3px solid var(--primary); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(74, 68, 70, .25), inset 0 0 0 1.5px #fff; animation: hl-pulse 1.8s ease-in-out infinite; pointer-events: none; }
 .shot-hl.round { border-radius: 50%; }
-@keyframes hl-pulse { 0%, 100% { outline: 0 solid rgba(79, 134, 132, .35); } 50% { outline: 6px solid rgba(79, 134, 132, 0); } }
+@keyframes hl-pulse { 0%, 100% { outline: 0 solid rgba(168, 120, 124, .55); } 70% { outline: 8px solid rgba(168, 120, 124, 0); } }
 @media (prefers-reduced-motion: reduce) { .shot-hl { animation: none; } }
+.shot-zoom { position: fixed; inset: 0; z-index: 90; background: rgba(255, 255, 255, .96); display: flex; align-items: center; justify-content: center; padding: calc(var(--safe-top) + 16px) 16px calc(var(--safe-bottom) + 16px); animation: fade .2s; cursor: zoom-out; }
+.shot-zoom img { max-width: 100%; max-height: 100%; border-radius: 14px; border: 1px solid var(--divider); box-shadow: 0 8px 30px rgba(74, 68, 70, .18); }
+button.shot { padding: 0; cursor: zoom-in; font: inherit; }
 .guide-shots { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 0 0 14px; }
 .guide-shots .shot { flex: 0 1 calc(50% - 5px); border-radius: 12px; box-shadow: none; }
 .guide-shots .shot:only-child { flex-basis: 70%; }

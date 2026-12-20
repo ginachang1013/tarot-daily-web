@@ -52,6 +52,6 @@ export function render(root) {
     ...SECTIONS.map(([title, items]) => h('div', {},
       h('div', { class: 'section-title' }, title),
       h('div', { class: 'panel guide' },
-        SHOTS[title] ? h('div', { class: 'guide-shots' }, ...SHOTS[title].map(([n, size]) => screenShot(n, size))) : null,
+        SHOTS[title] ? h('div', { class: 'guide-shots' }, ...SHOTS[title].map(([n, size]) => screenShot(n, size, null, false, true))) : null,
         ...items.map((t) => h('p', {}, t))))));
 }
