@@ -4,9 +4,11 @@ import { allEntries } from '../db.js';
 import { h, add, fmtDate, fill } from '../util.js';
 import { displayDate, heading } from '../model.js';
 import { back } from '../nav.js';
+import { TOPICS, loadTopicMeanings } from '../quick.js';
 
 const ELEMENT = { fire: '火', water: '水', air: '風', earth: '土' };
 let suitFilter = 'major';
+let topicPick = '感情';
 
 function usage(entries) {
   const m = new Map();
@@ -52,6 +54,24 @@ function renderCard(root, id, used) {
   if (c.numerology) facts.push(['數字', c.numerology]);
   const reversedCount = list.filter((x) => x.reversed).length;
 
+  // 分類牌義：依問題類別看正逆位
+  const topicBox = h('div');
+  loadTopicMeanings().then((all) => {
+    const m = all?.[id];
+    if (!m) return;
+    const seg = h('div', { class: 'seg topic-seg', role: 'tablist' });
+    const body = h('div', { class: 'panel' });
+    const draw = () => {
+      fill(seg, ...TOPICS.map((t) => h('button', { class: topicPick === t ? 'on' : '', role: 'tab', 'aria-selected': String(topicPick === t), id: 'cardTopic-' + t, onclick: () => { topicPick = t; draw(); } }, t)));
+      const [up, rev] = m[topicPick] || ['', ''];
+      fill(body,
+        h('div', { class: 'topic-line' }, h('b', {}, '正位'), h('p', {}, up)),
+        h('div', { class: 'topic-line rev' }, h('b', {}, '逆位'), h('p', {}, rev)));
+    };
+    draw();
+    fill(topicBox, h('div', { class: 'section-title' }, '分類牌義'), seg, body);
+  }).catch(() => {});
+
   add(root, nav,
     h('div', { class: 'card-hero' }, cardThumb({ deckID: 'rws', cardID: id })),
     h('div', { class: 'center' }, h('h2', { style: { margin: '0', fontSize: '24px' } }, c.nameZh), h('div', { class: 'muted small' }, c.nameEn)),
@@ -59,6 +79,7 @@ function renderCard(root, id, used) {
     h('div', { class: 'panel' }, h('div', { class: 'kw' }, ...c.uprightKeywords.map((k) => h('span', {}, k))), h('p', { style: { margin: '6px 0 0' } }, c.upright)),
     h('div', { class: 'section-title' }, '逆位'),
     h('div', { class: 'panel' }, h('div', { class: 'kw rev' }, ...c.reversedKeywords.map((k) => h('span', {}, k))), h('p', { style: { margin: '6px 0 0' } }, c.reversed)),
+    topicBox,
     facts.length ? h('div', { class: 'section-title' }, '對應') : null,
     facts.length ? h('div', { class: 'panel' }, h('dl', { class: 'facts', style: { margin: 0 } }, ...facts.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]))) : null,
     c.symbols?.length ? h('div', { class: 'section-title' }, '畫面裡的象徵') : null,

@@ -318,3 +318,11 @@ button.shot { padding: 0; cursor: zoom-in; font: inherit; }
 .tour-dots .dot.on { width: 20px; border-radius: 4px; background: var(--teal); }
 .panel.guide p { margin: 0 0 10px; line-height: 1.75; }
 .panel.guide p:last-child { margin-bottom: 0; }
+/* 牌庫：分類牌義 */
+.topic-seg { margin-bottom: 8px; }
+.topic-seg button { font-size: 13px; padding: 6px 2px; }
+.topic-line { display: flex; gap: 10px; align-items: baseline; }
+.topic-line + .topic-line { margin-top: 8px; }
+.topic-line b { flex: none; font-weight: 500; font-size: 13px; color: var(--primary); background: var(--primary-tint); border-radius: 8px; padding: 1px 8px; }
+.topic-line.rev b { color: var(--teal); background: var(--teal-tint); }
+.topic-line p { margin: 0; }

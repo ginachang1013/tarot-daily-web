@@ -65,7 +65,7 @@ const isCourt = (c) => c.arcana === 'minor' && c.number > 10;
 
 // 各類別的牌義（data/topic-meanings.json，{ 牌ID: { 類別: [正位, 逆位] } }），沒有這個檔就用通用牌義
 let topicData = null;
-async function loadTopicMeanings() {
+export async function loadTopicMeanings() {
   if (topicData) return topicData;
   try {
     const res = await fetch('data/topic-meanings.json');
