@@ -120,8 +120,9 @@ export function quickReading(reading, { topic = '', by = '', meanings = {} } = {
   const lines = main.map((x, i) => {
     const name = label(x, i);
     const pm = x.positionMeaning || positionMeaning(name);
-    const meaning = meaningOf(x, x.isReversed);
-    return `- **${name}・${x.c.nameZh}（${orient(x.isReversed)}）**：${pm ? `這個位置看的是${pm}。` : ''}${meaning}`;
+    // 單張時牌義已經寫在重點裡，這裡改列關鍵字
+    const body = single ? `關鍵字：${kw(x.c, x.isReversed).join('、')}。` : meaningOf(x, x.isReversed);
+    return `- **${name}・${x.c.nameZh}（${orient(x.isReversed)}）**：${pm ? `這個位置看的是${pm}。` : ''}${body}`;
   });
   for (const x of jumpers) {
     lines.push(`- **跳牌・${x.c.nameZh}（${orient(x.isReversed)}）**：洗牌時自己跳出來的牌，通常是額外的提醒。${meaningOf(x, x.isReversed)}`);
@@ -149,7 +150,7 @@ export function quickReading(reading, { topic = '', by = '', meanings = {} } = {
   const md = [
     '## 重點', keyPoint, '',
     '## 每張牌', ...lines, '',
-    combo.length ? ['## 牌的組合', combo.join(''), ''] : [],
+    combo.length ? [single ? '## 這張牌的特質' : '## 牌的組合', combo.join(''), ''] : [],
     yesNo ? ['## 是非題的傾向', yesNo, ''] : [],
     others.length ? ['## 其他牌卡', `另外抽了${others.map((x) => `「${x.customName || x.cardID || '未命名'}」${x.deckName ? `（${x.deckName}）` : ''}`).join('、')}。這類牌卡沒有內建牌義，可以搭配牌卡的說明書一起看。`, ''] : [],
     '## 想一想', ...reflect.map((q, i) => `${i + 1}. ${q}`),
@@ -159,10 +160,10 @@ export function quickReading(reading, { topic = '', by = '', meanings = {} } = {
 
 function singleNotes(x) {
   const out = [];
-  if (x.c.element) out.push(`${x.c.nameZh}屬${ELEMENT[x.c.element]}元素，${ELEMENT_FOCUS[x.c.element]}。`);
-  if (x.c.arcana === 'major') out.push('這是一張大牌，代表這件事牽涉較大的人生課題。');
-  else if (isCourt(x.c)) out.push('這是一張宮廷牌，可能指向某個人，或你在這件事裡扮演的角色。');
-  else if (NUMBER_MEANING[x.c.number]) out.push(`數字 ${x.c.number} 代表${NUMBER_MEANING[x.c.number]}。`);
+  if (x.c.arcana === 'major') out.push('這是一張大牌，代表這件事牽涉較大的人生課題，值得多花點時間想一想。');
+  else if (x.c.element) out.push(`${SUIT_ZH[x.c.suit]}屬${ELEMENT[x.c.element]}元素，${ELEMENT_FOCUS[x.c.element]}。`);
+  if (isCourt(x.c)) out.push('這是一張宮廷牌，可能指向某個人，或你在這件事裡扮演的角色。');
+  else if (x.c.arcana === 'minor' && NUMBER_MEANING[x.c.number]) out.push(`數字 ${x.c.number} 代表${NUMBER_MEANING[x.c.number]}。`);
   return out;
 }
 

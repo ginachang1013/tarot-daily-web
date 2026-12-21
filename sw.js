@@ -1,5 +1,5 @@
 // 離線快取。這個檔案由 tools/make-sw.py 產生，不要直接改。
-const VERSION = '0178406100';
+const VERSION = '15f2494162';
 const CACHE = 'tarot-diary-' + VERSION;
 const FILES = [
   './',
@@ -34,6 +34,7 @@ const FILES = [
   'data/cards.json',
   'data/decks.json',
   'data/spreads.json',
+  'data/topic-meanings.json',
   'vendor/three.core.js',
   'vendor/three.module.js',
   'fonts/LXGWWenKaiTC-Medium-subset.woff2',
