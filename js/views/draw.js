@@ -6,6 +6,7 @@ import { loadDeck, DrawSession } from '../shuffle.js';
 import { newEntry } from '../model.js';
 import { setPending } from '../draft.js';
 import { go, back } from '../nav.js';
+import { quickReadingFor, quickView } from '../quick.js';
 
 const PREF = 'tarot-draw-pref';
 const loadPref = () => { try { return { count: 3, bottom: true, ...JSON.parse(localStorage.getItem(PREF) || '{}') }; } catch { return { count: 3, bottom: true }; } };
@@ -539,7 +540,9 @@ function startTable(root, session, question) {
         const p = spread.positions.find((x) => x.index === d.positionIndex);
         return h('div', {}, h('span', { class: 'muted' }, (p.name || `第 ${p.index} 張`) + '：'), card(d.card.id).nameZh, d.card.isReversed ? h('span', { style: { color: 'var(--teal)' } }, '（逆位）') : '');
       }), b && bottomShown ? h('div', {}, h('span', { class: 'muted' }, '底牌：'), card(b.id).nameZh) : null));
-      parts.push(h('button', { class: 'btn primary block', disabled: session.includeBottom && !bottomShown ? true : null, onclick: finish }, '下一步：問 AI、存進日記'));
+      const notReady = session.includeBottom && !bottomShown ? true : null;
+      parts.push(h('button', { class: 'btn block', disabled: notReady, onclick: showQuick }, '看快速解讀'),
+        h('button', { class: 'btn primary block', disabled: notReady, onclick: finish }, '下一步：問 AI、存進日記'));
     }
     fill(controls, ...parts);
   }
@@ -560,6 +563,26 @@ function startTable(root, session, question) {
     drawControls();
   }
 
+  function drawnCards() {
+    const cards = spread.positions.map((p) => {
+      const d = session.drawn.find((x) => x.positionIndex === p.index);
+      return { positionIndex: p.index, positionName: p.name || '', positionMeaning: p.meaning || '', role: 'main', deckID: RWS, deckName: '', cardID: d.card.id, customName: '', subtitle: '', isReversed: d.card.isReversed };
+    });
+    const b = session.includeBottom ? session.bottomCard : null;
+    if (b) cards.push({ positionIndex: 0, positionName: '', positionMeaning: '', role: 'bottom', deckID: RWS, deckName: '', cardID: b.id, customName: '', subtitle: '', isReversed: false }); // 底牌一律正位
+    return cards;
+  }
+
+  async function showQuick() {
+    const res = await quickReadingFor({ question, cards: drawnCards() });
+    openSheet((close) => h('div', { class: 'stack' },
+      h('h3', { class: 'serif' }, '快速解讀'),
+      question ? h('div', { class: 'muted small center' }, question) : null,
+      h('div', {}, ...quickView(res)),
+      h('button', { class: 'btn primary block', onclick: () => { close(); finish(); } }, '下一步：問 AI、存進日記'),
+      h('button', { class: 'btn block', onclick: close }, '關閉')), { full: true });
+  }
+
   function finish() {
     const entry = newEntry({ source: 'app' });
     const r = entry.reading;
@@ -567,12 +590,7 @@ function startTable(root, session, question) {
     r.readingDate = startedAt.toISOString();
     r.spreadID = spread.id;
     r.spreadName = spread.name;
-    r.cards = spread.positions.map((p) => {
-      const d = session.drawn.find((x) => x.positionIndex === p.index);
-      return { positionIndex: p.index, positionName: p.name || '', positionMeaning: p.meaning || '', role: 'main', deckID: RWS, deckName: '', cardID: d.card.id, customName: '', subtitle: '', isReversed: d.card.isReversed };
-    });
-    const b = session.includeBottom ? session.bottomCard : null;
-    if (b) r.cards.push({ positionIndex: 0, positionName: '', positionMeaning: '', role: 'bottom', deckID: RWS, deckName: '', cardID: b.id, customName: '', subtitle: '', isReversed: false }); // 底牌一律正位
+    r.cards = drawnCards();
     setPending({ entry, finalDeck: session.finalDeck() });
     go('/new/app', { replace: true });
   }

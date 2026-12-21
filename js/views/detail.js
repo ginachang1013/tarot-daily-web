@@ -5,6 +5,7 @@ import { h, fmtDateTime, openSheet, confirmSheet, toast, lightbox, fill } from '
 import { displayDate, heading, sortedCards, cardLabel, outcomeText, isYearly, yearlyByText, SOURCE_LABEL } from '../model.js';
 import { renderMarkdown, splitKeyPoint } from '../markdown.js';
 import { go, back } from '../nav.js';
+import { quickReadingFor, quickView } from '../quick.js';
 
 let lastTab = 'analysis';
 
@@ -45,12 +46,14 @@ export async function render(root, [id]) {
     if (kp) parts.push(h('div', { class: 'keypoint md', html: renderMarkdown(kp) }));
 
     if (r) {
-      const tabs = [['analysis', '解析'], ['note', '我的補充'], ['outcome', '後來']];
+      const hasTarot = (r.cards || []).some((c) => c.deckID !== OTHER && card(c.cardID));
+      const tabs = [['analysis', '解析'], ...(hasTarot ? [['quick', '快速解讀']] : []), ['note', '我的補充'], ['outcome', '後來']];
+      if (!tabs.some(([k]) => k === lastTab)) lastTab = 'analysis';
       const pane = h('div', { class: 'tabpane' });
       const seg = h('div', { class: 'seg', role: 'tablist', style: { marginTop: '14px' } });
       const show = (k) => {
         lastTab = k;
-        fill(seg, ...tabs.map(([key, t]) => h('button', { class: lastTab === key ? 'on' : '', role: 'tab', id: 'detailTab-' + key, onclick: () => show(key) }, t)));
+        fill(seg, ...tabs.map(([key, t]) => h('button', { class: lastTab === key ? 'on' : '', role: 'tab', id: 'detailTab-' + key, 'aria-selected': String(lastTab === key), onclick: () => show(key) }, t)));
         fill(pane, ...tabContent(k, rest));
       };
       show(lastTab);
@@ -65,8 +68,13 @@ export async function render(root, [id]) {
 
   function tabContent(k, rest) {
     const r = entry.reading;
+    if (k === 'quick') {
+      const box = h('div', {}, h('p', { class: 'muted' }, '組出解讀中…'));
+      quickReadingFor(r, entry.tags).then((res) => fill(box, ...quickView(res)));
+      return [box];
+    }
     if (k === 'analysis') {
-      if (!r.analysis.trim()) return [h('p', { class: 'muted' }, '還沒有解析。'), h('button', { class: 'btn small', onclick: () => go(`/edit/${entry.id}`) }, '貼上 AI 的回覆')];
+      if (!r.analysis.trim()) return [h('p', { class: 'muted' }, '還沒有 AI 的解析，可以先看「快速解讀」。'), h('button', { class: 'btn small', onclick: () => go(`/edit/${entry.id}`) }, '貼上 AI 的回覆')];
       return [h('div', { class: 'md', html: renderMarkdown(rest || r.analysis) }),
         r.analysisSource ? h('div', { class: 'muted small', style: { marginTop: '8px' } }, `解析來源：${r.analysisSource === 'Claude' ? 'AI' : r.analysisSource}`) : null];
     }
