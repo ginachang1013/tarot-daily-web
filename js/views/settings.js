@@ -73,7 +73,7 @@ export async function render(root) {
   async function shareApp() {
     // 網址用目前這個網頁的位置，不帶 #/settings 和 ?r= 這類參數
     const url = location.origin + location.pathname;
-    const text = '塔羅日記：記錄塔羅占卜、3D 洗牌抽牌的網頁。用 Safari 打開，按分享鈕 →「加入主畫面」就能像 app 一樣用，日記只存在自己的手機裡。';
+    const text = '塔羅日記：把每次占卜寫成日記，用月曆一眼看到哪天抽了什麼牌，也能翻回去看當時問了什麼、後來怎麼樣。實體牌的結果也能記進來，資料只存在自己手機。\n（Safari 打開 → 分享 →「加入主畫面」）';
     if (navigator.share) {
       try { await navigator.share({ title: '塔羅日記', text, url }); } catch (err) { if (err?.name !== 'AbortError') toast('分享失敗：' + (err?.message || err)); }
       return;
