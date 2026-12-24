@@ -1,9 +1,9 @@
 // 運勢分頁：出生資料、日記上要顯示哪一種運勢、本月摘要、八字命盤、星盤、計算規則
 import { allEntries } from '../db.js';
 import { h, fill, openSheet, confirmSheet, toast } from '../util.js';
-import { LENSES, getLens, setLens, getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE } from '../systems.js';
+import { LENSES, getLens, setLens, getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSystem, setHouseSystem } from '../systems.js';
 import { element, zhiElement } from '../bazi.js';
-import { signName, degIn, ZH } from '../astro.js';
+import { signName, degMin, HOUSE_SYSTEMS } from '../astro.js';
 import { PLACES } from '../places.js';
 import { dots, openPeriodSheet } from './period-sheet.js';
 
@@ -100,14 +100,27 @@ export async function render(root) {
   }
 
   function astroPanel(n) {
-    const rows = n.bodies.map((b) => [b.zh, `${signName(b.lon)} ${degIn(b.lon)}°${b.retro ? ' 逆行' : ''}`, b.house ? `第 ${b.house} 宮` : '', b.key === 'Moon' && !n.hasTime]);
-    if (n.asc !== null) rows.unshift(['上升', `${signName(n.asc)} ${degIn(n.asc)}°`, '', false], ['天頂', `${signName(n.mc)} ${degIn(n.mc)}°`, '', false]);
+    const rows = n.bodies.map((b) => [b.zh, `${signName(b.lon)} ${degMin(b.lon)}${b.retro ? ' 逆行' : ''}`, b.house ? `第 ${b.house} 宮` : '', b.key === 'Moon' && !n.hasTime]);
+    if (n.asc !== null) rows.unshift(['上升', `${signName(n.asc)} ${degMin(n.asc)}`, '', false], ['天頂', `${signName(n.mc)} ${degMin(n.mc)}`, '', false]);
     const sun = n.bodies[0], moon = n.bodies[1];
-    return h('div', { class: 'panel stack', style: { gap: '10px' } },
+    const parts = [
       h('div', { class: 'serif', style: { fontSize: '17px' } }, `太陽${signName(sun.lon)}${n.hasTime ? `・月亮${signName(moon.lon)}` : ''}${n.asc !== null ? `・上升${signName(n.asc)}` : ''}`),
       h('div', { class: 'astro-table' }, ...rows.map(([a, b, c, approx]) => h('div', { class: 'astro-row' + (approx ? ' approx' : '') },
         h('span', { class: 'p' }, a), h('span', {}, b + (approx ? '（大概）' : '')), h('span', { class: 'muted' }, c)))),
-      ...n.notes.map((t) => h('div', { class: 'warn' }, t)));
+    ];
+    if (n.cusps) {
+      const seg = h('div', { class: 'seg', role: 'tablist' }, ...HOUSE_SYSTEMS.map(([id, name]) => h('button', {
+        class: getHouseSystem() === id ? 'on' : '', role: 'tab', 'aria-selected': String(getHouseSystem() === id),
+        onclick: () => { if (getHouseSystem() !== id) { setHouseSystem(id); draw(); } },
+      }, name)));
+      parts.push(
+        h('div', { class: 'small muted', style: { marginTop: '4px' } }, '宮位制'), seg,
+        n.system !== getHouseSystem() ? h('div', { class: 'small muted' }, `目前用${HOUSE_SYSTEMS.find(([k]) => k === n.system)[1]}。`) : null,
+        h('div', { class: 'small muted' }, '宮頭'),
+        h('div', { class: 'cusp-grid' }, ...n.cusps.map((c, i) => h('div', { class: 'cusp' }, h('span', { class: 'p' }, `${i + 1}`), `${signName(c)} ${degMin(c)}`))));
+    }
+    parts.push(...n.notes.map((t) => h('div', { class: 'warn' }, t)));
+    return h('div', { class: 'panel stack', style: { gap: '10px' } }, ...parts);
   }
 
   async function editBirth() {

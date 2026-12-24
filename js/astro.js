@@ -5,6 +5,12 @@ export const SIGNS = ['牡羊', '金牛', '雙子', '巨蟹', '獅子', '處女'
 export const signOf = (lon) => Math.floor(norm(lon) / 30);
 export const signName = (lon) => SIGNS[signOf(lon)] + '座';
 export const degIn = (lon) => Math.floor(norm(lon) % 30);
+/** 星座內的度分，例如 24°28′（四捨五入到分） */
+export function degMin(lon) {
+  let total = Math.round((norm(lon) % 30) * 60);
+  if (total >= 1800) total = 1799;
+  return `${Math.floor(total / 60)}°${String(total % 60).padStart(2, '0')}′`;
+}
 const norm = (x) => ((x % 360) + 360) % 360;
 const wrap180 = (x) => { const v = norm(x); return v > 180 ? v - 360 : v; };
 
@@ -59,21 +65,54 @@ function birthUTC(birth, hh, mm) {
 }
 
 /** 上升與天頂（度），用整宮制 */
+const RAD = Math.PI / 180;
+
+/** 上升、天頂，以及算宮頭要用的 RAMC、黃赤交角、緯度（弧度） */
 function angles(A, date, lat, lon) {
   const gast = A.SiderealTime(date);
-  const ramc = ((gast * 15 + lon) % 360 + 360) % 360 * Math.PI / 180;
-  const eps = A.e_tilt(A.MakeTime(date)).tobl * Math.PI / 180;
-  const phi = lat * Math.PI / 180;
-  const mc = norm(Math.atan2(Math.sin(ramc), Math.cos(ramc) * Math.cos(eps)) * 180 / Math.PI);
-  const asc = norm(Math.atan2(Math.cos(ramc), -(Math.sin(ramc) * Math.cos(eps) + Math.tan(phi) * Math.sin(eps))) * 180 / Math.PI);
-  return { asc, mc };
+  const ramc = ((gast * 15 + lon) % 360 + 360) % 360 * RAD;
+  const eps = A.e_tilt(A.MakeTime(date)).tobl * RAD;
+  const phi = lat * RAD;
+  const mc = norm(Math.atan2(Math.sin(ramc), Math.cos(ramc) * Math.cos(eps)) / RAD);
+  const asc = norm(Math.atan2(Math.cos(ramc), -(Math.sin(ramc) * Math.cos(eps) + Math.tan(phi) * Math.sin(eps))) / RAD);
+  return { asc, mc, ramc, eps, phi };
 }
+
+/**
+ * 普拉西度制宮頭。每個宮頭是「走完自己晝弧（或夜弧）的三分之一、三分之二」的黃道點，
+ * 用迭代求解：赤經 α = RAMC + k × 半弧，黃經由 α 反推，再用新的赤緯重算半弧。
+ * 緯度太高（約 66° 以上）時有些點永不升落，算不出來，回傳 null，由呼叫端退回整宮制。
+ */
+export function placidusCusps({ asc, mc, ramc, eps, phi }) {
+  const lonFromRA = (a) => norm(Math.atan2(Math.sin(a), Math.cos(a) * Math.cos(eps)) / RAD);
+  const solve = (frac, below) => {
+    let lam = lonFromRA(ramc + frac * Math.PI / 2);
+    for (let i = 0; i < 60; i++) {
+      const dec = Math.asin(Math.sin(eps) * Math.sin(lam * RAD));
+      const x = Math.tan(phi) * Math.tan(dec);
+      if (Math.abs(x) >= 1) return null;
+      const dsa = Math.acos(-x); // 晝半弧（弧度）
+      // 東方地平上：時角往東 frac×晝半弧；地平下：從天底往回 frac×夜半弧
+      const a = below ? ramc + Math.PI - frac * (Math.PI - dsa) : ramc + frac * dsa;
+      const next = lonFromRA(a);
+      if (Math.abs(wrap180(next - lam)) < 1e-7) return next;
+      lam = next;
+    }
+    return lam;
+  };
+  const c11 = solve(1 / 3, false), c12 = solve(2 / 3, false), c2 = solve(2 / 3, true), c3 = solve(1 / 3, true);
+  if ([c11, c12, c2, c3].some((c) => c === null || !Number.isFinite(c))) return null;
+  const cusps = [asc, c2, c3, norm(mc + 180), norm(c11 + 180), norm(c12 + 180), norm(asc + 180), norm(c2 + 180), norm(c3 + 180), mc, c11, c12];
+  return cusps;
+}
+
+export const HOUSE_SYSTEMS = [['placidus', '普拉西度制'], ['whole', '整宮制']];
 
 /**
  * 本命星盤。birth = { date, time, place: { name, lat, lon, tz } | null }
  * 只有日期：用出生地中午排，月亮只列參考、不拿來計分；有時間：月亮準確；有時間＋地點：上升、天頂、宮位。
  */
-export function natalAstro(A, birth) {
+export function natalAstro(A, birth, { houseSystem = 'placidus' } = {}) {
   const hasTime = !!birth.time;
   const hasPlace = hasTime && !!birth.place && Number.isFinite(birth.place.lat);
   const [hh, mm] = hasTime ? birth.time.split(':').map(Number) : [12, 0];
@@ -92,14 +131,31 @@ export function natalAstro(A, birth) {
   } else if (!hasPlace) {
     notes.push('沒有出生地點：算不出上升星座和宮位。');
   }
-  let asc = null, mc = null;
-  if (hasPlace) ({ asc, mc } = angles(A, t, birth.place.lat, birth.place.lon));
+  let asc = null, mc = null, cusps = null, system = null;
+  if (hasPlace) {
+    const ang = angles(A, t, birth.place.lat, birth.place.lon);
+    ({ asc, mc } = ang);
+    system = houseSystem;
+    if (houseSystem === 'placidus') {
+      cusps = placidusCusps(ang);
+      if (!cusps) { system = 'whole'; notes.push('出生地緯度太高，普拉西度制算不出宮頭，這裡改用整宮制。'); }
+    }
+    if (system === 'whole') cusps = [...Array(12)].map((_, i) => norm(signOf(asc) * 30 + i * 30));
+  }
   const points = bodies.filter((b) => ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars'].includes(b.key) && (b.key !== 'Moon' || hasTime))
     .map((b) => ({ key: b.key, lon: b.lon }));
   if (hasPlace) points.push({ key: 'ASC', lon: asc }, { key: 'MC', lon: mc });
-  const house = (lon) => (asc === null ? null : ((signOf(lon) - signOf(asc) + 12) % 12) + 1);
+  // 落在哪一宮：從第 1 宮頭往後數，落在哪兩個宮頭之間
+  const house = (lon) => {
+    if (!cusps) return null;
+    for (let i = 0; i < 12; i++) {
+      const a = cusps[i], b = cusps[(i + 1) % 12];
+      if (norm(lon - a) < norm(b - a)) return i + 1;
+    }
+    return 12;
+  };
   for (const b of bodies) b.house = house(b.lon);
-  return { birth, hasTime, hasPlace, bodies, asc, mc, points, notes, house };
+  return { birth, hasTime, hasPlace, bodies, asc, mc, cusps, system, points, notes, house };
 }
 
 const dayNoon = (y, m, d) => new Date(y, m, d, 12, 0, 0);

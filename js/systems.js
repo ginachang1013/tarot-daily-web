@@ -17,6 +17,9 @@ export const getLens = () => localStorage.getItem(LENS_KEY) || 'none';
 export const setLens = (id) => localStorage.setItem(LENS_KEY, id);
 
 export const getBirth = () => kvGet('birthProfile');
+const HOUSE_KEY = 'tarot-house-system';
+export const getHouseSystem = () => localStorage.getItem(HOUSE_KEY) || 'placidus';
+export const setHouseSystem = (id) => { localStorage.setItem(HOUSE_KEY, id); resetSystems(); };
 export const setBirth = (b) => kvSet('birthProfile', b);
 
 const md = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
@@ -129,7 +132,7 @@ async function makeBazi() {
 // ---------- 星座 ----------
 async function makeAstro() {
   const [A, t, b] = await Promise.all([S.loadAstronomy(), texts('astro-texts'), birth()]);
-  const natal = b?.date ? S.natalAstro(A, b) : null;
+  const natal = b?.date ? S.natalAstro(A, b, { houseSystem: getHouseSystem() }) : null;
   const monthCache = new Map();
   const eventCache = new Map();
   const events = (y, mo) => {
@@ -211,7 +214,8 @@ async function makeAstro() {
       return { text: `太陽在${sky.sun}${sky.retro.map((r) => `・${S.ZH[r]}逆行中`).join('')}${p.level ? `・${p.level.name}` : ''}`, period: p };
     },
     rules: [
-      '行星位置：astronomy-engine 計算地心黃經（回歸黃道）。出生時間依出生地的標準時區換算，沒有處理夏令時間。宮位用整宮制。',
+      '行星位置：astronomy-engine 計算地心黃經（回歸黃道）。出生時間依出生地的標準時區換算，沒有處理夏令時間。',
+      '宮位：預設普拉西度制（Placidus），可在運勢分頁改成整宮制。出生地緯度太高、普拉西度制算不出宮頭時，自動改用整宮制。',
       '本命點：太陽、水星、金星、火星；有出生時間加月亮；有時間和地點再加上升、天頂。',
       '快行星（太陽、水星、金星 ×0.5，火星 ×1）：當月剛好形成相位才算。慢行星（木星、土星 ×2，天王星、海王星、冥王星 ×1.5）：當月進到 2 度內就算。',
       '三分、六合加分；四分、對沖扣分；合相看行星：金星、木星加分，火星、土星、天王星、冥王星扣分，太陽、水星、海王星不加減。',

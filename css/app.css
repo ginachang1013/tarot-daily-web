@@ -384,3 +384,6 @@ details summary { cursor: pointer; }
 .astro-row:last-child { border-bottom: 0; }
 .astro-row .p { color: var(--primary); }
 .astro-row.approx { color: var(--ink2); }
+.cusp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; font-size: 13px; }
+.cusp-grid .cusp { display: flex; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--divider); }
+.cusp-grid .p { color: var(--primary); min-width: 18px; text-align: right; }
