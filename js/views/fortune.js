@@ -306,7 +306,7 @@ function baziNatal(c, t) {
     cell('天干', 'rowh'), ...c.pillars.map((p) => cell(h('span', { class: 'el-' + element(p.gan) }, p.gan), 'big')),
     cell('地支', 'rowh'), ...c.pillars.map((p) => cell(h('span', { class: 'el-' + zhiElement(p.zhi) }, p.zhi), 'big')),
     cell('藏干', 'rowh'), ...c.pillars.map((p) => cell(p.hide.map((x) => h('div', {}, `${x.gan} ${x.god}`)), 'hide')));
-  out.push(...block('一句話看懂', ...baziSummary(c, t).map((x) => para(x))));
+  out.push(...block('白話摘要', ...baziSummary(c, t).map((x) => para(x))));
   out.push(...block('命盤', muted(pl.intro['命盤']), table, muted(pl.intro['藏干']),
     !c.hasTime ? muted('沒有出生時間，所以沒有時柱；五行和十神都只看三柱。') : null,
     ...c.notes.map((x) => h('div', { class: 'warn' }, x))));
