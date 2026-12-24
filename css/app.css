@@ -326,3 +326,43 @@ button.shot { padding: 0; cursor: zoom-in; font: inherit; }
 .topic-line b { flex: none; font-weight: 500; font-size: 13px; color: var(--primary); background: var(--primary-tint); border-radius: 8px; padding: 1px 8px; }
 .topic-line.rev b { color: var(--teal); background: var(--teal-tint); }
 .topic-line p { margin: 0; }
+
+/* 八字流月 */
+.bz-table { display: grid; gap: 2px; text-align: center; }
+.bz-cell { padding: 4px 2px; font-size: 13px; }
+.bz-cell.head { color: var(--ink2); font-size: 12px; }
+.bz-cell.rowh { color: var(--ink2); font-size: 12px; text-align: left; }
+.bz-cell.god { color: var(--primary); }
+.bz-cell.big { font-family: var(--serif); font-size: 24px; line-height: 1.2; background: #fff; border-radius: 8px; }
+.bz-cell.hide { font-size: 11px; color: var(--ink2); line-height: 1.5; }
+.el-木 { color: #5E8A5A; } .el-火 { color: #B8615A; } .el-土 { color: #A07A4A; } .el-金 { color: #8A8478; } .el-水 { color: #4F6F8A; }
+.bg-木 { background: #9DBF98; } .bg-火 { background: #E0A49D; } .bg-土 { background: #D2B48C; } .bg-金 { background: #C8C2B6; } .bg-水 { background: #9CB4C8; }
+.bz-dist { display: flex; flex-direction: column; gap: 4px; }
+.bz-bar { display: grid; grid-template-columns: 22px 1fr 32px; align-items: center; gap: 8px; font-size: 13px; }
+.bz-bar .track { height: 8px; background: var(--sunken); border-radius: 4px; overflow: hidden; }
+.bz-bar .track i { display: block; height: 100%; border-radius: 4px; }
+.bz-bar .num { text-align: right; color: var(--ink2); font-size: 12px; }
+.chip.fav { background: var(--teal-tint); border-color: transparent; color: var(--teal); cursor: default; }
+.chip.unfav { background: var(--sunken); border-color: transparent; color: var(--ink2); cursor: default; }
+.bz-dots { display: inline-flex; gap: 3px; vertical-align: middle; }
+.bz-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--sunken); }
+.bz-dots i.on { background: var(--teal); }
+.bz-items { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.bz-items .pos { color: var(--teal); }
+.bz-items .neg { color: #B4535A; }
+.bz-month { display: grid !important; grid-template-columns: 78px 1fr auto 14px; align-items: center; }
+.bz-month.now { background: var(--teal-tint) !important; }
+.bz-month .gz .serif { font-size: 18px; }
+.bz-month .lv { text-align: right; }
+.bz-chart { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; height: 120px; margin: 12px 0 4px; }
+.bz-chart .col { display: grid; grid-template-rows: 1fr 1fr 16px; border: 0; background: none; padding: 0; cursor: pointer; }
+.bz-chart .up { display: flex; align-items: flex-end; border-bottom: 1px solid var(--divider); }
+.bz-chart .down { display: flex; align-items: flex-start; }
+.bz-chart i { display: block; width: 100%; border-radius: 3px; }
+.bz-chart i.pos { background: var(--teal); }
+.bz-chart i.neg { background: var(--primary); opacity: 0.7; }
+.bz-chart span { font-size: 11px; color: var(--ink2); }
+.bz-cal { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: -2px 0 10px; }
+.bz-cal button { border: 1px solid var(--divider); background: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--ink2); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.bz-cal button b { font-weight: normal; color: var(--ink); font-family: var(--serif); font-size: 14px; }
+details summary { cursor: pointer; }

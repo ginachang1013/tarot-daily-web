@@ -48,6 +48,10 @@
 
 「設定 → 分享給朋友」會叫出 iPhone 的分享選單，只傳這個網頁的網址和一句介紹，不帶任何日記。朋友的日記也只存在他們自己的手機裡。
 
+## 八字流月
+
+設定 → 八字流月，填出生日期（時間選填）。月曆上會顯示每個月的流月干支，點進去看那段時間（交節到下一個節）的紀錄和抽到的牌。有生日的話，每個流月依固定的參考規則給分：流月天干、地支本氣對日主的十神（依身強身弱分喜忌），加上地支沖合。這是參考規則，不是準確預測；規則細節在該頁最下方。生日只存在手機的 IndexedDB，不會進備份檔。
+
 ## AI 專案的回覆格式
 
 「設定 → AI 專案的回覆格式」裡有一段文字，加進 AI 專案的指示後（Claude 的專案、ChatGPT 的專案、Gemini 的 Gem 都可以），AI 每次解析完都會照四段格式（重點、整體解析、牌義、建議）回覆，並在最後附上 `【塔羅日記】` 資料區塊，貼回來就能自動整理。格式跟原生 app 一樣。
@@ -72,3 +76,4 @@ python3 tools/make-sw.py      # 改了任何檔案後重新產生 sw.js（離線
 - 牌面：1909 年 Pamela Colman Smith 原版 Rider–Waite 掃描（Wikimedia Commons，公有領域），見 `img/cards/來源.md`。
 - 標題字體：霞鶩文楷 TC Medium 的子集（SIL Open Font License 1.1），授權文字在 `fonts/LXGWWenKaiTC-OFL.txt`。
 - 3D：three.js r187（MIT License），授權文字在 `vendor/three-LICENSE.txt`。
+- 八字曆法：lunar-javascript 1.7.9（6tail，MIT License），授權文字在 `vendor/lunar-LICENSE.txt`。

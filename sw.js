@@ -1,5 +1,5 @@
 // 離線快取。這個檔案由 tools/make-sw.py 產生，不要直接改。
-const VERSION = '10e3868360';
+const VERSION = 'ca6970c824';
 const CACHE = 'tarot-diary-' + VERSION;
 const FILES = [
   './',
@@ -7,10 +7,12 @@ const FILES = [
   'manifest.webmanifest',
   'css/app.css',
   'js/backup.js',
+  'js/bazi.js',
   'js/cards.js',
   'js/db.js',
   'js/decks.js',
   'js/draft.js',
+  'js/fortune.js',
   'js/main.js',
   'js/markdown.js',
   'js/model.js',
@@ -27,14 +29,17 @@ const FILES = [
   'js/views/detail.js',
   'js/views/draw.js',
   'js/views/editor.js',
+  'js/views/fortune.js',
   'js/views/guide.js',
   'js/views/home.js',
   'js/views/library.js',
   'js/views/settings.js',
+  'data/bazi-texts.json',
   'data/cards.json',
   'data/decks.json',
   'data/spreads.json',
   'data/topic-meanings.json',
+  'vendor/lunar.js',
   'vendor/three.core.js',
   'vendor/three.module.js',
   'fonts/LXGWWenKaiTC-Medium-subset.woff2',

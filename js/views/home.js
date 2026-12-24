@@ -5,6 +5,7 @@ import { h, ymd, pad, fmtMonth, weekdayName, openSheet, debounce, fill } from '.
 import { displayDate, heading, cardNamesLine, thumbCard, isYearly, matchesSearch, SOURCE_LABEL } from '../model.js';
 import { moonSVG, moonName, nightOf } from '../moon.js';
 import { go } from '../nav.js';
+import { loadFortune, monthsInGregorian, score } from '../fortune.js';
 
 // 回到首頁時保留上次的狀態
 const ui = { mode: 'timeline', query: '', tag: null, cardID: null, calMonth: null, calYearView: false, selDay: null, calYear: null };
@@ -167,11 +168,22 @@ export async function render(root) {
       const cls = [byDay.has(k) ? 'has' : '', ui.selDay === k ? 'sel' : '', todayKey === k ? 'today' : ''].join(' ');
       grid.append(h('button', { class: cls, onclick: () => { ui.selDay = k; draw(); } }, String(d)));
     }
+    // 流月：這個西曆月份跨到的流月（通常兩段），有生日就加參考等級
+    const bz = h('div', { class: 'bz-cal' });
+    loadFortune().then(({ lib, chart }) => {
+      const segs = monthsInGregorian(lib, m.getFullYear(), m.getMonth());
+      fill(bz, ...segs.map((x) => {
+        const s = score(chart, x.gz);
+        const from = x.start < m ? `${m.getMonth() + 1}/1` : `${x.start.getMonth() + 1}/${x.start.getDate()}`;
+        const mid = new Date(Math.max(x.start.getTime(), m.getTime()) + 86400000);
+        return h('button', { onclick: () => go(`/fortune/${ymd(mid)}`) }, `${from} 起`, h('b', {}, `${x.gz}月`), s ? s.level.name : null, '›');
+      }));
+    }).catch(() => {});
     const dayList = ui.selDay ? (byDay.get(ui.selDay) || []) : [];
     const below = ui.selDay
       ? (dayList.length ? h('div', { class: 'day-entries', style: { marginTop: '14px' } }, ...dayList.map((e) => entryRow(e))) : h('div', { class: 'empty' }, '這天沒有紀錄。'))
       : h('div', { class: 'muted small center', style: { marginTop: '14px' } }, '點有顏色的日子看當天的紀錄；點月份可以看全年。');
-    fill(body, head, grid, below);
+    fill(body, head, bz, grid, below);
   }
 
   const unsub = onChange(async () => { entries = await allEntries(); draw(); });
