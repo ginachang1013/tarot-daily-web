@@ -306,6 +306,7 @@ function baziNatal(c, t) {
     para(t.dayMaster[c.dm]),
     para(`生在${mz}月（${t.season[mz]}）：${t.dmMonth[c.dm][mz]}`),
     para(`出生月份對日主是「${ws}」：${t.wangshuai[ws].replace(/^.：/, '')}`),
+    muted('旺相休囚死只看出生月份；整個命盤的強弱看下面的身強身弱，兩者可能不同。'),
     muted(t.source)));
 
   // 身強身弱
