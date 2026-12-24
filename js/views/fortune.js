@@ -110,7 +110,7 @@ export async function render(root, [dateParam]) {
     const stem = t[s.stemGod];
     out.push(`天干是${s.stemGod}（${stem.hint}）：${stem.theme}${s.items[0].judge === 'fav' ? stem.fav : s.items[0].judge === 'unfav' ? stem.unfav : ''}`);
     const br = t[s.branchGod];
-    out.push(`地支本氣是${s.branchGod}（${br.hint}）${s.items[1].judge === 'fav' ? '，對你是喜用，底下的事比較能撐住。' : s.items[1].judge === 'unfav' ? '，對你是忌神，底下的事比較耗力。' : '。'}`);
+    out.push(`地支本氣是${s.branchGod}（${br.hint}）${s.items[1].judge === 'fav' ? '，屬於喜用，這段時間的背景條件比較有助力。' : s.items[1].judge === 'unfav' ? '，屬於忌神，這段時間的背景條件比較耗力。' : '。'}`);
     for (const it of s.items) {
       if (it.kind === 'chong') out.push(texts.chong[it.pos]);
       if (it.kind === 'he') out.push(texts.he[it.pos]);
