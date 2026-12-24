@@ -174,9 +174,11 @@ export async function render(root) {
       const segs = monthsInGregorian(lib, m.getFullYear(), m.getMonth());
       fill(bz, ...segs.map((x) => {
         const s = score(chart, x.gz);
-        const from = x.start < m ? `${m.getMonth() + 1}/1` : `${x.start.getMonth() + 1}/${x.start.getDate()}`;
+        // 寫出這個流月真正的起訖（交節那天到下個節的前一天），不截在月初
+        const last = new Date(x.end.getTime() - 86400000);
+        const range = `${x.start.getMonth() + 1}/${x.start.getDate()}–${last.getMonth() + 1}/${last.getDate()}`;
         const mid = new Date(Math.max(x.start.getTime(), m.getTime()) + 86400000);
-        return h('button', { onclick: () => go(`/fortune/${ymd(mid)}`) }, `${from} 起`, h('b', {}, `${x.gz}月`), s ? s.level.name : null, '›');
+        return h('button', { onclick: () => go(`/fortune/${ymd(mid)}`) }, range, h('b', {}, `${x.gz}月`), s ? s.level.name : null, '›');
       }));
     }).catch(() => {});
     const dayList = ui.selDay ? (byDay.get(ui.selDay) || []) : [];
