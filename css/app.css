@@ -336,8 +336,8 @@ button.shot { padding: 0; cursor: zoom-in; font: inherit; }
 .bz-cell.big { font-family: var(--serif); font-size: 24px; line-height: 1.2; background: #fff; border-radius: 8px; }
 .bz-cell.hide { font-size: 11px; color: var(--ink2); line-height: 1.5; }
 /* 五行用網頁同一組莫蘭迪色：火＝主色粉、水＝青綠，木、土、金取相近的灰調 */
-.el-木 { color: #6E8F86; } .el-火 { color: var(--primary); } .el-土 { color: #A08A7A; } .el-金 { color: var(--ink2); } .el-水 { color: var(--teal); }
-.bg-木 { background: #A9C2BA; } .bg-火 { background: #CFA9AB; } .bg-土 { background: #CDBBAE; } .bg-金 { background: #C9C0C2; } .bg-水 { background: #8FB3B1; }
+.el-木 { color: #6E8F86; } .el-火 { color: var(--primary); } .el-土 { color: #A08A7A; } .el-金 { color: var(--ink2); } .el-水 { color: var(--teal); } .el-風 { color: var(--ink2); }
+.bg-木 { background: #A9C2BA; } .bg-火 { background: #CFA9AB; } .bg-土 { background: #CDBBAE; } .bg-金 { background: #C9C0C2; } .bg-水 { background: #8FB3B1; } .bg-風 { background: #C9C0C2; }
 .bz-dist { display: flex; flex-direction: column; gap: 4px; }
 .bz-bar { display: grid; grid-template-columns: 22px 1fr 32px; align-items: center; gap: 8px; font-size: 13px; }
 .bz-bar .track { height: 8px; background: var(--sunken); border-radius: 4px; overflow: hidden; }

@@ -23,7 +23,8 @@ export function entriesIn(entries, p) {
   return entries.filter((e) => { const d = displayDate(e); return d >= p.start && d < p.end; });
 }
 
-export function openPeriodSheet(sys, p, entries) {
+/** 一段時間的內容：等級、解讀、計分明細、天象、這段時間的紀錄。sheet 和運勢分頁的月份頁共用。 */
+export function periodBody(sys, p, entries, { close = () => {} } = {}) {
   const d = sys.detail(p);
   const list = entriesIn(entries, p);
   const counts = new Map();
@@ -32,9 +33,7 @@ export function openPeriodSheet(sys, p, entries) {
     counts.set(n, (counts.get(n) || 0) + 1);
   }
   const repeat = [...counts.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]);
-  openSheet((close) => h('div', { class: 'stack' },
-    h('h3', { class: 'serif' }, d.title),
-    h('div', { class: 'center muted small' }, `${sys.name}・${d.sub}`),
+  return [
     h('div', { class: 'panel stack', style: { gap: '8px' } },
       d.level ? h('div', { class: 'row' }, dots(d.level), h('strong', {}, d.level.name), h('span', { class: 'muted small' }, `分數 ${signed(d.score)}`)) : null,
       ...d.paras.map((t) => h('div', { class: 'small', style: { lineHeight: 1.7 } }, t)),
@@ -47,6 +46,15 @@ export function openPeriodSheet(sys, p, entries) {
       h('div', { class: 'body' },
         h('div', { class: 'q' }, heading(e)),
         h('div', { class: 'cards' }, `${md(displayDate(e))}・${cardNamesLine(e) || '日記'}`))))) : h('div', { class: 'muted small center' }, '這段時間沒有紀錄。'),
+  ];
+}
+
+export function openPeriodSheet(sys, p, entries) {
+  const d = sys.detail(p);
+  openSheet((close) => h('div', { class: 'stack' },
+    h('h3', { class: 'serif' }, d.title),
+    h('div', { class: 'center muted small' }, `${sys.name}・${d.sub}`),
+    ...periodBody(sys, p, entries, { close }),
     h('button', { class: 'btn block', onclick: close }, '關閉')), { full: true });
 }
 

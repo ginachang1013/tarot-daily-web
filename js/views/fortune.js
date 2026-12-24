@@ -1,187 +1,428 @@
-// 運勢分頁：出生資料、日記上要顯示哪一種運勢、本月摘要、八字命盤、星盤、計算規則
+// 運勢分頁
+//   #/fortune                         總覽：上方切換星座／八字；本命、流年、流月三層
+//   #/fortune/natal/(astro|bazi)       本命解讀
+//   #/fortune/month/(astro|bazi)/日期  某個月（流月）的頁面，可以往前往後翻
 import { allEntries } from '../db.js';
-import { h, fill, openSheet, confirmSheet, toast } from '../util.js';
-import { LENSES, getLens, setLens, getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSystem, setHouseSystem } from '../systems.js';
-import { element, zhiElement } from '../bazi.js';
-import { signName, degMin, HOUSE_SYSTEMS } from '../astro.js';
+import { h, fill, openSheet, confirmSheet, toast, ymd } from '../util.js';
+import { getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSystem, setHouseSystem } from '../systems.js';
+import { element, zhiElement, wangShuai, godWeights, GROUP } from '../bazi.js';
+import { signName, degMin, HOUSE_SYSTEMS, SIGNS, signOf, ZH, natalSummary, orbText, ELEMENTS, MODES } from '../astro.js';
 import { PLACES } from '../places.js';
-import { dots, openPeriodSheet } from './period-sheet.js';
+import { dots, yearBars, periodBody } from './period-sheet.js';
+import { go, back } from '../nav.js';
 
-export async function render(root) {
+const SYS_KEY = 'tarot-fortune-sys';
+const getSys = () => (localStorage.getItem(SYS_KEY) === 'bazi' ? 'bazi' : 'astro');
+const NAME = { astro: '星座', bazi: '八字' };
+const yearSel = {};
+
+const natalCache = {};
+const natalTexts = (id) => {
+  if (!natalCache[id]) natalCache[id] = fetch(`data/natal-${id}.json`).then((r) => r.json()).catch((e) => { delete natalCache[id]; throw e; });
+  return natalCache[id];
+};
+
+const monthPath = (id, p) => `/fortune/month/${id}/${ymd(new Date(p.start.getTime() + 2 * 86400000))}`;
+const para = (t) => h('div', { class: 'small', style: { lineHeight: 1.75 } }, t);
+const muted = (t) => h('div', { class: 'muted small', style: { lineHeight: 1.6 } }, t);
+
+export async function render(root, params, path) {
+  if (path.startsWith('/fortune/natal/')) return natalPage(root, params[0]);
+  if (path.startsWith('/fortune/month/')) return monthPage(root, params[0], params[1]);
+  return overview(root);
+}
+
+function navbar(title) {
+  return h('div', { class: 'navbar' }, h('button', { class: 'nb', onclick: () => back('/fortune') }, '‹ 運勢'), h('div', { class: 'title' }, title), h('span', { class: 'nb' }));
+}
+
+async function loadAll(id) {
+  const [birth, sys, entries] = await Promise.all([getBirth(), loadSystem(id), allEntries()]);
+  return { birth, sys, entries };
+}
+
+function failed(page) {
+  fill(page, h('div', { class: 'empty' }, '曆法或天文資料讀不到，請確認網路後重新整理。'));
+}
+
+// 某個時間點屬於哪一年：八字以立春換年（丑月在隔年 1 月，仍屬前一年）
+function yearOf(id, sys, date) {
+  if (id !== 'bazi') return date.getFullYear();
+  const p = sys.periodAt(date);
+  return p.raw.gz[1] === '丑' ? p.start.getFullYear() - 1 : p.start.getFullYear();
+}
+
+// ---------------- 總覽 ----------------
+async function overview(root) {
   const page = h('div', {}, h('p', { class: 'center muted' }, '計算中…'));
-  root.append(h('div', { class: 'topbar' }, h('h1', {}, '運勢')), page);
+  const seg = h('div', { class: 'seg', role: 'tablist', style: { marginTop: '4px' } });
+  root.append(h('div', { class: 'topbar' }, h('h1', {}, '運勢')), seg, page);
+
+  const drawSeg = () => fill(seg, ...['astro', 'bazi'].map((id) => h('button', {
+    class: getSys() === id ? 'on' : '', role: 'tab', 'aria-selected': String(getSys() === id),
+    onclick: () => { if (getSys() !== id) { localStorage.setItem(SYS_KEY, id); drawSeg(); draw(); } },
+  }, NAME[id])));
+  drawSeg();
 
   async function draw() {
-    let birth, bazi, astro, entries;
+    const id = getSys();
+    let birth, sys, entries, t;
     try {
-      [birth, bazi, astro, entries] = await Promise.all([getBirth(), loadSystem('bazi'), loadSystem('astro'), allEntries()]);
-    } catch (err) {
-      fill(page, h('div', { class: 'empty' }, '曆法或天文資料讀不到，請確認網路後重新整理。'));
-      return;
-    }
+      ({ birth, sys, entries } = await loadAll(id));
+      t = await natalTexts(id);
+    } catch (err) { failed(page); return; }
+    if (getSys() !== id) return;
     const now = new Date();
-    const parts = [];
+    const parts = [birthRow(birth, draw)];
 
-    parts.push(h('div', { class: 'section-title' }, '出生資料'));
-    if (birth?.date) {
-      const placeText = birth.time ? (birth.place ? birth.place.name : '沒有填地點') : '';
-      parts.push(h('div', { class: 'panel row' },
-        h('div', {}, h('div', { class: 'serif', style: { fontSize: '17px' } }, birth.date.replaceAll('-', '/') + (birth.time ? ' ' + birth.time : '')),
-          h('div', { class: 'muted small' }, [birth.time ? '' : '時間不詳', placeText].filter(Boolean).join('・'))),
-        h('span', { class: 'spacer' }),
-        h('button', { class: 'btn small', onclick: editBirth }, '修改')));
-    } else {
+    // 1 本命
+    parts.push(secTitle('本命', id === 'astro' ? '出生時的星盤' : '出生時的四柱'));
+    if (!sys.chart) {
       parts.push(h('div', { class: 'panel stack' },
-        h('div', { class: 'small', style: { lineHeight: 1.7 } }, '填出生日期就能排八字和星盤，日記的月曆、年度會多出每段時間的參考等級。時間和地點選填，填越多算得越完整。'),
-        h('button', { class: 'btn primary block', onclick: editBirth }, '設定生日')));
+        para('填出生日期就能排出星盤和八字，看本命解讀，流年、流月也會有參考等級。時間和地點選填，填越多算得越完整。生日只存在這支手機。'),
+        h('button', { class: 'btn primary block', onclick: () => editBirth(draw) }, '設定生日')));
+    } else {
+      parts.push(id === 'astro' ? astroNatalCard(sys.chart) : baziNatalCard(sys.chart),
+        h('div', { class: 'list', style: { marginTop: '8px' } },
+          h('button', { class: 'item', onclick: () => go(`/fortune/natal/${id}`) },
+            h('span', {}, id === 'astro' ? '看本命解讀（行星落座、落宮、相位）' : '看本命解讀（日主、五行、十神、四柱）'), h('span', { class: 'chev' }, '›'))));
     }
-    parts.push(h('p', { class: 'muted small', style: { margin: '8px 4px' } }, '生日只存在這支手機，不會上傳，也不會放進匯出的備份檔。'));
 
-    parts.push(h('div', { class: 'section-title' }, '日記上顯示'));
-    const seg = h('div', { class: 'seg', role: 'tablist' });
-    const drawSeg = () => fill(seg, ...LENSES.map(([id, name]) => h('button', {
-      class: getLens() === id ? 'on' : '', role: 'tab', 'aria-selected': String(getLens() === id),
-      onclick: () => { setLens(id); drawSeg(); toast(id === 'none' ? '日記不顯示運勢' : `日記會顯示${name}`); },
-    }, name)));
-    drawSeg();
-    parts.push(seg, h('p', { class: 'muted small', style: { margin: '8px 4px' } }, '選了之後，日記的月曆、年度、時間軸和紀錄頁會標出對應的段落和等級。一次顯示一種，日記右上角也能切換。'));
+    // 2 流年
+    const thisYear = yearOf(id, sys, now);
+    const y = yearSel[id] ?? thisYear;
+    const yr = sys.year(y);
+    parts.push(secTitle('流年', y === thisYear ? '今年' : ''),
+      h('div', { class: 'panel stack', style: { gap: '8px' } },
+        h('div', { class: 'cal-head', style: { margin: 0 } },
+          h('button', { class: 'arrow', 'aria-label': '上一年', onclick: () => { yearSel[id] = y - 1; draw(); } }, '‹'),
+          h('div', { class: 'title center', style: { cursor: 'default' } }, yr.title, h('div', { class: 'muted small' }, yr.sub)),
+          h('button', { class: 'arrow', 'aria-label': '下一年', onclick: () => { yearSel[id] = y + 1; draw(); } }, '›')),
+        yr.level ? h('div', { class: 'row' }, dots(yr.level), h('strong', {}, yr.level.name), h('span', { class: 'muted small' }, id === 'bazi' ? '流年' : '今年慢行星')) : null,
+        ...yr.paras.map((x) => para(x)),
+        yearBars(yr.periods, entries, yr.barLabel, (p) => go(monthPath(id, p))),
+        muted(`點長條看那個月。往上加分、往下扣分${yr.periods.some((p) => p.score !== undefined) ? '' : '（設定生日後才有）'}；底下是月份和那段時間抽牌的則數。`)));
 
-    parts.push(h('div', { class: 'section-title' }, '現在'));
-    const nowRow = (sys) => {
-      const p = sys.periodAt(now);
-      return h('button', { class: 'item', onclick: () => openPeriodSheet(sys, p, entries) },
-        h('div', {}, h('div', {}, `${sys.name}・${p.title}`), h('div', { class: 'muted small' }, sys.id === 'bazi' ? p.range : p.sub)),
-        h('span', { class: 'spacer' }),
-        p.level ? h('span', { class: 'row small' }, dots(p.level), p.level.name) : h('span', { class: 'muted small' }, '未設定生日'),
-        h('span', { class: 'chev' }, '›'));
-    };
-    parts.push(h('div', { class: 'list' }, nowRow(bazi), nowRow(astro)));
-
-    if (bazi.chart) parts.push(h('div', { class: 'section-title' }, '八字命盤'), baziPanel(bazi.chart, bazi));
-    if (astro.chart) parts.push(h('div', { class: 'section-title' }, '星盤'), astroPanel(astro.chart));
-
-    parts.push(h('div', { class: 'section-title' }, '怎麼算的'),
-      h('details', { class: 'panel small', style: { lineHeight: 1.8 } }, h('summary', {}, '八字參考規則'), rulesList(bazi.rules)),
-      h('details', { class: 'panel small', style: { lineHeight: 1.8, marginTop: '8px' } }, h('summary', {}, '星座參考規則'), rulesList(astro.rules)),
-      h('p', { class: 'muted small', style: { margin: '8px 4px' } }, `等級：${LEVEL_TABLE.map((l) => l.min === -Infinity ? `${l.name}（−2.5 以下）` : `${l.name}（${String(l.min).replace('-', '−')} 以上）`).join('、')}。這是固定規則算出來的參考，不是準確預測。`));
+    // 3 流月
+    const cur = sys.periodAt(now);
+    parts.push(secTitle('流月', '點長條或下面這列'),
+      h('div', { class: 'list' },
+        h('button', { class: 'item', style: { background: 'var(--teal-tint)' }, onclick: () => go(monthPath(id, cur)) },
+          h('div', {}, h('div', { style: { color: 'var(--teal)' } }, `本月：${cur.title}`), h('div', { class: 'muted small' }, id === 'bazi' ? cur.range : cur.sub)),
+          h('span', { class: 'spacer' }),
+          cur.level ? h('span', { class: 'row small' }, dots(cur.level), cur.level.name) : null,
+          h('span', { class: 'chev' }, '›'))),
+      h('div', { class: 'list', style: { marginTop: '18px' } },
+        h('button', { class: 'item', onclick: () => rulesSheet(sys, t) }, h('span', {}, '怎麼算的'), h('span', { class: 'chev' }, '›'))),
+      h('p', { class: 'muted small', style: { margin: '10px 4px 24px' } }, '等級是固定規則算出來的參考，不是準確預測。要在日記的月曆、年度上顯示運勢，可以用日記右上角的按鈕。'));
     fill(page, ...parts);
   }
-
-  function rulesList(rules) {
-    return h('ul', { style: { paddingLeft: '1.2em', margin: '6px 0' } }, ...rules.map((r) => h('li', {}, r)));
-  }
-
-  function baziPanel(c, sys) {
-    const cell = (t, cls = '') => h('div', { class: 'bz-cell ' + cls }, t);
-    const table = h('div', { class: 'bz-table', style: { gridTemplateColumns: `44px repeat(${c.pillars.length}, 1fr)` } },
-      cell(''), ...c.pillars.map((p) => cell(p.name, 'head')),
-      cell('十神', 'rowh'), ...c.pillars.map((p) => cell(p.ganGod, 'god')),
-      cell('天干', 'rowh'), ...c.pillars.map((p) => cell(h('span', { class: 'el-' + element(p.gan) }, p.gan), 'big')),
-      cell('地支', 'rowh'), ...c.pillars.map((p) => cell(h('span', { class: 'el-' + zhiElement(p.zhi) }, p.zhi), 'big')),
-      cell('藏干', 'rowh'), ...c.pillars.map((p) => cell(p.hide.map((x) => h('div', {}, `${x.gan} ${x.god}`)), 'hide')));
-    const max = Math.max(...c.dist.map((d) => d.v), 1);
-    const bars = h('div', { class: 'bz-dist' }, ...c.dist.map((d) => h('div', { class: 'bz-bar' },
-      h('span', { class: 'lab el-' + d.el }, d.el),
-      h('span', { class: 'track' }, h('i', { class: 'bg-' + d.el, style: { width: `${(d.v / max) * 100}%` } })),
-      h('span', { class: 'num' }, String(d.v)))));
-    const strengthName = { strong: '身強', weak: '身弱', balanced: '中和' }[c.strength];
-    const strengthText = { strong: '日主力量偏強：遇到食傷、財、官殺的月份比較能發揮；遇到比劫、印的月份力量過多，容易固執或停滯。', weak: '日主力量偏弱：遇到印、比劫的月份得到支撐；遇到食傷、財、官殺的月份消耗大，要量力而為。', balanced: '日主力量接近平衡：十神不加減分，分數主要看地支沖合。' }[c.strength];
-    return h('div', { class: 'panel stack', style: { gap: '12px' } },
-      h('div', { class: 'serif', style: { fontSize: '17px' } }, `日主 ${c.dm}（${c.dmElement}）・${strengthName}`),
-      table,
-      !c.hasTime ? h('div', { class: 'muted small' }, '沒有出生時間，所以沒有時柱；五行比例和沖合都只看三柱。') : null,
-      ...c.notes.map((n) => h('div', { class: 'warn' }, n)),
-      h('div', { class: 'small muted' }, '五行分布（天干各算 1，地支依藏干比例分配）'),
-      bars,
-      h('div', { class: 'small' }, `生扶日主的比例 ${Math.round(c.ratio * 100)}%（月支加倍計算；55% 以上算身強，45% 以下算身弱）。${strengthText}`),
-      c.fav.length ? h('div', { class: 'chips' },
-        ...c.fav.map((g) => h('span', { class: 'chip fav' }, '喜 ' + g)),
-        ...c.unfav.map((g) => h('span', { class: 'chip unfav' }, '忌 ' + g))) : null);
-  }
-
-  function astroPanel(n) {
-    const rows = n.bodies.map((b) => [b.zh, `${signName(b.lon)} ${degMin(b.lon)}${b.retro ? ' 逆行' : ''}`, b.house ? `第 ${b.house} 宮` : '', b.key === 'Moon' && !n.hasTime]);
-    if (n.asc !== null) rows.unshift(['上升', `${signName(n.asc)} ${degMin(n.asc)}`, '', false], ['天頂', `${signName(n.mc)} ${degMin(n.mc)}`, '', false]);
-    const sun = n.bodies[0], moon = n.bodies[1];
-    const parts = [
-      h('div', { class: 'serif', style: { fontSize: '17px' } }, `太陽${signName(sun.lon)}${n.hasTime ? `・月亮${signName(moon.lon)}` : ''}${n.asc !== null ? `・上升${signName(n.asc)}` : ''}`),
-      h('div', { class: 'astro-table' }, ...rows.map(([a, b, c, approx]) => h('div', { class: 'astro-row' + (approx ? ' approx' : '') },
-        h('span', { class: 'p' }, a), h('span', {}, b + (approx ? '（大概）' : '')), h('span', { class: 'muted' }, c)))),
-    ];
-    if (n.cusps) {
-      const seg = h('div', { class: 'seg', role: 'tablist' }, ...HOUSE_SYSTEMS.map(([id, name]) => h('button', {
-        class: getHouseSystem() === id ? 'on' : '', role: 'tab', 'aria-selected': String(getHouseSystem() === id),
-        onclick: () => { if (getHouseSystem() !== id) { setHouseSystem(id); draw(); } },
-      }, name)));
-      parts.push(
-        h('div', { class: 'small muted', style: { marginTop: '4px' } }, '宮位制'), seg,
-        n.system !== getHouseSystem() ? h('div', { class: 'small muted' }, `目前用${HOUSE_SYSTEMS.find(([k]) => k === n.system)[1]}。`) : null,
-        h('div', { class: 'small muted' }, '宮頭'),
-        h('div', { class: 'cusp-grid' }, ...n.cusps.map((c, i) => h('div', { class: 'cusp' }, h('span', { class: 'p' }, `${i + 1}`), `${signName(c)} ${degMin(c)}`))));
-    }
-    parts.push(...n.notes.map((t) => h('div', { class: 'warn' }, t)));
-    return h('div', { class: 'panel stack', style: { gap: '10px' } }, ...parts);
-  }
-
-  async function editBirth() {
-    const b = (await getBirth()) || {};
-    const date = h('input', { class: 'input', type: 'date', value: b.date || '', max: '2100-12-31', min: '1901-01-01' });
-    const time = h('input', { class: 'input', type: 'time', value: b.time || '' });
-    const unknown = h('input', { type: 'checkbox' });
-    unknown.checked = !!b.date && !b.time;
-    const place = h('select', { class: 'input' },
-      h('option', { value: '' }, '不填'),
-      ...PLACES.map((p, i) => h('option', { value: String(i) }, p.name)),
-      h('option', { value: 'custom' }, '其他（自己填經緯度）'));
-    const lat = h('input', { class: 'input', type: 'number', step: '0.01', placeholder: '緯度，例如 25.03' });
-    const lon = h('input', { class: 'input', type: 'number', step: '0.01', placeholder: '經度，例如 121.56' });
-    const tz = h('input', { class: 'input', type: 'number', step: '0.5', placeholder: '時區，例如 8' });
-    const custom = h('div', { class: 'stack hidden' }, lat, lon, tz);
-    if (b.place) {
-      const i = PLACES.findIndex((p) => p.name === b.place.name && p.lat === b.place.lat);
-      if (i >= 0) place.value = String(i);
-      else { place.value = 'custom'; lat.value = b.place.lat; lon.value = b.place.lon; tz.value = b.place.tz; }
-    }
-    const sync = () => {
-      time.disabled = unknown.checked; place.disabled = unknown.checked;
-      if (unknown.checked) time.value = '';
-      custom.classList.toggle('hidden', place.value !== 'custom' || unknown.checked);
-    };
-    unknown.addEventListener('change', sync);
-    place.addEventListener('change', sync);
-    sync();
-    openSheet((close) => h('div', { class: 'stack' },
-      h('h3', { class: 'serif' }, '出生資料'),
-      h('div', { class: 'field' }, h('label', {}, '出生日期（西曆）'), date),
-      h('div', { class: 'field' }, h('label', {}, '出生時間（選填，出生地當地時間）'), time),
-      h('label', { class: 'row small' }, unknown, '不知道出生時間'),
-      h('div', { class: 'field' }, h('label', {}, '出生地（選填，有時間才用得到：上升星座和宮位）'), place, custom),
-      h('p', { class: 'muted small', style: { margin: 0 } }, '八字：沒有時間只排年月日三柱。星座：沒有時間月亮只是大概；沒有地點算不出上升和宮位。'),
-      h('button', { class: 'btn primary block', onclick: async () => {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) { toast('請先填出生日期'); return; }
-        const y = Number(date.value.slice(0, 4));
-        if (y < 1901 || y > 2099) { toast('出生年份請在 1901–2099 之間'); return; }
-        let pl = null;
-        if (!unknown.checked && place.value === 'custom') {
-          const a = Number(lat.value), o = Number(lon.value), z = Number(tz.value);
-          if (!lat.value || !lon.value || !tz.value || Math.abs(a) > 90 || Math.abs(o) > 180 || Math.abs(z) > 14) { toast('請填正確的緯度、經度和時區'); return; }
-          pl = { name: `${a}, ${o}`, lat: a, lon: o, tz: z };
-        } else if (!unknown.checked && place.value !== '') pl = { ...PLACES[Number(place.value)] };
-        await setBirth({ date: date.value, time: unknown.checked ? '' : time.value, place: pl });
-        resetSystems();
-        close();
-        draw();
-      } }, '儲存'),
-      b.date ? h('button', { class: 'btn danger block', onclick: async () => {
-        close();
-        if (await confirmSheet({ title: '刪除出生資料？', message: '刪除後只顯示干支和天象，不顯示參考等級。日記不受影響。', ok: '刪除', danger: true })) {
-          await setBirth(null);
-          resetSystems();
-          draw();
-        }
-      } }, '刪除出生資料') : null,
-      h('button', { class: 'btn block', onclick: close }, '取消')));
-  }
-
   draw();
+}
+
+function secTitle(t, sub) {
+  return h('div', { class: 'section-title', style: { display: 'flex', alignItems: 'baseline', gap: '10px' } },
+    h('span', { style: { color: 'var(--primary)', fontSize: '15px' } }, t), sub ? h('span', { class: 'muted small' }, sub) : null);
+}
+
+function birthRow(birth, redraw) {
+  if (!birth?.date) return null;
+  const text = '出生 ' + birth.date.replaceAll('-', '/') + (birth.time ? ' ' + birth.time : '・時間不詳') + (birth.time && birth.place ? '・' + birth.place.name : '');
+  return h('div', { class: 'list', style: { marginTop: '10px' } },
+    h('button', { class: 'item', onclick: () => editBirth(redraw) },
+      h('span', { class: 'muted small' }, text), h('span', { class: 'spacer' }), h('span', { class: 'small', style: { color: 'var(--primary)' } }, '修改'), h('span', { class: 'chev' }, '›')));
+}
+
+function bars(list) {
+  const max = Math.max(...list.map((d) => d.v), 1);
+  return h('div', { class: 'bz-dist' }, ...list.map((d) => h('div', { class: 'bz-bar' },
+    h('span', { class: 'lab el-' + d.el }, d.el),
+    h('span', { class: 'track' }, h('i', { class: 'bg-' + d.el, style: { width: `${(d.v / max) * 100}%` } })),
+    h('span', { class: 'num' }, String(d.v)))));
+}
+
+function bigThree(n) {
+  const sun = n.bodies[0], moon = n.bodies[1];
+  return [`太陽${signName(sun.lon)}`, n.hasTime ? `月亮${signName(moon.lon)}` : null, n.asc !== null ? `上升${signName(n.asc)}` : null].filter(Boolean).join('・');
+}
+
+function astroNatalCard(n) {
+  const s = natalSummary(n);
+  const topHouse = Object.entries(s.houses).sort((a, b) => b[1] - a[1])[0];
+  return h('div', { class: 'panel stack', style: { gap: '10px' } },
+    h('div', { class: 'serif', style: { fontSize: '17px', color: 'var(--teal)' } }, bigThree(n)),
+    h('div', { class: 'muted small' }, `元素分布（${s.total} 顆行星${n.hasTime ? '' : '，沒有出生時間不算月亮'}）`),
+    bars(ELEMENTS.map((e) => ({ el: e, v: s.el[e] }))),
+    para('模式：' + MODES.map((m) => `${m} ${s.mode[m]}`).join('・')),
+    topHouse ? para(`行星最多的宮位：第 ${topHouse[0]} 宮（${topHouse[1]} 顆）`) : null,
+    n.system ? muted(`宮位：${HOUSE_SYSTEMS.find(([k]) => k === n.system)[1]}`) : null,
+    ...n.notes.map((x) => h('div', { class: 'warn' }, x)));
+}
+
+function pillarGrid(c) {
+  return h('div', { class: 'bz-table', style: { gridTemplateColumns: `repeat(${c.pillars.length}, 1fr)` } },
+    ...c.pillars.map((p) => h('div', { class: 'bz-cell head' }, p.name)),
+    ...c.pillars.map((p) => h('div', { class: 'bz-cell big' }, h('span', { class: 'el-' + element(p.gan) }, p.gan))),
+    ...c.pillars.map((p) => h('div', { class: 'bz-cell big' }, h('span', { class: 'el-' + zhiElement(p.zhi) }, p.zhi))));
+}
+
+const STRENGTH = { strong: '身強', weak: '身弱', balanced: '中和' };
+function favChips(c) {
+  return c.fav.length ? h('div', { class: 'chips' },
+    ...c.fav.map((g) => h('span', { class: 'chip fav' }, '喜 ' + g)),
+    ...c.unfav.map((g) => h('span', { class: 'chip unfav' }, '忌 ' + g))) : null;
+}
+
+function baziNatalCard(c) {
+  return h('div', { class: 'panel stack', style: { gap: '10px' } },
+    h('div', { class: 'serif', style: { fontSize: '17px' } }, `日主 ${c.dm}（${c.dmElement}）・${STRENGTH[c.strength]}`),
+    pillarGrid(c),
+    h('div', { class: 'muted small' }, '五行分布'),
+    bars(c.dist),
+    favChips(c),
+    ...c.notes.map((x) => h('div', { class: 'warn' }, x)));
+}
+
+function rulesSheet(sys, t) {
+  openSheet((close) => h('div', { class: 'stack' },
+    h('h3', { class: 'serif' }, `${sys.name}・怎麼算的`),
+    h('div', { class: 'panel small', style: { lineHeight: 1.8 } }, h('ul', { style: { paddingLeft: '1.2em', margin: 0 } }, ...sys.rules.map((r) => h('li', {}, r)))),
+    t.source ? muted(t.source) : null,
+    muted(`等級：${LEVEL_TABLE.map((l) => l.min === -Infinity ? `${l.name}（−2.5 以下）` : `${l.name}（${String(l.min).replace('-', '−')} 以上）`).join('、')}。這是固定規則算出來的參考，不是準確預測。`),
+    h('button', { class: 'btn block', onclick: close }, '關閉')), { full: true });
+}
+
+// ---------------- 本命解讀 ----------------
+async function natalPage(root, id) {
+  const page = h('div', {}, h('p', { class: 'center muted' }, '計算中…'));
+  root.append(navbar(`${NAME[id]}本命解讀`), page);
+  async function draw() {
+    let sys, t;
+    try { [{ sys }, t] = await Promise.all([loadAll(id), natalTexts(id)]); } catch (err) { failed(page); return; }
+    if (!sys.chart) {
+      fill(page, h('div', { class: 'panel stack', style: { marginTop: '12px' } }, para('還沒有出生資料。'), h('button', { class: 'btn primary block', onclick: () => editBirth(draw) }, '設定生日')));
+      return;
+    }
+    fill(page, ...(id === 'astro' ? astroNatal(sys.chart, t, draw) : baziNatal(sys.chart, t)));
+  }
+  draw();
+}
+
+function block(title, ...children) {
+  return [h('div', { class: 'section-title', style: { color: 'var(--primary)', fontSize: '15px' } }, title), h('div', { class: 'panel stack', style: { gap: '12px' } }, ...children)];
+}
+
+function item(head, ...lines) {
+  return h('div', { class: 'stack', style: { gap: '4px' } }, head, ...lines.filter(Boolean));
+}
+
+function astroNatal(n, t, redraw) {
+  const out = [];
+  const pos = (lon) => `${signName(lon)} ${degMin(lon)}`;
+  if (n.notes.length) out.push(h('div', { class: 'stack', style: { gap: '6px', marginTop: '12px' } }, ...n.notes.map((x) => h('div', { class: 'warn' }, x))));
+
+  // 三大星座與天頂
+  const sun = n.bodies[0], moon = n.bodies[1];
+  const sg = (k, lon) => t.sign[k][SIGNS[signOf(lon)]];
+  out.push(...block('三大星座與天頂',
+    item(h('strong', {}, `太陽　${pos(sun.lon)}`), para(sg('Sun', sun.lon))),
+    n.hasTime ? item(h('strong', {}, `月亮　${pos(moon.lon)}`), para(sg('Moon', moon.lon))) : muted('沒有出生時間，月亮星座不確定，這裡不解讀。'),
+    n.asc !== null ? item(h('strong', {}, `上升　${pos(n.asc)}`), muted(t.planetIntro.ASC), para(sg('ASC', n.asc))) : muted('沒有出生時間和地點，算不出上升和天頂。'),
+    n.mc !== null ? item(h('strong', {}, `天頂　${pos(n.mc)}`), muted(t.planetIntro.MC), para(sg('MC', n.mc))) : null));
+
+  // 行星
+  out.push(...block('行星落座與落宮',
+    ...n.bodies.map((b) => {
+      const approx = b.key === 'Moon' && !n.hasTime;
+      const head = h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } },
+        h('strong', {}, b.zh), h('span', {}, pos(b.lon) + (approx ? '（大概）' : '')),
+        b.house ? h('span', { class: 'muted small' }, `第 ${b.house} 宮`) : null,
+        b.retro ? h('span', { class: 'badge' }, '逆行') : null);
+      if (approx) return item(head, muted('沒有出生時間，月亮位置只是大概。'));
+      return item(head, muted(t.planetIntro[b.key]),
+        para(`落${signName(b.lon)}：${t.sign[b.key][SIGNS[signOf(b.lon)]]}`),
+        b.house ? para(`落第 ${b.house} 宮：${t.house[b.key][b.house]}`) : null);
+    })));
+
+  // 元素與模式
+  const s = natalSummary(n);
+  const hi = (obj) => { const max = Math.max(...Object.values(obj)); return Object.keys(obj).filter((k) => obj[k] === max && max >= 4); };
+  const lo = (obj) => Object.keys(obj).filter((k) => obj[k] <= 1);
+  const elLines = [...hi(s.el).map((e) => t.element[e].high), ...lo(s.el).map((e) => t.element[e].low)];
+  const modeLines = [...hi(s.mode).map((m) => t.mode[m].high), ...lo(s.mode).map((m) => t.mode[m].low)];
+  out.push(...block('元素與模式',
+    bars(ELEMENTS.map((e) => ({ el: e, v: s.el[e] }))),
+    para('模式：' + MODES.map((m) => `${m} ${s.mode[m]}`).join('・')),
+    ...elLines.map((x) => para(x)), ...modeLines.map((x) => para(x)),
+    !elLines.length && !modeLines.length ? muted('元素和模式分布平均，沒有特別多或特別少的。') : null,
+    muted(`算 ${s.total} 顆行星：最多的那一類有 4 顆以上算多，1 顆以下算少。`)));
+
+  // 相位
+  const asp = s.aspects.slice(0, 10);
+  out.push(...block('主要相位',
+    muted(t.aspectIntro),
+    ...asp.map((a) => item(
+      h('div', { class: 'row', style: { gap: '6px' } }, h('strong', {}, `${ZH[a.a]} ${a.name} ${ZH[a.b]}`), h('span', { class: 'muted small' }, `差 ${orbText(a.orb)}`)),
+      para(t.aspect[a.name].replace('{a}', t.keyword[a.a]).replace('{b}', t.keyword[a.b])))),
+    !asp.length ? muted('容許度內沒有主要相位。') : null));
+
+  // 宮位
+  if (n.cusps) {
+    const seg = h('div', { class: 'seg', role: 'tablist' }, ...HOUSE_SYSTEMS.map(([k, name]) => h('button', {
+      class: getHouseSystem() === k ? 'on' : '', role: 'tab', 'aria-selected': String(getHouseSystem() === k),
+      onclick: () => { if (getHouseSystem() !== k) { setHouseSystem(k); redraw(); } },
+    }, name)));
+    out.push(...block('宮位',
+      seg,
+      n.system !== getHouseSystem() ? muted(`目前用${HOUSE_SYSTEMS.find(([k]) => k === n.system)[1]}。`) : null,
+      ...n.cusps.map((c, i) => {
+        const inside = n.bodies.filter((b) => b.house === i + 1 && (b.key !== 'Moon' || n.hasTime)).map((b) => b.zh);
+        return item(h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } },
+          h('strong', {}, `第 ${i + 1} 宮`), h('span', {}, `宮頭 ${pos(c)}`), inside.length ? h('span', { class: 'small', style: { color: 'var(--teal)' } }, inside.join('、')) : null),
+        muted(t.houseIntro[i + 1]));
+      })));
+  }
+  out.push(h('div', { style: { height: '24px' } }));
+  return out;
+}
+
+function baziNatal(c, t) {
+  const out = [];
+  const cell = (x, cls = '') => h('div', { class: 'bz-cell ' + cls }, x);
+  const table = h('div', { class: 'bz-table', style: { gridTemplateColumns: `44px repeat(${c.pillars.length}, 1fr)` } },
+    cell(''), ...c.pillars.map((p) => cell(p.name, 'head')),
+    cell('十神', 'rowh'), ...c.pillars.map((p) => cell(p.ganGod, 'god')),
+    cell('天干', 'rowh'), ...c.pillars.map((p) => cell(h('span', { class: 'el-' + element(p.gan) }, p.gan), 'big')),
+    cell('地支', 'rowh'), ...c.pillars.map((p) => cell(h('span', { class: 'el-' + zhiElement(p.zhi) }, p.zhi), 'big')),
+    cell('藏干', 'rowh'), ...c.pillars.map((p) => cell(p.hide.map((x) => h('div', {}, `${x.gan} ${x.god}`)), 'hide')));
+  out.push(...block('命盤', table,
+    !c.hasTime ? muted('沒有出生時間，所以沒有時柱；五行和十神都只看三柱。') : null,
+    ...c.notes.map((x) => h('div', { class: 'warn' }, x))));
+
+  // 日主與出生月份
+  const mz = c.pillars[1].zhi;
+  const ws = wangShuai(c.dm, mz);
+  out.push(...block(`日主：${c.dm}${c.dmElement}`,
+    para(t.dayMaster[c.dm]),
+    para(`生在${mz}月（${t.season[mz]}）：${t.dmMonth[c.dm][mz]}`),
+    para(`出生月份對日主是「${ws}」：${t.wangshuai[ws].replace(/^.：/, '')}`),
+    muted(t.source)));
+
+  // 身強身弱
+  out.push(...block(STRENGTH[c.strength],
+    para(`生扶日主的比例 ${Math.round(c.ratio * 100)}%（月支加倍計算；55% 以上算身強，45% 以下算身弱）。`),
+    para(t.strength[c.strength]),
+    favChips(c),
+    c.fav.length ? muted(t.favIntro) : null));
+
+  // 五行
+  const total = c.dist.reduce((s, d) => s + d.v, 0);
+  const elLines = [...c.dist.filter((d) => d.v / total >= 0.3).map((d) => t.element[d.el].high), ...c.dist.filter((d) => d.v / total <= 0.07).map((d) => t.element[d.el].low)];
+  out.push(...block('五行',
+    muted('天干各算 1，地支依藏干比例分配。'),
+    bars(c.dist),
+    ...elLines.map((x) => para(x)),
+    !elLines.length ? muted('五行分布平均，沒有特別旺或特別少的。') : null,
+    muted('佔三成以上算旺，不到 7% 算少。')));
+
+  // 十神
+  const g = godWeights(c);
+  const groups = Object.entries(g.w);
+  const gLines = [...groups.filter(([, v]) => v / g.total >= 0.3).map(([k]) => t.group[k].many), ...groups.filter(([, v]) => v === 0).map(([k]) => t.group[k].none)];
+  const present = Object.keys(t.tenGod).filter((k) => g.seen[k]).sort((a, b) => g.seen[b] - g.seen[a]);
+  out.push(...block('十神',
+    muted('十神是用日主去看命盤裡其他每個字的關係。下面依出現的份量排列（天干各算 1，地支依藏干比例）。'),
+    ...gLines.map((x) => para(x)),
+    ...present.map((k) => h('div', { class: 'row small', style: { alignItems: 'flex-start', gap: '8px', lineHeight: 1.7 } },
+      h('span', { class: 'chip tag', style: { flex: 'none' } }, k), h('span', {}, `${t.tenGod[k]}（屬${GROUP[k]}，份量 ${Math.round(g.seen[k] * 10) / 10}）`)))));
+
+  // 日支、四柱
+  out.push(...block('日支', muted(t.dayBranchIntro), para(t.dayBranch[c.pillars[2].zhi])));
+  out.push(...block('四柱各代表什麼', ...c.pillars.map((p) => para(`${t.pillars[p.key]}你的${p.name}是 ${p.gan}${p.zhi}。`))));
+  out.push(h('div', { style: { height: '24px' } }));
+  return out;
+}
+
+// ---------------- 月份頁 ----------------
+async function monthPage(root, id, dateStr) {
+  const page = h('div', {}, h('p', { class: 'center muted' }, '計算中…'));
+  const nav = navbar(id === 'bazi' ? '流月' : '每月行運');
+  root.append(nav, page);
+  let sys, entries;
+  try { ({ sys, entries } = await loadAll(id)); } catch (err) { failed(page); return; }
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const p = sys.periodAt(new Date(y, m - 1, d, 12));
+  if (!p) { fill(page, h('div', { class: 'empty' }, '找不到這個月份。')); return; }
+  const det = sys.detail(p);
+  const prev = sys.periodAt(new Date(p.start.getTime() - 86400000));
+  const next = sys.periodAt(new Date(p.end.getTime() + 86400000));
+  nav.querySelector('.title').textContent = `${NAME[id]}・${det.title}`;
+  fill(page,
+    h('div', { class: 'cal-head' },
+      h('button', { class: 'arrow', 'aria-label': '上個月', onclick: () => go(monthPath(id, prev), { replace: true }) }, '‹'),
+      h('div', { class: 'title center', style: { cursor: 'default' } }, det.title, h('div', { class: 'muted small' }, det.sub)),
+      h('button', { class: 'arrow', 'aria-label': '下個月', onclick: () => go(monthPath(id, next), { replace: true }) }, '›')),
+    h('div', { class: 'stack' }, ...periodBody(sys, p, entries)),
+    h('div', { style: { height: '24px' } }));
+}
+
+// ---------------- 出生資料 ----------------
+async function editBirth(redraw) {
+  const b = (await getBirth()) || {};
+  const date = h('input', { class: 'input', type: 'date', value: b.date || '', max: '2100-12-31', min: '1901-01-01' });
+  const time = h('input', { class: 'input', type: 'time', value: b.time || '' });
+  const unknown = h('input', { type: 'checkbox' });
+  unknown.checked = !!b.date && !b.time;
+  const place = h('select', { class: 'input' },
+    h('option', { value: '' }, '不填'),
+    ...PLACES.map((p, i) => h('option', { value: String(i) }, p.name)),
+    h('option', { value: 'custom' }, '其他（自己填經緯度）'));
+  const lat = h('input', { class: 'input', type: 'number', step: '0.01', placeholder: '緯度，例如 25.03' });
+  const lon = h('input', { class: 'input', type: 'number', step: '0.01', placeholder: '經度，例如 121.56' });
+  const tz = h('input', { class: 'input', type: 'number', step: '0.5', placeholder: '時區，例如 8' });
+  const custom = h('div', { class: 'stack hidden' }, lat, lon, tz);
+  if (b.place) {
+    const i = PLACES.findIndex((p) => p.name === b.place.name && p.lat === b.place.lat);
+    if (i >= 0) place.value = String(i);
+    else { place.value = 'custom'; lat.value = b.place.lat; lon.value = b.place.lon; tz.value = b.place.tz; }
+  }
+  const sync = () => {
+    time.disabled = unknown.checked; place.disabled = unknown.checked;
+    if (unknown.checked) time.value = '';
+    custom.classList.toggle('hidden', place.value !== 'custom' || unknown.checked);
+  };
+  unknown.addEventListener('change', sync);
+  place.addEventListener('change', sync);
+  sync();
+  openSheet((close) => h('div', { class: 'stack' },
+    h('h3', { class: 'serif' }, '出生資料'),
+    h('div', { class: 'field' }, h('label', {}, '出生日期（西曆）'), date),
+    h('div', { class: 'field' }, h('label', {}, '出生時間（選填，出生地當地時間）'), time),
+    h('label', { class: 'row small' }, unknown, '不知道出生時間'),
+    h('div', { class: 'field' }, h('label', {}, '出生地（選填，有時間才用得到：上升星座和宮位）'), place, custom),
+    h('p', { class: 'muted small', style: { margin: 0 } }, '八字：沒有時間只排年月日三柱。星座：沒有時間月亮只是大概；沒有地點算不出上升和宮位。生日只存在這支手機，不會上傳，也不會放進匯出的備份檔。'),
+    h('button', { class: 'btn primary block', onclick: async () => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) { toast('請先填出生日期'); return; }
+      const y = Number(date.value.slice(0, 4));
+      if (y < 1901 || y > 2099) { toast('出生年份請在 1901–2099 之間'); return; }
+      let pl = null;
+      if (!unknown.checked && place.value === 'custom') {
+        const a = Number(lat.value), o = Number(lon.value), z = Number(tz.value);
+        if (!lat.value || !lon.value || !tz.value || Math.abs(a) > 90 || Math.abs(o) > 180 || Math.abs(z) > 14) { toast('請填正確的緯度、經度和時區'); return; }
+        pl = { name: `${a}, ${o}`, lat: a, lon: o, tz: z };
+      } else if (!unknown.checked && place.value !== '') pl = { ...PLACES[Number(place.value)] };
+      await setBirth({ date: date.value, time: unknown.checked ? '' : time.value, place: pl });
+      resetSystems();
+      close();
+      redraw();
+    } }, '儲存'),
+    b.date ? h('button', { class: 'btn danger block', onclick: async () => {
+      close();
+      if (await confirmSheet({ title: '刪除出生資料？', message: '刪除後只顯示干支和天象，不顯示參考等級。日記不受影響。', ok: '刪除', danger: true })) {
+        await setBirth(null);
+        resetSystems();
+        redraw();
+      }
+    } }, '刪除出生資料') : null,
+    h('button', { class: 'btn block', onclick: close }, '取消')));
 }

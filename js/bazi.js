@@ -160,3 +160,24 @@ export function baziYearOf(lib, date) {
   const months = monthsOfYear(lib, date.getFullYear());
   return date < months[0].start ? date.getFullYear() - 1 : date.getFullYear();
 }
+
+// ---------- 本命解讀用 ----------
+/** 出生月份對日主：旺相休囚死 */
+export function wangShuai(dm, monthZhi) {
+  const a = ganEl(dm), m = ganEl(HIDE[monthZhi][0]);
+  const d = (a - m + 5) % 5; // 月令到日主的關係
+  return ['旺', '相', '死', '囚', '休'][d];
+}
+
+/** 十神分組的份量（天干各 1，地支依藏干比例），日主本身不算 */
+export function godWeights(chart) {
+  const w = { 比劫: 0, 食傷: 0, 財: 0, 官殺: 0, 印: 0 };
+  const seen = {};
+  let total = 0;
+  for (const p of chart.pillars) {
+    if (p.key !== 'day') { const g = tenGod(chart.dm, p.gan); w[GROUP[g]] += 1; total += 1; seen[g] = (seen[g] || 0) + 1; }
+    const ws = HIDE_W[HIDE[p.zhi].length];
+    HIDE[p.zhi].forEach((gan, i) => { const g = tenGod(chart.dm, gan); w[GROUP[g]] += ws[i]; total += ws[i]; seen[g] = (seen[g] || 0) + ws[i]; });
+  }
+  return { w, total, seen };
+}

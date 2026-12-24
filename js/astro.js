@@ -297,3 +297,38 @@ export function slowPlanetsOfYear(A, natal, y) {
     return { body: b, signs: signs.map((s) => SIGNS[s] + '座'), houses: natal?.asc != null ? [...new Set([natal.house(a), natal.house(z)])] : [] };
   });
 }
+
+// ---------- 本命解讀用的統計 ----------
+export const ELEMENTS = ['火', '土', '風', '水'];
+export const MODES = ['開創', '固定', '變動'];
+export const elementOf = (lon) => ELEMENTS[signOf(lon) % 4];
+export const modeOf = (lon) => MODES[signOf(lon) % 3];
+const OUTER = ['Uranus', 'Neptune', 'Pluto'];
+const ORB = { 合: 8, 對沖: 8, 四分: 7, 三分: 7, 六合: 5 };
+
+/** 元素、模式、宮位的分布（十顆行星；沒有出生時間時不算月亮），以及容許度內的本命相位 */
+export function natalSummary(n) {
+  const counted = n.bodies.filter((b) => b.key !== 'Moon' || n.hasTime);
+  const el = Object.fromEntries(ELEMENTS.map((e) => [e, counted.filter((b) => elementOf(b.lon) === e).length]));
+  const mode = Object.fromEntries(MODES.map((m) => [m, counted.filter((b) => modeOf(b.lon) === m).length]));
+  const houses = {};
+  if (n.cusps) for (const b of counted) houses[b.house] = (houses[b.house] || 0) + 1;
+  const pts = counted.map((b) => ({ key: b.key, lon: b.lon }));
+  if (n.asc !== null) pts.push({ key: 'ASC', lon: n.asc }, { key: 'MC', lon: n.mc });
+  const aspects = [];
+  for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+    const a = pts[i], b = pts[j];
+    if (OUTER.includes(a.key) && OUTER.includes(b.key)) continue;
+    if ((a.key === 'ASC' || a.key === 'MC') && (b.key === 'ASC' || b.key === 'MC')) continue;
+    const d = Math.abs(wrap180(a.lon - b.lon));
+    for (const asp of ASPECTS) {
+      const orb = Math.abs(d - asp.a);
+      if (orb <= ORB[asp.name]) { aspects.push({ a: a.key, b: b.key, name: asp.name, orb }); break; }
+    }
+  }
+  aspects.sort((x, y) => x.orb - y.orb);
+  return { el, mode, houses, aspects, total: counted.length };
+}
+
+/** 容許度，例如 2°10′ */
+export const orbText = (o) => { const m = Math.round(o * 60); return `${Math.floor(m / 60)}°${String(m % 60).padStart(2, '0')}′`; };

@@ -1,5 +1,5 @@
 // 離線快取。這個檔案由 tools/make-sw.py 產生，不要直接改。
-const VERSION = '45342fbf8c';
+const VERSION = 'e0d8511dba';
 const CACHE = 'tarot-diary-' + VERSION;
 const FILES = [
   './',
@@ -41,6 +41,8 @@ const FILES = [
   'data/bazi-texts.json',
   'data/cards.json',
   'data/decks.json',
+  'data/natal-astro.json',
+  'data/natal-bazi.json',
   'data/spreads.json',
   'data/topic-meanings.json',
   'vendor/astronomy.min.js',
