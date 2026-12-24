@@ -35,6 +35,7 @@ export function periodBody(sys, p, entries, { close = () => {} } = {}) {
   const repeat = [...counts.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]);
   return [
     h('div', { class: 'panel stack', style: { gap: '8px' } },
+      d.note ? h('div', { class: 'muted small', style: { lineHeight: 1.6 } }, d.note) : null,
       d.level ? h('div', { class: 'row' }, dots(d.level), h('strong', {}, d.level.name), h('span', { class: 'muted small' }, `分數 ${signed(d.score)}`)) : null,
       ...d.paras.map((t) => h('div', { class: 'small', style: { lineHeight: 1.7 } }, t)),
       !sys.hasChart ? h('button', { class: 'btn small', onclick: () => { close(); go('/fortune'); } }, '到「運勢」設定生日') : null,

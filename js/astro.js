@@ -290,11 +290,11 @@ export function skyAt(A, date) {
 }
 
 /** 慢行星（木星、土星）今年所在星座與（有宮位時）宮位 */
-export function slowPlanetsOfYear(A, natal, y) {
-  return ['Jupiter', 'Saturn'].map((b) => {
+export function slowPlanetsOfYear(A, natal, y, bodies = ['Jupiter', 'Saturn']) {
+  return bodies.map((b) => {
     const a = dailyLon(A, b, new Date(y, 0, 1, 12)), z = dailyLon(A, b, new Date(y, 11, 31, 12));
     const signs = [...new Set([signOf(a), signOf(z)])];
-    return { body: b, signs: signs.map((s) => SIGNS[s] + '座'), houses: natal?.asc != null ? [...new Set([natal.house(a), natal.house(z)])] : [] };
+    return { body: b, signs: signs.map((s) => SIGNS[s] + '座'), houses: natal?.cusps ? [...new Set([natal.house(a), natal.house(z)])] : [] };
   });
 }
 

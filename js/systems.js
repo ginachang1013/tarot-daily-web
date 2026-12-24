@@ -70,9 +70,13 @@ async function makeBazi() {
   function paras(s) {
     const out = [];
     const stem = t.tenGods[s.stemGod];
-    out.push(`天干是${s.stemGod}（${stem.hint}）：${stem.theme}${s.items[0].judge === 'fav' ? stem.fav : s.items[0].judge === 'unfav' ? stem.unfav : ''}`);
+    const j0 = s.items[0].judge;
+    out.push(`主題是「${stem.hint}」（天干 ${s.gan}，對你是${s.stemGod}${j0 === 'fav' ? '，屬於喜用' : j0 === 'unfav' ? '，屬於忌神' : ''}）：${stem.theme}`);
+    const a = t.areas[s.stemGod][j0];
+    for (const k of ['工作', '錢', '人際']) out.push(`${k}：${a[k]}`);
     const br = t.tenGods[s.branchGod];
-    out.push(`地支本氣是${s.branchGod}（${br.hint}）${s.items[1].judge === 'fav' ? '，屬於喜用，這段時間的背景條件比較有助力。' : s.items[1].judge === 'unfav' ? '，屬於忌神，這段時間的背景條件比較耗力。' : '。'}`);
+    const j1 = s.items[1].judge;
+    out.push(`背景是「${br.hint}」（地支 ${s.zhi}，對你是${s.branchGod}）${j1 === 'fav' ? '，對你有幫助，這段時間的條件比較有助力。' : j1 === 'unfav' ? '，對你比較耗力，這段時間的條件比較費勁。' : `：${br.theme}`}`);
     for (const it of s.items) {
       if (it.kind === 'chong') out.push(t.chong[it.pos]);
       if (it.kind === 'he') out.push(t.he[it.pos]);
@@ -87,7 +91,7 @@ async function makeBazi() {
     detail(p) {
       const head = `${p.raw.yearGz}年・${md(p.start)} ${p.raw.jie} 起，到 ${md(p.end)} 前`;
       if (!p.s) return { title: p.title, sub: head, paras: [`流月干支 ${p.raw.gz}。設定生日後會顯示參考等級和解讀。`], items: [], events: [] };
-      return { title: p.title, sub: head, level: p.s.level, score: p.s.score, paras: paras(p.s), items: items(p.s), events: [] };
+      return { title: p.title, sub: head, note: t.monthNote, level: p.s.level, score: p.s.score, paras: paras(p.s), items: items(p.s), events: [] };
     },
     dayMarks(y, mo) {
       const marks = new Map();
@@ -111,7 +115,7 @@ async function makeBazi() {
       return {
         title: `${y} ${yearGz}年`, sub: `${md(ms[0].start)} 立春起，到隔年 ${md(ms[11].end)} 前`,
         level: ys?.level, score: ys?.score,
-        paras: ys ? [`流年 ${yearGz}：` + paras(ys).join('')] : [`流年 ${yearGz}。設定生日後會顯示參考等級。`],
+        paras: ys ? paras(ys).map((x, i) => (i === 0 ? `流年 ${yearGz}的` + x : x)) : [`流年 ${yearGz}。設定生日後會顯示參考等級。`],
         items: ys ? items(ys) : [], periods: ms, barLabel: (p) => String(p.start.getMonth() + 1),
       };
     },
@@ -150,11 +154,26 @@ async function makeAstro() {
     }
     return monthCache.get(k);
   };
-  const hitText = (h) => {
-    const when = h.slow ? '整個月' : `${md(h.date)}`;
-    return `${when} ${S.ZH[h.body]}${h.aspect}本命${S.ZH[h.point]}（${t.points[h.point]}）：${t.planets[h.body][h.nature]}`;
-  };
+  const natureKey = (h) => (h.aspect === '合' ? 'conj' : h.nature);
+  const h0 = (h) => ({ 合: 0, 對沖: 0, 四分: 1, 三分: 1, 六合: 2 })[h.aspect];
+  const hitKey = (h) => `${h.body}|${h.point}|${h.aspect}`;
+  const hitSentence = (h) => t.transit[h.body]?.[h.point]?.[natureKey(h)] || t.planets[h.body][h.nature];
   const hitLabel = (h) => `${h.slow ? '' : md(h.date) + ' '}${S.ZH[h.body]}${h.aspect}本命${S.ZH[h.point]}`;
+  // 快行星：補上它當時走在你的第幾宮，同一組相位每次出現的背景才不一樣
+  const whereNow = (h) => {
+    if (h.slow || !natal?.cusps) return '';
+    const hs = natal.house(S.lonOf(A, h.body, h.date));
+    return `（${S.ZH[h.body]}這時走你的第 ${hs} 宮：${t.houses[hs]}）`;
+  };
+  const hitText = (h) => `${hitLabel(h)}：${hitSentence(h)}${whereNow(h)}`;
+  // 新月、滿月落在本命第幾宮
+  const lunationParas = (evs) => {
+    if (!natal?.cusps) return [];
+    return evs.filter((e) => e.kind === 'new' || e.kind === 'full').map((e) => {
+      const hs = natal.house(S.lonOf(A, 'Moon', e.date));
+      return `${md(e.date)} ${e.kind === 'new' ? '新月' : '滿月'}在你的第 ${hs} 宮：${t.lunation[e.kind][hs]}`;
+    });
+  };
   const retroParas = (evs, y, mo) => {
     // 這個月有逆行中的行星（包括月初就在逆行的）
     const out = [];
@@ -173,9 +192,22 @@ async function makeAstro() {
       const ev = evs.map((e) => `${md(e.date)} ${e.label}`);
       const base = { title: p.title, sub: p.sub, events: ev };
       if (!p.s) return { ...base, paras: ['設定生日後，會比對這個月行星跟你出生時行星的角度，給參考等級和解讀。', ...retroParas(evs, p.y, p.mo)], items: [] };
-      const top = p.s.items.slice(0, 5).map(hitText);
-      if (!top.length) top.push('這個月行運行星跟你的本命點沒有形成主要相位，分數持平。');
-      return { ...base, level: p.s.level, score: p.s.score, paras: [...top, ...retroParas(evs, p.y, p.mo)], items: p.s.items.map((h) => ({ label: hitLabel(h), pts: h.pts })) };
+      const prevP = period(p.mo === 0 ? p.y - 1 : p.y, (p.mo + 11) % 12);
+      const prevKeys = new Set((prevP.s?.items || []).filter((h) => h.slow).map(hitKey));
+      // 快行星每個月會碰到很多點：先挑分數大、碰到太陽月亮上升天頂的，最多 5 組，再照日期排
+      const POINT_RANK = { Sun: 0, Moon: 0, ASC: 1, MC: 1, Venus: 2, Mars: 2, Mercury: 3 };
+      const allFast = p.s.items.filter((h) => !h.slow);
+      const fast = [...allFast].sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts) || (h0(a) - h0(b)) || POINT_RANK[a.point] - POINT_RANK[b.point]).slice(0, 5).sort((a, b) => a.date - b.date);
+      const moreFast = allFast.length - fast.length;
+      const slowNew = p.s.items.filter((h) => h.slow && !prevKeys.has(hitKey(h)));
+      const slowOld = p.s.items.filter((h) => h.slow && prevKeys.has(hitKey(h)));
+      const out = [...fast.map(hitText), ...slowNew.map((h) => `這個月開始，${hitLabel(h)}：${hitSentence(h)}`)];
+      if (!out.length) out.push('這個月快行星沒有碰到你的本命點，也沒有新的慢行星相位，比較平靜。');
+      if (moreFast > 0) out.push(`另外還有 ${moreFast} 組比較小的快行星相位，列在計分明細。`);
+      out.push(...lunationParas(evs));
+      if (slowOld.length) out.push(`從前幾個月延續的背景：${slowOld.map(hitLabel).join('、')}。這幾組影響比較長，解讀在流年。`);
+      out.push(...retroParas(evs, p.y, p.mo));
+      return { ...base, level: p.s.level, score: p.s.score, paras: out, items: p.s.items.map((h) => ({ label: hitLabel(h), pts: h.pts })) };
     },
     dayMarks(y, mo) {
       const marks = new Map();
@@ -199,14 +231,15 @@ async function makeAstro() {
     year(y) {
       const ps = [...Array(12)].map((_, i) => period(y, i));
       const ys = natal ? S.yearScore(A, natal, y) : null;
-      const paras = S.slowPlanetsOfYear(A, natal, y).map((sp) => {
+      const paras = S.slowPlanetsOfYear(A, natal, y, natal?.cusps ? ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'] : ['Jupiter', 'Saturn']).map((sp) => {
         const where = sp.signs.join('→');
-        const house = sp.houses.length ? `，落在你的第 ${sp.houses.join('、')} 宮（${sp.houses.map((hh) => t.houses[hh]).join('；')}）` : '';
-        return `${S.ZH[sp.body]}今年在${where}${house}。${t.slow[sp.body]}。`;
+        if (!sp.houses.length) return `${S.ZH[sp.body]}今年在${where}。${t.slow[sp.body]}。`;
+        const [h1, h2] = sp.houses;
+        return `${S.ZH[sp.body]}今年在${where}，走你的第 ${h1} 宮：${t.transitHouse[sp.body][h1]}${h2 ? `之後進第 ${h2} 宮：${t.transitHouse[sp.body][h2]}` : ''}`;
       });
-      if (ys) paras.push(...ys.items.slice(0, 4).map((h) => `${S.ZH[h.body]}${h.aspect}本命${S.ZH[h.point]}（${t.points[h.point]}）：${t.planets[h.body][h.nature]}`));
+      if (ys) paras.push(...ys.items.slice(0, 6).map(hitText));
       else paras.push('設定生日後會顯示今年慢行星對你的參考等級。');
-      return { title: `${y} 年`, sub: '以西曆月份計算', level: ys?.level, score: ys?.score, paras, items: ys ? ys.items.map((h) => ({ label: `${S.ZH[h.body]}${h.aspect}本命${S.ZH[h.point]}`, pts: h.pts })) : [], periods: ps, barLabel: (p) => String(p.mo + 1) };
+      return { title: `${y} 年`, sub: '以西曆月份計算', level: ys?.level, score: ys?.score, paras, items: ys ? ys.items.map((h) => ({ label: hitLabel(h), pts: h.pts })) : [], periods: ps, barLabel: (p) => String(p.mo + 1) };
     },
     tag(date) {
       const sky = S.skyAt(A, date);
