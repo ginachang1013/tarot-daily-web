@@ -60,6 +60,6 @@ export function yearBars(periods, entries, label, onPick) {
       h('div', { class: 'up' }, sc > 0 ? h('i', { class: 'pos', style: { height: `${(sc / maxAbs) * 100}%` } }) : null),
       h('div', { class: 'down' }, sc < 0 ? h('i', { class: 'neg', style: { height: `${(-sc / maxAbs) * 100}%` } }) : null),
       h('span', { class: 'm' }, label(p)),
-      h('span', { class: 'n' }, n ? String(n) : ''));
+      h('span', { class: 'n' }, n ? `${n}則` : ''));
   }));
 }

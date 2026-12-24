@@ -143,7 +143,7 @@ async function makeAstro() {
       const start = new Date(y, mo, 1), end = new Date(y, mo + 1, 1);
       const s = natal ? S.monthScore(A, natal, y, mo) : null;
       const a = S.skyAt(A, new Date(y, mo, 1)).sun, z = S.skyAt(A, new Date(y, mo + 1, 0)).sun;
-      monthCache.set(k, { id: `astro:${y}-${mo + 1}`, start, end, title: `${y} 年 ${mo + 1} 月`, short: `${mo + 1}月`, range: `${mo + 1}/1–${mo + 1}/${end.getDate() === 1 ? new Date(y, mo + 1, 0).getDate() : ''}`, sub: a === z ? `太陽在${a}` : `太陽 ${a}→${z}`, level: s?.level, score: s?.score, s, y, mo });
+      monthCache.set(k, { id: `astro:${y}-${mo + 1}`, start, end, title: `${mo + 1} 月行運`, short: `${mo + 1}月`, range: `${mo + 1}/1–${mo + 1}/${end.getDate() === 1 ? new Date(y, mo + 1, 0).getDate() : ''}`, sub: a === z ? `太陽在${a}` : `太陽 ${a}→${z}`, level: s?.level, score: s?.score, s, y, mo });
     }
     return monthCache.get(k);
   };
@@ -203,7 +203,7 @@ async function makeAstro() {
       });
       if (ys) paras.push(...ys.items.slice(0, 4).map((h) => `${S.ZH[h.body]}${h.aspect}本命${S.ZH[h.point]}（${t.points[h.point]}）：${t.planets[h.body][h.nature]}`));
       else paras.push('設定生日後會顯示今年慢行星對你的參考等級。');
-      return { title: `${y} 年`, sub: '星座以西曆月份計算', level: ys?.level, score: ys?.score, paras, items: ys ? ys.items.map((h) => ({ label: `${S.ZH[h.body]}${h.aspect}本命${S.ZH[h.point]}`, pts: h.pts })) : [], periods: ps, barLabel: (p) => String(p.mo + 1) };
+      return { title: `${y} 年`, sub: '以西曆月份計算', level: ys?.level, score: ys?.score, paras, items: ys ? ys.items.map((h) => ({ label: `${S.ZH[h.body]}${h.aspect}本命${S.ZH[h.point]}`, pts: h.pts })) : [], periods: ps, barLabel: (p) => String(p.mo + 1) };
     },
     tag(date) {
       const sky = S.skyAt(A, date);
