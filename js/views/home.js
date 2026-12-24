@@ -195,6 +195,22 @@ export async function render(root) {
       fill(body, head, grid);
       return;
     }
+    // 運勢層：跟這個西曆月重疊的段落。主段落（天數最多的）放大，其餘一行小字；都寫真正的起訖
+    let lensStrip = null;
+    if (sys) {
+      const ps = sys.periodsInMonth(m.getFullYear(), m.getMonth());
+      const nextM = new Date(m.getFullYear(), m.getMonth() + 1, 1);
+      const overlap = (p) => Math.min(p.end, nextM) - Math.max(p.start, m);
+      const main = [...ps].sort((a, b) => overlap(b) - overlap(a))[0];
+      lensStrip = h('div', { class: 'lens-strip' },
+        h('button', { class: 'lens-main', onclick: () => openPeriodSheet(sys, main, entries) },
+          h('div', { class: 'row' }, h('span', { class: 'serif t' }, main.title), h('span', { class: 'muted small' }, sys.id === 'bazi' ? main.range : main.sub), h('span', { class: 'spacer' }),
+            main.level ? [dots(main.level), h('span', { class: 'small' }, main.level.name)] : h('span', { class: 'muted small' }, '設定生日看等級'), h('span', { class: 'chev' }, '›'))),
+        ...ps.filter((p) => p !== main).map((p) => h('button', { class: 'lens-sub small', onclick: () => openPeriodSheet(sys, p, entries) },
+          `${p.start < m ? `月初 ${m.getMonth() + 1}/1–${new Date(p.end - 86400000).getDate()} 日` : `${p.start.getMonth() + 1}/${p.start.getDate()} 起`}屬於${p.title}（${p.range}${p.level ? '・' + p.level.name : ''}）›`)));
+    }
+    const marks = sys ? sys.dayMarks(m.getFullYear(), m.getMonth()) : new Map();
+    const prevSeg = sys?.id === 'bazi' ? sys.periodsInMonth(m.getFullYear(), m.getMonth()).find((p) => p.start < m) : null;
     const head = h('div', { class: 'cal-head' },
       h('button', { class: 'arrow', 'aria-label': '上個月', onclick: () => { ui.calMonth = new Date(m.getFullYear(), m.getMonth() - 1, 1); ui.selDay = null; draw(); } }, '‹'),
       h('button', { class: 'title', onclick: () => { ui.calYearView = true; ui.calYear = m.getFullYear(); draw(); }, title: '切換全年' }, fmtMonth(m)),
@@ -212,22 +228,6 @@ export async function render(root) {
       grid.append(h('button', { class: cls, onclick: () => { ui.selDay = k; draw(); }, 'aria-label': `${m.getMonth() + 1} 月 ${d} 日${mk ? '，' + mk.text : ''}` },
         h('span', { class: 'dn' }, String(d)), mk ? h('small', { class: 'mk mk-' + mk.cls }, mk.text) : null));
     }
-    // 運勢層：跟這個西曆月重疊的段落。主段落（天數最多的）放大，其餘一行小字；都寫真正的起訖
-    let lensStrip = null;
-    if (sys) {
-      const ps = sys.periodsInMonth(m.getFullYear(), m.getMonth());
-      const nextM = new Date(m.getFullYear(), m.getMonth() + 1, 1);
-      const overlap = (p) => Math.min(p.end, nextM) - Math.max(p.start, m);
-      const main = [...ps].sort((a, b) => overlap(b) - overlap(a))[0];
-      lensStrip = h('div', { class: 'lens-strip' },
-        h('button', { class: 'lens-main', onclick: () => openPeriodSheet(sys, main, entries) },
-          h('div', { class: 'row' }, h('span', { class: 'serif t' }, main.title), h('span', { class: 'muted small' }, sys.id === 'bazi' ? main.range : main.sub), h('span', { class: 'spacer' }),
-            main.level ? [dots(main.level), h('span', { class: 'small' }, main.level.name)] : h('span', { class: 'muted small' }, '設定生日看等級'), h('span', { class: 'chev' }, '›'))),
-        ...ps.filter((p) => p !== main).map((p) => h('button', { class: 'lens-sub small', onclick: () => openPeriodSheet(sys, p, entries) },
-          `${p.start < m ? `月初 ${m.getMonth() + 1}/1–${new Date(p.end - 86400000).getDate()} 日` : `${p.start.getMonth() + 1}/${p.start.getDate()} 起`}屬於${p.title}（${p.range}${p.level ? '・' + p.level.name : ''}）›`)));
-    }
-    const marks = sys ? sys.dayMarks(m.getFullYear(), m.getMonth()) : new Map();
-    const prevSeg = sys?.id === 'bazi' ? sys.periodsInMonth(m.getFullYear(), m.getMonth()).find((p) => p.start < m) : null;
     const dayList = ui.selDay ? (byDay.get(ui.selDay) || []) : [];
     const below = ui.selDay
       ? (dayList.length ? h('div', { class: 'day-entries', style: { marginTop: '14px' } }, ...dayList.map((e) => entryRow(e))) : h('div', { class: 'empty' }, '這天沒有紀錄。'))

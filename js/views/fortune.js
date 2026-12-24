@@ -63,7 +63,7 @@ export async function render(root) {
     parts.push(h('div', { class: 'section-title' }, '怎麼算的'),
       h('details', { class: 'panel small', style: { lineHeight: 1.8 } }, h('summary', {}, '八字參考規則'), rulesList(bazi.rules)),
       h('details', { class: 'panel small', style: { lineHeight: 1.8, marginTop: '8px' } }, h('summary', {}, '星座參考規則'), rulesList(astro.rules)),
-      h('p', { class: 'muted small', style: { margin: '8px 4px' } }, `等級：${LEVEL_TABLE.map((l) => l.min === -Infinity ? `${l.name}（−2.5 以下）` : `${l.name}（${l.min} 以上）`).join('、')}。這是固定規則算出來的參考，不是準確預測。`));
+      h('p', { class: 'muted small', style: { margin: '8px 4px' } }, `等級：${LEVEL_TABLE.map((l) => l.min === -Infinity ? `${l.name}（−2.5 以下）` : `${l.name}（${String(l.min).replace('-', '−')} 以上）`).join('、')}。這是固定規則算出來的參考，不是準確預測。`));
     fill(page, ...parts);
   }
 
