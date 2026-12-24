@@ -1,5 +1,7 @@
 // 紀錄詳情：照片 → 牌（標籤在上）→ 重點框 → 解析／我的補充／後來 分頁
-import { getEntry, getPhotos, saveEntry, deleteEntry, onChange } from '../db.js';
+import { getEntry, getPhotos, saveEntry, deleteEntry, onChange, allEntries } from '../db.js';
+import { getLens, loadSystem } from '../systems.js';
+import { openPeriodSheet } from './period-sheet.js';
 import { cardThumb, cardName, card, OTHER } from '../cards.js';
 import { h, fmtDateTime, openSheet, confirmSheet, toast, lightbox, fill } from '../util.js';
 import { displayDate, heading, sortedCards, cardLabel, outcomeText, isYearly, yearlyByText, SOURCE_LABEL } from '../model.js';
@@ -31,8 +33,18 @@ export async function render(root, [id]) {
       parts.push(h('div', { class: 'photos' + (photos.length === 1 ? ' one' : '') }, ...imgs));
     }
 
+    // 運勢層：這則紀錄當時屬於哪一段（流月／西曆月）
+    let lensTag = null;
+    if (getLens() !== 'none') {
+      try {
+        const sys = await loadSystem(getLens());
+        const tg = sys?.tag(d);
+        if (tg) lensTag = h('button', { class: 'lens-tag', onclick: async () => openPeriodSheet(sys, tg.period, await allEntries()) }, `${sys.name}・${tg.text} ›`);
+      } catch (err) { console.warn('運勢', err); }
+    }
     parts.push(h('div', { class: 'detail-head' },
       h('div', { class: 'when' }, `${fmtDateTime(d)}${r ? '・' + (SOURCE_LABEL[r.source] || '') : '・日記'}${r?.spreadName ? '・' + r.spreadName : ''}`),
+      lensTag,
       h('h2', {}, heading(entry), isYearly(entry) ? h('span', {}, ' ', h('span', { class: 'badge' }, '年度')) : null),
       entry.reading && entry.title && entry.title !== r.question ? h('div', { class: 'muted small' }, entry.title) : null));
 

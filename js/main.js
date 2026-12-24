@@ -17,7 +17,7 @@ const routes = [
   [/^\/settings$/, 'settings', () => import('./views/settings.js')],
   [/^\/deck\/([^/]+)$/, 'settings', () => import('./views/deck.js')],
   [/^\/guide$/, 'settings', () => import('./views/guide.js')],
-  [/^\/fortune(?:\/(\d{4}-\d{2}-\d{2}))?$/, 'journal', () => import('./views/fortune.js')],
+  [/^\/fortune$/, 'fortune', () => import('./views/fortune.js')],
 ];
 
 // 不讓頁面被放大。iOS 的 Safari 不理會 user-scalable=no，所以把捏合手勢擋掉；

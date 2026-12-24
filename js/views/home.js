@@ -5,18 +5,36 @@ import { h, ymd, pad, fmtMonth, weekdayName, openSheet, debounce, fill } from '.
 import { displayDate, heading, cardNamesLine, thumbCard, isYearly, matchesSearch, SOURCE_LABEL } from '../model.js';
 import { moonSVG, moonName, nightOf } from '../moon.js';
 import { go } from '../nav.js';
-import { loadFortune, monthsInGregorian, score } from '../fortune.js';
+import { LENSES, getLens, setLens, loadSystem } from '../systems.js';
+import { openPeriodSheet, yearBars, dots } from './period-sheet.js';
 
 // 回到首頁時保留上次的狀態
-const ui = { mode: 'timeline', query: '', tag: null, cardID: null, calMonth: null, calYearView: false, selDay: null, calYear: null };
+const ui = { mode: 'timeline', query: '', tag: null, cardID: null, calMonth: null, calYearView: false, selDay: null, calYear: null, lensYear: null };
 
 export async function render(root) {
   let entries = await allEntries();
 
   const today = new Date();
+  // 運勢層：一次顯示一種（八字／星座），在右上角切換
+  let sys = null;
+  const lensBtn = h('button', { class: 'lens-btn', onclick: pickLens });
+  const drawLensBtn = () => fill(lensBtn, getLens() === 'none' ? '運勢' : (LENSES.find(([k]) => k === getLens())?.[1] || '運勢'), ' ▾');
+  drawLensBtn();
+  async function applyLens() {
+    try { sys = await loadSystem(getLens()); } catch { sys = null; }
+    draw();
+  }
+  function pickLens() {
+    openSheet((close) => h('div', {},
+      h('h3', { class: 'serif' }, '日記上顯示的運勢'),
+      ...LENSES.map(([k, name]) => h('button', { class: 'choice', onclick: () => { setLens(k); drawLensBtn(); close(); applyLens(); } },
+        h('span', { class: 'ic' }, getLens() === k ? '✓' : ''),
+        h('span', {}, h('div', { class: 't' }, name), h('div', { class: 'd' }, { none: '只看日記', bazi: '節氣換月，月曆標出流月和交節的日子', astro: '西曆月份，月曆標出新月、滿月、太陽換座、逆行' }[k])))),
+      h('button', { class: 'btn block', onclick: () => { close(); go('/fortune'); } }, '出生資料與命盤 ›')));
+  }
   const header = h('div', { class: 'topbar' },
     h('h1', {}, '日記'),
-    h('div', { class: 'side', title: '今晚的月相' }, h('span', { html: moonSVG(nightOf(today), 22) }), moonName(nightOf(today))));
+    h('div', { class: 'side' }, lensBtn, h('span', { title: '今晚的月相', html: moonSVG(nightOf(today), 22) }), moonName(nightOf(today))));
 
   const seg = h('div', { class: 'seg', role: 'tablist' });
   const modes = [['timeline', '時間軸'], ['calendar', '月曆'], ['yearly', '年度']];
@@ -87,13 +105,36 @@ export async function render(root) {
     }
     if (ui.mode === 'calendar') return drawCalendar(list);
     if (ui.mode === 'yearly') return drawYearly(list);
-    fill(body, ...timeline(list));
+    // 有篩選或搜尋時不插分隔線，避免干擾
+    const filteredView = ui.query || ui.tag || ui.cardID;
+    let events = [];
+    if (sys && !filteredView && list.length) {
+      const oldest = displayDate(list[list.length - 1]);
+      events = sys.timelineEvents(new Date(oldest.getFullYear(), oldest.getMonth(), oldest.getDate()), new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
+    }
+    fill(body, ...timeline(list, events, (p) => openPeriodSheet(sys, p, entries)));
+  }
+
+  function lensYearCard() {
+    if (!sys) return null;
+    const y = ui.lensYear ?? today.getFullYear();
+    const yr = sys.year(y);
+    return h('div', { class: 'panel stack', style: { gap: '8px', marginTop: '6px' } },
+      h('div', { class: 'cal-head', style: { margin: 0 } },
+        h('button', { class: 'arrow', 'aria-label': '上一年', onclick: () => { ui.lensYear = y - 1; draw(); } }, '‹'),
+        h('div', { class: 'title center' }, yr.title, h('div', { class: 'muted small' }, `${sys.name}・${yr.sub}`)),
+        h('button', { class: 'arrow', 'aria-label': '下一年', onclick: () => { ui.lensYear = y + 1; draw(); } }, '›')),
+      yr.level ? h('div', { class: 'row' }, dots(yr.level), h('strong', {}, yr.level.name), h('span', { class: 'muted small' }, sys.id === 'bazi' ? '流年' : '今年慢行星')) : null,
+      ...yr.paras.map((t) => h('div', { class: 'small', style: { lineHeight: 1.7 } }, t)),
+      yearBars(yr.periods, entries, yr.barLabel, (p) => openPeriodSheet(sys, p, entries)),
+      h('div', { class: 'muted small center' }, `長條：每段的參考分數，往上加分、往下扣分${yr.periods.some((p) => p.score !== undefined) ? '' : '（設定生日後才有）'}。底下的數字是月份，再下面是那段抽牌的次數。`));
   }
 
   function drawYearly(list) {
     const yearly = list.filter(isYearly);
+    const card = lensYearCard();
     if (!yearly.length) {
-      fill(body, h('div', { class: 'empty' }, h('p', {}, '沒有年度問題。'),
+      fill(body, card, card ? h('div', { class: 'section-title' }, '年度問題') : null, h('div', { class: 'empty', style: card ? { padding: '20px 12px' } : null }, h('p', {}, '沒有年度問題。'),
         h('p', { class: 'small' }, '問題裡有「今年」「明年」「年度」「代表牌」「流年」或「20xx 年」的占卜會列在這裡；也可以在紀錄右上角的「⋯」手動加入。')));
       return;
     }
@@ -103,7 +144,7 @@ export async function render(root) {
       if (!byYear.has(y)) byYear.set(y, []);
       byYear.get(y).push(e);
     }
-    const out = [];
+    const out = card ? [card, h('div', { class: 'section-title' }, '年度問題')] : [];
     for (const [y, es] of [...byYear.entries()].sort((a, b) => b[0] - a[0])) {
       out.push(h('div', { class: 'timeline-month' }, `${y} 年`, h('span', { class: 'muted small' }, `　${es.length} 則`)));
       out.push(h('div', { class: 'day-entries' }, ...es.map((e) => entryRow(e, { showDate: true }))));
@@ -165,31 +206,38 @@ export async function render(root) {
     const todayKey = ymd(today);
     for (let d = 1; d <= days; d++) {
       const k = ymd(new Date(m.getFullYear(), m.getMonth(), d));
-      const cls = [byDay.has(k) ? 'has' : '', ui.selDay === k ? 'sel' : '', todayKey === k ? 'today' : ''].join(' ');
-      grid.append(h('button', { class: cls, onclick: () => { ui.selDay = k; draw(); } }, String(d)));
+      const mk = marks.get(k);
+      const before = prevSeg && new Date(m.getFullYear(), m.getMonth(), d) < new Date(prevSeg.end.getFullYear(), prevSeg.end.getMonth(), prevSeg.end.getDate());
+      const cls = [byDay.has(k) ? 'has' : '', ui.selDay === k ? 'sel' : '', todayKey === k ? 'today' : '', mk ? 'mark' : '', before ? 'prev-seg' : ''].join(' ');
+      grid.append(h('button', { class: cls, onclick: () => { ui.selDay = k; draw(); }, 'aria-label': `${m.getMonth() + 1} 月 ${d} 日${mk ? '，' + mk.text : ''}` },
+        h('span', { class: 'dn' }, String(d)), mk ? h('small', { class: 'mk mk-' + mk.cls }, mk.text) : null));
     }
-    // 流月：這個西曆月份跨到的流月（通常兩段），有生日就加參考等級
-    const bz = h('div', { class: 'bz-cal' });
-    loadFortune().then(({ lib, chart }) => {
-      const segs = monthsInGregorian(lib, m.getFullYear(), m.getMonth());
-      fill(bz, ...segs.map((x) => {
-        const s = score(chart, x.gz);
-        // 寫出這個流月真正的起訖（交節那天到下個節的前一天），不截在月初
-        const last = new Date(x.end.getTime() - 86400000);
-        const range = `${x.start.getMonth() + 1}/${x.start.getDate()}–${last.getMonth() + 1}/${last.getDate()}`;
-        const mid = new Date(Math.max(x.start.getTime(), m.getTime()) + 86400000);
-        return h('button', { onclick: () => go(`/fortune/${ymd(mid)}`) }, range, h('b', {}, `${x.gz}月`), s ? s.level.name : null, '›');
-      }));
-    }).catch(() => {});
+    // 運勢層：跟這個西曆月重疊的段落。主段落（天數最多的）放大，其餘一行小字；都寫真正的起訖
+    let lensStrip = null;
+    if (sys) {
+      const ps = sys.periodsInMonth(m.getFullYear(), m.getMonth());
+      const nextM = new Date(m.getFullYear(), m.getMonth() + 1, 1);
+      const overlap = (p) => Math.min(p.end, nextM) - Math.max(p.start, m);
+      const main = [...ps].sort((a, b) => overlap(b) - overlap(a))[0];
+      lensStrip = h('div', { class: 'lens-strip' },
+        h('button', { class: 'lens-main', onclick: () => openPeriodSheet(sys, main, entries) },
+          h('div', { class: 'row' }, h('span', { class: 'serif t' }, main.title), h('span', { class: 'muted small' }, sys.id === 'bazi' ? main.range : main.sub), h('span', { class: 'spacer' }),
+            main.level ? [dots(main.level), h('span', { class: 'small' }, main.level.name)] : h('span', { class: 'muted small' }, '設定生日看等級'), h('span', { class: 'chev' }, '›'))),
+        ...ps.filter((p) => p !== main).map((p) => h('button', { class: 'lens-sub small', onclick: () => openPeriodSheet(sys, p, entries) },
+          `${p.start < m ? `月初 ${m.getMonth() + 1}/1–${new Date(p.end - 86400000).getDate()} 日` : `${p.start.getMonth() + 1}/${p.start.getDate()} 起`}屬於${p.title}（${p.range}${p.level ? '・' + p.level.name : ''}）›`)));
+    }
+    const marks = sys ? sys.dayMarks(m.getFullYear(), m.getMonth()) : new Map();
+    const prevSeg = sys?.id === 'bazi' ? sys.periodsInMonth(m.getFullYear(), m.getMonth()).find((p) => p.start < m) : null;
     const dayList = ui.selDay ? (byDay.get(ui.selDay) || []) : [];
     const below = ui.selDay
       ? (dayList.length ? h('div', { class: 'day-entries', style: { marginTop: '14px' } }, ...dayList.map((e) => entryRow(e))) : h('div', { class: 'empty' }, '這天沒有紀錄。'))
       : h('div', { class: 'muted small center', style: { marginTop: '14px' } }, '點有顏色的日子看當天的紀錄；點月份可以看全年。');
-    fill(body, head, bz, grid, below);
+    fill(body, head, lensStrip, grid, below);
   }
 
   const unsub = onChange(async () => { entries = await allEntries(); draw(); });
   draw();
+  if (getLens() !== 'none') applyLens();
   return unsub;
 }
 
@@ -209,7 +257,7 @@ function entryRow(e, { showDate = false } = {}) {
       h('div', { class: 'meta' }, ...meta)));
 }
 
-function timeline(list) {
+function timeline(list, events = [], onEvent) {
   if (!list.length) return [h('div', { class: 'empty' }, '找不到符合的紀錄。')];
   const out = [];
   let month = null;
@@ -220,8 +268,12 @@ function timeline(list) {
     if (!days.has(k)) days.set(k, []);
     days.get(k).push(e);
   }
-  for (const [k, es] of days) {
-    const d = displayDate(es[0]);
+  // 日子和運勢分隔線合在一起，新到舊排序；分隔線放在它那天的紀錄上方
+  const items = [...days.entries()].map(([k, es]) => ({ t: new Date(displayDate(es[0]).getFullYear(), displayDate(es[0]).getMonth(), displayDate(es[0]).getDate()).getTime(), es }));
+  for (const ev of events) items.push({ t: new Date(ev.date.getFullYear(), ev.date.getMonth(), ev.date.getDate()).getTime() + 0.5, ev });
+  items.sort((a, b) => b.t - a.t);
+  for (const it of items) {
+    const d = it.es ? displayDate(it.es[0]) : it.ev.date;
     const mk = `${d.getFullYear()}-${d.getMonth()}`;
     if (mk !== month) {
       month = mk;
@@ -229,6 +281,11 @@ function timeline(list) {
       monthBox = h('div');
       out.push(monthBox);
     }
+    if (it.ev) {
+      monthBox.append(h('button', { class: 'tl-event', onclick: () => onEvent?.(it.ev.period) }, h('span', { class: 'line' }), h('span', { class: 'txt' }, it.ev.label), h('span', { class: 'line' })));
+      continue;
+    }
+    const es = it.es;
     monthBox.append(h('div', { class: 'day' },
       h('div', { class: 'day-node' },
         h('span', { class: 'moon', title: moonName(nightOf(d)), html: moonSVG(nightOf(d), 20) }),

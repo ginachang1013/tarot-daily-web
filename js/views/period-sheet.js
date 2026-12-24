@@ -1,0 +1,65 @@
+// 一段時間（流月或西曆月）的面板：等級、解讀、計分明細、天象，加上這段時間的紀錄
+import { h } from '../util.js';
+import { displayDate, heading, cardNamesLine } from '../model.js';
+import { cardName } from '../cards.js';
+import { openSheet } from '../util.js';
+import { signed, md } from '../systems.js';
+import { go } from '../nav.js';
+
+export function dots(level) {
+  return h('span', { class: 'bz-dots', 'aria-label': level.name }, ...[1, 2, 3, 4, 5].map((i) => h('i', { class: i <= level.dots ? 'on' : '' })));
+}
+
+export function breakdown(items, score, level) {
+  return h('div', { class: 'bz-items' },
+    ...items.map((it) => h('div', { class: 'row small' },
+      h('span', {}, it.label), h('span', { class: 'spacer' }),
+      h('span', { class: it.pts > 0 ? 'pos' : it.pts < 0 ? 'neg' : 'muted' }, signed(it.pts)))),
+    level ? h('div', { class: 'row small', style: { borderTop: '1px solid var(--divider)', paddingTop: '4px' } },
+      h('span', {}, '合計'), h('span', { class: 'spacer' }), h('strong', {}, `${signed(score)}・${level.name}`)) : null);
+}
+
+export function entriesIn(entries, p) {
+  return entries.filter((e) => { const d = displayDate(e); return d >= p.start && d < p.end; });
+}
+
+export function openPeriodSheet(sys, p, entries) {
+  const d = sys.detail(p);
+  const list = entriesIn(entries, p);
+  const counts = new Map();
+  for (const e of list) for (const c of e.reading?.cards || []) {
+    const n = cardName(c) + (c.isReversed ? '（逆）' : '');
+    counts.set(n, (counts.get(n) || 0) + 1);
+  }
+  const repeat = [...counts.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]);
+  openSheet((close) => h('div', { class: 'stack' },
+    h('h3', { class: 'serif' }, d.title),
+    h('div', { class: 'center muted small' }, `${sys.name}・${d.sub}`),
+    h('div', { class: 'panel stack', style: { gap: '8px' } },
+      d.level ? h('div', { class: 'row' }, dots(d.level), h('strong', {}, d.level.name), h('span', { class: 'muted small' }, `分數 ${signed(d.score)}`)) : null,
+      ...d.paras.map((t) => h('div', { class: 'small', style: { lineHeight: 1.7 } }, t)),
+      !sys.hasChart ? h('button', { class: 'btn small', onclick: () => { close(); go('/fortune'); } }, '到「運勢」設定生日') : null,
+      d.items.length ? h('details', { class: 'small' }, h('summary', { class: 'muted' }, '計分明細'), breakdown(d.items, d.score, d.level)) : null),
+    d.events.length ? h('div', { class: 'panel small', style: { lineHeight: 1.8 } }, h('div', { class: 'muted' }, '這段時間的天象'), ...d.events.map((t) => h('div', {}, t))) : null,
+    h('div', { class: 'section-title', style: { margin: '6px 4px 0' } }, `這段時間的紀錄・${list.length} 則`),
+    repeat.length ? h('div', { class: 'small muted' }, '重複出現：' + repeat.map(([n, k]) => `${n} ×${k}`).join('、')) : null,
+    list.length ? h('div', { class: 'day-entries' }, ...list.map((e) => h('a', { class: 'entry-row', href: `#/entry/${e.id}`, onclick: () => close() },
+      h('div', { class: 'body' },
+        h('div', { class: 'q' }, heading(e)),
+        h('div', { class: 'cards' }, `${md(displayDate(e))}・${cardNamesLine(e) || '日記'}`))))) : h('div', { class: 'muted small center' }, '這段時間沒有紀錄。'),
+    h('button', { class: 'btn block', onclick: close }, '關閉')), { full: true });
+}
+
+/** 年度的 12 根長條：分數往上往下，底下標月份和抽牌次數 */
+export function yearBars(periods, entries, label, onPick) {
+  const maxAbs = Math.max(3, ...periods.map((p) => Math.abs(p.score || 0)));
+  return h('div', { class: 'bz-chart', 'aria-label': '12 段的參考分數' }, ...periods.map((p) => {
+    const n = entriesIn(entries, p).length;
+    const sc = p.score || 0;
+    return h('button', { class: 'col', onclick: () => onPick(p), 'aria-label': `${p.title}${p.level ? '，' + p.level.name : ''}，${n} 則紀錄` },
+      h('div', { class: 'up' }, sc > 0 ? h('i', { class: 'pos', style: { height: `${(sc / maxAbs) * 100}%` } }) : null),
+      h('div', { class: 'down' }, sc < 0 ? h('i', { class: 'neg', style: { height: `${(-sc / maxAbs) * 100}%` } }) : null),
+      h('span', { class: 'm' }, label(p)),
+      h('span', { class: 'n' }, n ? String(n) : ''));
+  }));
+}

@@ -100,11 +100,6 @@ export async function render(root) {
     h('div', { class: 'list' },
       h('button', { class: 'item', onclick: showFormat }, 'AI 專案的回覆格式', h('span', { class: 'chev' }, '›'))),
 
-    h('div', { class: 'section-title' }, '八字流月'),
-    h('div', { class: 'list' },
-      h('button', { class: 'item', onclick: () => go('/fortune') }, '生日與流月參考分數', h('span', { class: 'chev' }, '›'))),
-    h('p', { class: 'muted small', style: { margin: '8px 4px' } }, '月曆上會顯示每個月的流月干支；設定生日後多一個參考等級。生日只存在這支手機。'),
-
     h('div', { class: 'section-title' }, '牌組'),
     h('div', { class: 'list' },
       ...allDecks().map((d) => h('button', { class: 'item deck-row', onclick: async () => {
@@ -147,6 +142,7 @@ export async function render(root) {
       h('div', {}, '標題字體：霞鶩文楷 TC（SIL Open Font License 1.1）。'),
       h('div', {}, '3D：three.js（MIT License）。'),
       h('div', {}, '八字曆法：lunar-javascript（6tail，MIT License）。'),
+      h('div', {}, '星座天文計算：astronomy-engine（Don Cross，MIT License）。'),
       h('div', {}, '網頁版 1.0')));
 
   function showFormat() {
