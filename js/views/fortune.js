@@ -269,8 +269,7 @@ function item(head, ...lines) {
 function natalPlanetText(t, b) {
   const sign = t.sign[b.key][SIGNS[signOf(b.lon)]];
   if (!b.house) return sign;
-  const d = t.domain[b.house];
-  return `${sign}${t.frame[b.key].replace('{d}', d)}${t.houseEl[b.key][b.house][elementOf(b.lon)]}`;
+  return `${sign}落在第 ${b.house} 宮，${t.houseEl[b.key][b.house][elementOf(b.lon)]}`;
 }
 
 function astroNatal(n, t, redraw) {
@@ -284,8 +283,8 @@ function astroNatal(n, t, redraw) {
   out.push(...block('三大星座與天頂',
     item(h('strong', {}, `太陽　${pos(sun.lon)}${sun.house ? `・第 ${sun.house} 宮` : ''}`), muted(t.planetIntro.Sun), para(natalPlanetText(t, sun))),
     n.hasTime ? item(h('strong', {}, `月亮　${pos(moon.lon)}${moon.house ? `・第 ${moon.house} 宮` : ''}`), muted(t.planetIntro.Moon), para(natalPlanetText(t, moon))) : muted('沒有出生時間，月亮星座不確定，這裡不解讀。'),
-    n.asc !== null ? item(h('strong', {}, `上升　${pos(n.asc)}`), muted(t.planetIntro.ASC), para(sg('ASC', n.asc))) : muted('沒有出生時間和地點，算不出上升和天頂。'),
-    n.mc !== null ? item(h('strong', {}, `天頂　${pos(n.mc)}`), muted(t.planetIntro.MC), para(sg('MC', n.mc))) : null));
+    n.asc !== null ? item(h('strong', {}, `上升　${pos(n.asc)}`), muted(t.planetIntro.ASC.replace(/^上升：/, '')), para(sg('ASC', n.asc))) : muted('沒有出生時間和地點，算不出上升和天頂。'),
+    n.mc !== null ? item(h('strong', {}, `天頂　${pos(n.mc)}`), muted(t.planetIntro.MC.replace(/^天頂：/, '')), para(sg('MC', n.mc))) : null));
 
   // 行星
   out.push(...block('其他行星落座與落宮',
@@ -370,7 +369,7 @@ function baziNatal(c, t, sys) {
   const order = [...c.fav, ...c.unfav, ...['印', '比劫', '食傷', '財', '官殺'].filter((g) => !c.fav.includes(g) && !c.unfav.includes(g))];
   const J = { fav: '喜用', unfav: '忌神', mid: '不算喜忌' };
   out.push(...block(`${STRENGTH[c.strength]}和喜用忌神`,
-    para(`幫日主的字（比劫、印）佔 ${Math.round(c.ratio * 100)}%，所以是${STRENGTH[c.strength]}。${pt.favSummary[c.strength]}`),
+    para(`幫日主的字（比劫、印）佔 ${Math.round(c.ratio * 100)}%，屬於${STRENGTH[c.strength]}。${pt.favSummary[c.strength].replace(/^你(身弱|身強)，/, '').replace(/^你的命盤中和，/, '')}`),
     ...order.map((g) => {
       const j = c.fav.includes(g) ? 'fav' : c.unfav.includes(g) ? 'unfav' : 'mid';
       return item(h('div', { class: 'row', style: { gap: '6px' } }, head(`${g}（${groupElement(c.dm, g)}）`), h('span', { class: 'chip ' + (j === 'fav' ? 'fav' : j === 'unfav' ? 'unfav' : '') }, J[j])),
