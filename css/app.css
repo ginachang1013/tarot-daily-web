@@ -431,6 +431,6 @@ details summary { cursor: pointer; }
 .zw-months .b { flex: 1; font-size: 13px; }
 .zw-months .n { flex: none; color: var(--ink2); font-size: 12px; }
 .zw-stars { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
-.linkbtn { align-self: flex-start; background: none; border: 0; padding: 2px 0; color: var(--teal); cursor: pointer; font: inherit; }
+.linkbtn { align-self: flex-start; background: none; border: 0; padding: 2px 0; color: var(--teal); cursor: pointer; font-family: inherit; font-size: 14px; }
 .flash { animation: flash 1.8s ease-out; border-radius: 6px; }
 @keyframes flash { 0%, 40% { background: var(--teal-tint); box-shadow: 0 0 0 4px var(--teal-tint); } 100% { background: transparent; box-shadow: 0 0 0 4px transparent; } }
