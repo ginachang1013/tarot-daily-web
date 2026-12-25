@@ -366,8 +366,7 @@ function baziNatal(c, t, sys) {
   const head = (x) => h('strong', {}, x);
 
   // 先介紹名詞，後面的段落直接用這些名詞
-  out.push(...block('先看懂名詞', muted('下面會用到這些名詞。點一下展開，標色的字是你命盤的情況；右上角「名詞」隨時可以再查。'), ...glossaryItems(c, t)));
-  out.push(...block('摘要', ...baziSummary(c, t, pt).map((x) => para(x))));
+  out.push(...block('摘要', ...baziSummary(c, t, pt).map((x) => para(x)), muted('看不懂的名詞，點右上角「名詞」查。')));
   out.push(...block('命盤', table,
     !c.hasTime ? muted('沒有出生時間，所以沒有時柱；五行和十神都只看三柱。') : null,
     ...c.notes.map((x) => h('div', { class: 'warn' }, x))));
