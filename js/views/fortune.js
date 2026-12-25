@@ -4,7 +4,7 @@
 //   #/fortune/month/(astro|bazi|ziwei)/日期 某個月（流月）的頁面，可以往前往後翻
 import { allEntries } from '../db.js';
 import { h, fill, openSheet, confirmSheet, toast, ymd } from '../util.js';
-import { getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSystem, setHouseSystem } from '../systems.js';
+import { getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSystem, setHouseSystem, zwHuaParas } from '../systems.js';
 import { element, zhiElement, wangShuai, godWeights, GROUP, groupElement, judgeOf, dayunAt, HIDE, whyText, favIntro, natalRelations, shenshaZhi, tenGod as tenGodRaw } from '../bazi.js';
 import { signName, degMin, HOUSE_SYSTEMS, SIGNS, signOf, ZH, natalSummary, orbText, ELEMENTS, MODES, elementOf } from '../astro.js';
 import { PLACES } from '../places.js';
@@ -364,6 +364,14 @@ function astroNatal(n, t, redraw) {
   return out;
 }
 
+// 兩句講同一件事（家裡、工作、關係、晚年）時，第二句不再重複主語，接成一句
+const SAME_ROOT = /^(在親密關係裡|在關係裡|家裡或祖上|家裡|工作上|工作|中晚年|晚年)/;
+const ROOT_OF = (x) => (x.match(SAME_ROOT)?.[1] || '').replace(/^在親密/, '在').replace(/或祖上$/, '').replace(/^中/, '').replace(/上$/, '');
+function joinSame(a, b) {
+  const ra = ROOT_OF(a), rb = ROOT_OF(b);
+  if (!ra || ra !== rb) return a + b;
+  return a.replace(/。$/, '；') + '同時' + b.replace(SAME_ROOT, '');
+}
 function baziNatal(c, t, sys) {
   const pt = sys.texts;
   const out = [];
@@ -449,7 +457,7 @@ function baziNatal(c, t, sys) {
         lines.push(para(`天干是日主（你自己），地支${p.zhi}的本氣是${bg}${tagJ(c, bg)}。${t.dayBranch[p.zhi]}${t.pillarGroup.day[GROUP[bg]]}`));
       } else {
         const sg = p.ganGod;
-        lines.push(para(`天干${sg}${tagJ(c, sg)}、地支本氣${bg}${tagJ(c, bg)}。${t.pillarGroup[p.key][GROUP[sg]]}${GROUP[bg] !== GROUP[sg] ? t.pillarGroup[p.key][GROUP[bg]] : ''}`));
+        lines.push(para(`天干${sg}${tagJ(c, sg)}、地支本氣${bg}${tagJ(c, bg)}。${GROUP[bg] !== GROUP[sg] ? joinSame(t.pillarGroup[p.key][GROUP[sg]], t.pillarGroup[p.key][GROUP[bg]]) : t.pillarGroup[p.key][GROUP[sg]]}`));
       }
       return item(h('div', { class: 'row', style: { gap: '6px' } }, head(`${p.name} ${p.gan}${p.zhi}`), h('span', { class: 'muted small' }, `${t.pillarDomain[p.key]}・${t.pillarAge[p.key]}`)), ...lines);
     })));
@@ -543,7 +551,70 @@ function openZwGlossary(c, t) {
     h('button', { class: 'btn block', onclick: close }, '關閉')), { full: true });
 }
 
-const KEY_PALACES = ['命宮', '財帛', '官祿', '夫妻'];
+const ZW_GOOD = ['輔', '魁', '昌', '曲', '祿存', '天馬'];
+const ZW_BAD = ['擎羊', '陀羅', '火星', '鈴星', '地空', '地劫'];
+const dot = (x) => (/[。！？]$/.test(x) ? x : x + '。');
+// 一宮一段：主星定調 → 亮度 → 吉星補充 → 煞星轉折 → 生年四化
+function zwPalaceText(c, t, p) {
+  const name = p.name;
+  const majors = Z.majorsOf(p);
+  const aux = p.stars.filter((s) => s.kind !== 'major');
+  const pairKey = (ms) => [...ms].sort((a, b) => Z.MAJORS.indexOf(a.name) - Z.MAJORS.indexOf(b.name)).map((s) => s.name).join('');
+  const starsText = (ms) => (ms.length === 2 ? (name === '命宮' ? t.pair[pairKey(ms)] : t.pairAt[name][pairKey(ms)]) : t.star[ms[0].name].at[name]);
+  const parts = [];
+  if (majors.length) parts.push(starsText(majors));
+  else {
+    const o = c.palaces[Z.opposite(p.idx)], om = Z.majorsOf(o);
+    if (om.length) parts.push(t.empty.replace('{opp}', o.name.replace('宮', '')).replace('{stars}', om.map((s) => s.name).join('、')) + starsText(om));
+    else parts.push(t.emptyNone);
+  }
+  const bl = (s) => s.name + (s.bright === '不' ? '亮度弱（不）' : s.bright);
+  if (name === '命宮' || name === '福德') {
+    for (const s of majors) {
+      const lv = Z.brightLevel(s.bright);
+      const txt = lv === 'high' ? t.star[s.name].high : lv === 'low' ? t.star[s.name].low : '';
+      if (txt) parts.push(txt.replace('在這裡', '').replace('落陷', s.bright === '不' ? '亮度弱（不）' : '落陷'));
+    }
+  } else {
+    const hi = majors.filter((s) => Z.brightLevel(s.bright) === 'high'), lo = majors.filter((s) => Z.brightLevel(s.bright) === 'low');
+    const kw = (ss) => ss.map((s) => t.brightKw[s.name]).join('、');
+    const pick = (arr) => arr[p.idx % arr.length];
+    const ov = t.brightAt[name];
+    if (ov) {
+      if (hi.length && lo.length) parts.push(ov.mix.replace('{hi}', hi.map(bl).join('、')).replace('{lo}', lo.map(bl).join('、')).replace('{loName}', lo.map((s) => s.name).join('、')));
+      else if (hi.length) parts.push(ov.high.replace('{s}', hi.map(bl).join('、')));
+      else if (lo.length) parts.push(ov.low.replace('{s}', lo.map(bl).join('、')));
+    } else if (hi.length && lo.length) parts.push(t.brightMix.replace('{hi}', hi.map(bl).join('、')).replace('{lo}', lo.map(bl).join('、')).replace('{hiKw}', kw(hi)).replace('{loKw}', kw(lo)));
+    else if (hi.length) parts.push(pick(t.brightHigh).replace('{s}', hi.map(bl).join('、')).replace('{kw}', kw(hi)));
+    else if (lo.length) parts.push(pick(t.brightLow).replace('{s}', lo.map(bl).join('、')).replace('{kw}', kw(lo)));
+  }
+  const A = t.auxAt[name];
+  const groups = (list) => {
+    const by = new Map();
+    for (const s of aux) { const g = t.auxGroup[s.name]; if (s.hua === '忌') continue; if (list.includes(g)) { if (!by.has(g)) by.set(g, []); by.get(g).push(s.name); } }
+    return [...by.entries()].sort((x, y) => list.indexOf(x[0]) - list.indexOf(y[0]));
+  };
+  let good = groups(ZW_GOOD);
+  const gi = good.findIndex(([g]) => g === '昌'), qi = good.findIndex(([g]) => g === '曲');
+  if (gi >= 0 && qi >= 0) good = [...good.filter(([g]) => g !== '昌' && g !== '曲'), ['昌曲', [...good[gi][1], ...good[qi][1]]]];
+  const goodFrag = good.map(([g]) => A[g]);
+  if (good.some(([g]) => g === '祿存') && good.some(([g]) => g === '天馬')) {
+    goodFrag.splice(0, goodFrag.length, ...good.filter(([g]) => g !== '祿存' && g !== '天馬').map(([g]) => A[g]), t.luma);
+  }
+  if (good.length) parts.push(`再加上${good.flatMap(([, n]) => n).join('、')}，${goodFrag.join('；')}。`);
+  const bad = groups(ZW_BAD);
+  if (bad.length) parts.push(`${good.length || majors.length ? '不過' : ''}${bad.flatMap(([, n]) => n).join('、')}也在這一宮，${bad.map(([g]) => A[g]).join('；')}。`);
+  const extra = good.map(([g]) => t.auxExtra[name]?.[g]).filter(Boolean);
+  if (extra.length) parts.push(`${bad.length ? '另外，' : '不過'}${extra.join('；')}。`);
+  const hs = p.stars.filter((s) => s.hua);
+  if (hs.length) {
+    const hasLuJi = hs.some((s) => s.hua === '祿') && hs.some((s) => s.hua === '忌');
+    const onlyJi = hs.every((s) => s.hua === '忌');
+    parts.push(`${onlyJi ? (bad.length || extra.length ? '另外，' : '不過') : ''}生年四化裡，${hs.map((s) => `${s.name}化${s.hua}`).join('、')}${hs.length > 1 ? '都' : ''}在這一宮：${hs.map((s) => t.hua[s.hua][name]).join('；')}。${hasLuJi ? t.luJiSame : ''}`);
+  }
+  return parts.map(dot).join('');
+}
+
 function zwPalaceItem(c, t, p) {
   const name = p.name;
   const majors = Z.majorsOf(p);
@@ -554,38 +625,8 @@ function zwPalaceItem(c, t, p) {
     !majors.length ? h('span', { class: 'muted small' }, '空宮') : null,
     p.idx === c.body ? h('span', { class: 'badge' }, '身宮') : null);
   const auxLine = aux.length ? muted(aux.map((s) => s.name + (s.hua ? '化' + s.hua : '')).join('、')) : null;
-  const main = [];
-  const starText = (s) => t.star[s.name].at[name];
-  if (majors.length === 2 && name === '命宮') {
-    const key = [...majors].sort((a, b) => Z.MAJORS.indexOf(a.name) - Z.MAJORS.indexOf(b.name)).map((s) => s.name).join('');
-    main.push(t.pair[key]);
-  } else if (majors.length === 2) majors.forEach((s) => main.push(`${s.name}：${starText(s)}`));
-  else if (majors.length === 1) main.push(starText(majors[0]));
-  else {
-    const o = c.palaces[Z.opposite(p.idx)], om = Z.majorsOf(o);
-    if (om.length) {
-      main.push(t.empty.replace('{opp}', o.name.replace('宮', '')).replace('{stars}', om.map((s) => s.name).join('、')));
-      om.forEach((s) => main.push(om.length > 1 ? `${s.name}：${starText(s)}` : starText(s)));
-    } else main.push(t.emptyNone);
-  }
-  for (const s of majors) {
-    const lv = Z.brightLevel(s.bright);
-    if (lv === 'high' && t.star[s.name].high) main.push(t.star[s.name].high);
-    if (lv === 'low' && t.star[s.name].low) main.push(t.star[s.name].low.replace('落陷', s.bright === '不' ? '亮度弱（不）' : '落陷'));
-  }
-  const area = t.palace[name].area;
-  const auxText = aux.map((s) => {
-    const a = t.aux[s.name];
-    return KEY_PALACES.includes(name) ? a[name] : a.other.replace('{area}', area);
-  });
-  if (aux.some((s) => s.name === '祿存') && aux.some((s) => s.name === '天馬')) auxText.push(t.luma);
-  const huaText = p.stars.filter((s) => s.hua).map((s) => `${s.name}化${s.hua}（生年四化）：${t.hua[s.hua][name]}`);
-  if (p.stars.some((s) => s.hua === '祿') && p.stars.some((s) => s.hua === '忌')) huaText.push(t.luJiSame);
   return h('div', { class: 'stack', id: `zw-p-${p.idx}`, style: { gap: '6px', scrollMarginTop: '60px' } },
-    head, muted(t.palace[name].intro), auxLine,
-    ...main.map((x) => para(x)),
-    auxText.length ? para(auxText.join('')) : null,
-    ...huaText.map((x) => para(x)));
+    head, muted(t.palace[name].intro), auxLine, para(zwPalaceText(c, t, p)));
 }
 
 function ziweiNatal(c, t, sys) {
@@ -615,13 +656,11 @@ function ziweiNatal(c, t, sys) {
     else if (dec) {
       const dp = c.palaces[dec.idx];
       cur.push(h('strong', {}, `現在：${dec.from}–${dec.to} 歲，大限命宮在本命${pn(dp.name)}（${dp.gan}${dp.zhi}）`));
-      cur.push(para(ft.flowPalace.decadal[dp.name]));
+      cur.push(para(ft.flowPalace.decadal[dp.name].replace(/^這十年的大限命宮(在本命.{2,3}|跟本命命宮重疊)，/, '')));
       const dh = Z.huaPlaces(c, dec.gan);
-      for (const x of dh) cur.push(para(`大限${x.star}化${x.hua}，落在你的${pn(c.palaces[x.idx].name)}：${ft.hua.decadal[x.hua][c.palaces[x.idx].name]}`));
+      for (const x of zwHuaParas(dh, 'decadal', ft, (i) => c.palaces[i].name, (n) => t.palace[n].area, '大限')) cur.push(para(x));
       const ji = dh.find((x) => x.hua === '忌'), o = Z.opposite(ji.idx);
       cur.push(para(ft.chong.replace('{a}', c.palaces[ji.idx].name.replace(/宮$/, '')).replace('{b}', c.palaces[o].name.replace(/宮$/, '')).replace('{area}', t.palace[c.palaces[o].name].area)));
-      const lu = dh.find((x) => x.hua === '祿');
-      if (lu.idx === ji.idx) cur.push(para(ft.combo.luJiSame.replace('{when}', '這十年').replace('{p}', c.palaces[ji.idx].name.replace(/宮$/, '')).replace('{area}', t.palace[c.palaces[ji.idx].name].area)));
     }
     out.push(...block('大限', ...cur,
       h('div', { class: 'stack', style: { gap: '2px', borderTop: cur.length ? '1px solid var(--divider)' : null, paddingTop: cur.length ? '8px' : null } },

@@ -418,6 +418,25 @@ async function makeAstro() {
 }
 
 // ---------- 紫微 ----------
+
+/** 紫微流運四化：同一宮的四化合成一句，避免同一個主題講兩三次 */
+export function zwHuaParas(hs, layer, t, palaceName, areaOf, prefix = '') {
+  const order = [];
+  const by = new Map();
+  for (const x of hs) { if (!by.has(x.idx)) { by.set(x.idx, []); order.push(x.idx); } by.get(x.idx).push(x); }
+  const out = [];
+  for (const idx of order) {
+    const xs = by.get(idx), name = palaceName(idx);
+    const palace = name.endsWith('宮') ? name : name + '宮';
+    if (xs.length === 1) { const x = xs[0]; out.push(`${prefix}${x.star}化${x.hua}，落在你的${palace}：${t.hua[layer][x.hua][name]}`); continue; }
+    const key = xs.map((x) => x.hua).join('');
+    const mix = t.huaMix[key] || (key.includes('忌') ? t.huaMix['多忌'] : t.huaMix['祿權科']);
+    const main = xs.find((x) => x.hua === '忌') || xs.find((x) => x.hua === '祿') || xs[0];
+    out.push(t.huaMixLine.replace('{labels}', xs.map((x) => `${prefix}${x.star}化${x.hua}`).join('、')).replace('{palace}', palace).replace('{area}', areaOf(name)).replace('{mix}', mix) + t.hua[layer][main.hua][name]);
+  }
+  return out;
+}
+
 async function makeZiwei() {
   const [lib, t, nt, b] = await Promise.all([Z.loadLunar(), texts('ziwei-texts'), texts('natal-ziwei'), birth()]);
   const chart = b?.date && b.time ? Z.natalChart(lib, b) : null;
@@ -451,7 +470,6 @@ async function makeZiwei() {
     const m = months(ly).find((x) => d >= x.start && d < x.end);
     return m ? wrap(m) : null;
   };
-  const huaLine = (layer, x) => `${x.star}化${x.hua}，落在你的${pn(pname(x.idx))}：${t.hua[layer][x.hua][pname(x.idx)]}`;
   const chongLine = (x) => { const o = Z.opposite(x.idx); return t.chong.replace('{a}', bare(x.idx)).replace('{b}', bare(o)).replace('{area}', area(pname(o))); };
   const fillC = (s, idx) => s.replace('{p}', bare(idx)).replace('{area}', area(pname(idx)));
   const starsLine = (idx) => {
@@ -464,21 +482,25 @@ async function makeZiwei() {
   };
   const g = (hs, k) => hs.find((x) => x.hua === k);
   /** 順、責任、留意三組 */
-  const sumParts = (hs) => {
+  const sumParts = (hs, focus) => {
     const ji = g(hs, '忌');
     // 同一宮的吉化併在一起；跟化忌同宮的吉化併進化忌那一組
     const groups = new Map();
     for (const x of hs) { const k = x.hua === '忌' || x.idx !== ji.idx ? x.idx : ji.idx; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
     const lab = (xs) => xs.map((x) => `${x.star}化${x.hua}`).join('、');
     const good = [], duty = [];
+    let head = '';
     for (const [idx, xs] of groups) {
-      if (idx === ji.idx) continue;
-      const txt = `「${area(pname(idx))}」（${lab(xs)}）`;
-      (xs.every((x) => x.hua === '權') ? duty : good).push(txt);
+      const kind = idx === ji.idx ? 'ji' : xs.every((x) => x.hua === '權') ? 'duty' : 'good';
+      if (idx === focus) { head = { ji: `這一塊本身也是要留意的地方（${lab(xs)}）`, duty: `這一塊本身也要扛起責任（${lab(xs)}）`, good: `這一塊本身也比較順（${lab(xs)}）` }[kind]; continue; }
+      if (kind === 'ji') continue;
+      (kind === 'duty' ? duty : good).push(`「${area(pname(idx))}」（${lab(xs)}）`);
     }
-    const jx = groups.get(ji.idx);
-    return (good.length ? `比較順的是${good.join('和')}；` : '') + (duty.length ? `要扛起責任的是${duty.join('和')}；` : '') + `要留意的是「${area(pname(ji.idx))}」（${lab(jx)}）。`;
+    const focusKind = groups.has(focus) ? (focus === ji.idx ? 'ji' : groups.get(focus).every((x) => x.hua === '權') ? 'duty' : 'good') : '';
+    const rest = (good.length ? `比較順的${focusKind === 'good' ? '還有' : '是'}${good.join('和')}；` : '') + (duty.length ? `要扛起責任的${focusKind === 'duty' ? '還有' : '是'}${duty.join('和')}；` : '') + (focusKind === 'ji' ? '' : `要留意的是「${area(pname(ji.idx))}」（${lab(groups.get(ji.idx))}）。`);
+    return { head: head ? `，${head}` : '', rest: rest.replace(/；$/, '。') };
   };
+
   const decLine = (h, ly) => {
     if (!h.decadal) return chart.gender ? '' : '';
     if (h.decadal.childhood) return t.childhood.replace('{ju}', chart.ju);
@@ -492,16 +514,16 @@ async function makeZiwei() {
     const hs = huaAt(h.yearly.gan);
     const paras = [t.flowPalace.yearly[pname(h.yearly.idx)]];
     const sl = starsLine(h.yearly.idx); if (sl) paras.push(sl);
-    for (const x of hs) paras.push(huaLine('yearly', x));
+    paras.push(...zwHuaParas(hs, 'yearly', t, pname, area));
     paras.push(chongLine(g(hs, '忌')));
-    if (g(hs, '祿').idx === g(hs, '忌').idx) paras.push(fillC(t.combo.luJiSame.replace('{when}', '今年'), g(hs, '忌').idx));
     const nj = g(huaAt(chart.lunar.yearGan), '忌'), nl = g(huaAt(chart.lunar.yearGan), '祿');
     const yj = g(hs, '忌'), yl = g(hs, '祿');
     if (yj.idx === nj.idx) paras.push(fillC(t.combo.yearDoubleJi, yj.idx));
     if (yl.idx === nj.idx) paras.push(fillC(t.combo.yearLuOnJi, yl.idx));
     if (yj.idx === nl.idx && yj.idx !== nj.idx) paras.push(fillC(t.combo.yearJiOnLu, yj.idx));
     if (h.decadal && !h.decadal.childhood) { const dj = g(huaAt(h.decadal.gan), '忌'); if (dj.idx === yj.idx) paras.push(fillC(t.combo.decJi, yj.idx)); }
-    const summary = `今年的流年命宮在本命${pn(pname(h.yearly.idx))}，重心在「${area(pname(h.yearly.idx))}」。${sumParts(hs)}${decLine(h, ly)}${t.advice['忌'][pname(yj.idx)]}`;
+    const sp = sumParts(hs, h.yearly.idx);
+    const summary = `今年的流年命宮在本命${pn(pname(h.yearly.idx))}，重心在「${area(pname(h.yearly.idx))}」${sp.head}。${sp.rest}${decLine(h, ly)}${t.advice['忌'][pname(yj.idx)]}`;
     return { ms, h, hs, paras, summary };
   }
   const flowView = (idx, label, short, hs, decIdx) => ({ idx, label, short, hua: hs, decIdx });
@@ -514,15 +536,15 @@ async function makeZiwei() {
       if (!chart) return { title: p.title, sub: head, note, paras: [t.noTime], items: [], events: [] };
       const h = p.h, hs = p.hua;
       const paras = [t.flowPalace.monthly[pname(h.monthly.idx)]];
-      for (const x of hs) paras.push(huaLine('monthly', x));
+      paras.push(...zwHuaParas(hs, 'monthly', t, pname, area));
       paras.push(chongLine(g(hs, '忌')));
-      if (g(hs, '祿').idx === g(hs, '忌').idx) paras.push(fillC(t.combo.luJiSame.replace('{when}', '這個月'), g(hs, '忌').idx));
       const yhs = huaAt(h.yearly.gan);
       const mj = g(hs, '忌'), ml = g(hs, '祿'), yj = g(yhs, '忌'), yl = g(yhs, '祿');
       if (mj.idx === yj.idx) paras.push(fillC(t.combo.monthJiYearJi, mj.idx));
       if (ml.idx === yj.idx) paras.push(fillC(t.combo.monthLuYearJi, ml.idx));
       if (mj.idx === yl.idx) paras.push(fillC(t.combo.monthJiYearLu, mj.idx));
-      const summary = `這個月（${h.monthly.gz}月）的流月命宮在本命${pn(pname(h.monthly.idx))}，重心在「${area(pname(h.monthly.idx))}」。${sumParts(hs)}這個月適合${t.advice['祿'][pname(ml.idx)].replace(/。$/, '')}。`;
+      const sp = sumParts(hs, h.monthly.idx);
+      const summary = `這個月（${h.monthly.gz}月）的流月命宮在本命${pn(pname(h.monthly.idx))}，重心在「${area(pname(h.monthly.idx))}」${sp.head}。${sp.rest}這個月適合${t.advice['祿'][pname(ml.idx)].replace(/。$/, '')}。`;
       return { title: p.title, sub: head, note, summary, paras, items: [], events: [], view: flowView(h.monthly.idx, '月', '月', hs, h.decadal && !h.decadal.childhood ? h.decadal.idx : -1) };
     },
     dayMarks(y, mo) {
