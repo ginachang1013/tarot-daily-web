@@ -565,28 +565,21 @@ function zwPalaceText(c, t, p) {
   if (majors.length) parts.push(starsText(majors));
   else {
     const o = c.palaces[Z.opposite(p.idx)], om = Z.majorsOf(o);
-    if (om.length) parts.push(t.empty.replace('{opp}', o.name.replace('宮', '')).replace('{stars}', om.map((s) => s.name).join('、')) + starsText(om));
+    if (om.length) parts.push(t.empty.replace('{opp}', o.name.replace('宮', '')).replace('{stars}', om.map((s) => s.name).join('、')) + starsText(om).replace(/^\S{2}和\S{2}同宮，/, ''));
     else parts.push(t.emptyNone);
   }
   const bl = (s) => s.name + (s.bright === '不' ? '亮度弱（不）' : s.bright);
-  if (name === '命宮' || name === '福德') {
-    for (const s of majors) {
-      const lv = Z.brightLevel(s.bright);
-      const txt = lv === 'high' ? t.star[s.name].high : lv === 'low' ? t.star[s.name].low : '';
-      if (txt) parts.push(txt.replace('在這裡', '').replace('落陷', s.bright === '不' ? '亮度弱（不）' : '落陷'));
-    }
-  } else {
+  {
     const hi = majors.filter((s) => Z.brightLevel(s.bright) === 'high'), lo = majors.filter((s) => Z.brightLevel(s.bright) === 'low');
-    const kw = (ss) => ss.map((s) => t.brightKw[s.name]).join('、');
     const pick = (arr) => arr[p.idx % arr.length];
-    const ov = t.brightAt[name];
+    const ov = t.brightAt[name], where = t.brightWhere[name];
     if (ov) {
       if (hi.length && lo.length) parts.push(ov.mix.replace('{hi}', hi.map(bl).join('、')).replace('{lo}', lo.map(bl).join('、')).replace('{loName}', lo.map((s) => s.name).join('、')));
       else if (hi.length) parts.push(ov.high.replace('{s}', hi.map(bl).join('、')));
       else if (lo.length) parts.push(ov.low.replace('{s}', lo.map(bl).join('、')));
-    } else if (hi.length && lo.length) parts.push(t.brightMix.replace('{hi}', hi.map(bl).join('、')).replace('{lo}', lo.map(bl).join('、')).replace('{hiKw}', kw(hi)).replace('{loKw}', kw(lo)));
-    else if (hi.length) parts.push(pick(t.brightHigh).replace('{s}', hi.map(bl).join('、')).replace('{kw}', kw(hi)));
-    else if (lo.length) parts.push(pick(t.brightLow).replace('{s}', lo.map(bl).join('、')).replace('{kw}', kw(lo)));
+    } else if (hi.length && lo.length) parts.push(t.brightMix.replace('{hi}', hi.map(bl).join('、')).replace('{lo}', lo.map(bl).join('、')).replace('{where}', where));
+    else if (hi.length) parts.push(pick(t.brightHigh).replace('{s}', hi.map(bl).join('、')).replace('{where}', where));
+    else if (lo.length) parts.push(pick(t.brightLow).replace('{s}', lo.map(bl).join('、')).replace('{where}', where));
   }
   const A = t.auxAt[name];
   const groups = (list) => {
@@ -597,20 +590,34 @@ function zwPalaceText(c, t, p) {
   let good = groups(ZW_GOOD);
   const gi = good.findIndex(([g]) => g === '昌'), qi = good.findIndex(([g]) => g === '曲');
   if (gi >= 0 && qi >= 0) good = [...good.filter(([g]) => g !== '昌' && g !== '曲'), ['昌曲', [...good[gi][1], ...good[qi][1]]]];
-  const goodFrag = good.map(([g]) => A[g]);
+  // 主星那段已經講到的意思，輔星只說「更明顯」，不再重講一次
+  const mainText = (parts[0] || '').replace(/(不愛|不喜歡|避免|少有|沒有|不會)\S{2}/g, '');
+  const frag = ([g]) => { const r = t.auxReinforceAt[name]?.[g] || t.auxReinforce[g]; return r && new RegExp(r[0]).test(mainText) ? r[1] : A[g]; };
+  const goodFrag = good.map(frag);
   if (good.some(([g]) => g === '祿存') && good.some(([g]) => g === '天馬')) {
-    goodFrag.splice(0, goodFrag.length, ...good.filter(([g]) => g !== '祿存' && g !== '天馬').map(([g]) => A[g]), t.luma);
+    goodFrag.splice(0, goodFrag.length, ...good.filter(([g]) => g !== '祿存' && g !== '天馬').map(frag), t.luma);
   }
   if (good.length) parts.push(`再加上${good.flatMap(([, n]) => n).join('、')}，${goodFrag.join('；')}。`);
   const bad = groups(ZW_BAD);
-  if (bad.length) parts.push(`${good.length || majors.length ? '不過' : ''}${bad.flatMap(([, n]) => n).join('、')}也在這一宮，${bad.map(([g]) => A[g]).join('；')}。`);
+  if (bad.length) parts.push(`${good.length || majors.length ? '不過' : ''}${bad.flatMap(([, n]) => n).join('、')}也在這一宮，${bad.map(frag).join('；')}。`);
   const extra = good.map(([g]) => t.auxExtra[name]?.[g]).filter(Boolean);
   if (extra.length) parts.push(`${bad.length ? '另外，' : '不過'}${extra.join('；')}。`);
   const hs = p.stars.filter((s) => s.hua);
-  if (hs.length) {
+  if (hs.length === 1) {
+    const x = hs[0], txt = t.hua[x.hua][name];
+    if (x.hua === '忌') parts.push(`${parts.length > 1 ? '要特別留意的是' : ''}${x.name}帶著生年化忌，${txt}。`);
+    else if (Z.brightLevel(x.bright) === 'low') parts.push(`${x.name}雖然${x.bright === '不' ? '亮度弱' : '落陷'}，但帶著生年化${x.hua}，${txt}。`);
+    else if (x.hua === '權') parts.push(`${parts.length > 1 ? '另一面，' : ''}${x.name}帶著生年化權，${txt}。`);
+    else if (bad.length) parts.push(`好在${x.name}帶著生年化${x.hua}，${txt}，${t.huaResolve[x.hua]}。`);
+    else parts.push(`${x.name}又帶著生年化${x.hua}，${txt}。`);
+  } else if (hs.length > 1) {
     const hasLuJi = hs.some((s) => s.hua === '祿') && hs.some((s) => s.hua === '忌');
-    const onlyJi = hs.every((s) => s.hua === '忌');
-    parts.push(`${onlyJi ? (bad.length || extra.length ? '另外，' : '不過') : ''}生年四化裡，${hs.map((s) => `${s.name}化${s.hua}`).join('、')}${hs.length > 1 ? '都' : ''}在這一宮：${hs.map((s) => t.hua[s.hua][name]).join('；')}。${hasLuJi ? t.luJiSame : ''}`);
+    const ji = hs.find((s) => s.hua === '忌');
+    if (ji) {
+      // 化忌先講，吉化寫成「好在…」，讓讀者知道兩者怎麼並存
+      const rest = hs.filter((s) => s !== ji);
+      parts.push(`${parts.length > 1 ? '要特別留意的是' : ''}${ji.name}帶著生年化忌，${t.hua['忌'][name]}；${rest.map((s) => `${s.hua === '權' ? '同時' : '好在'}${s.name}化${s.hua}，${t.hua[s.hua][name]}`).join('；')}。${hasLuJi ? t.luJiSame : ''}`);
+    } else parts.push(`${hs.map((s, i) => `${s.name}${i ? '' : '帶著生年'}化${s.hua}`).join('、')}都在這一宮：${hs.map((s) => t.hua[s.hua][name]).join('；')}。`);
   }
   return parts.map(dot).join('');
 }
