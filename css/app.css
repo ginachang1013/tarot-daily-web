@@ -339,7 +339,7 @@ button.shot { padding: 0; cursor: zoom-in; font: inherit; }
 .el-木 { color: #6E8F86; } .el-火 { color: var(--primary); } .el-土 { color: #A08A7A; } .el-金 { color: var(--ink2); } .el-水 { color: var(--teal); } .el-風 { color: var(--ink2); }
 .bg-木 { background: #A9C2BA; } .bg-火 { background: #CFA9AB; } .bg-土 { background: #CDBBAE; } .bg-金 { background: #C9C0C2; } .bg-水 { background: #8FB3B1; } .bg-風 { background: #C9C0C2; }
 .bz-dist { display: flex; flex-direction: column; gap: 4px; }
-.bz-bar { display: grid; grid-template-columns: 22px 1fr 32px; align-items: center; gap: 8px; font-size: 13px; }
+.bz-bar { display: grid; grid-template-columns: 34px 1fr 32px; align-items: center; gap: 8px; font-size: 13px; }
 .bz-bar .track { height: 8px; background: var(--sunken); border-radius: 4px; overflow: hidden; }
 .bz-bar .track i { display: block; height: 100%; border-radius: 4px; }
 .bz-bar .num { text-align: right; color: var(--ink2); font-size: 12px; }
@@ -387,3 +387,10 @@ details summary { cursor: pointer; }
 .cusp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; font-size: 13px; }
 .cusp-grid .cusp { display: flex; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--divider); }
 .cusp-grid .p { color: var(--primary); min-width: 18px; text-align: right; }
+/* 八字名詞 */
+.gloss { border-bottom: 1px solid var(--divider); }
+.gloss:last-child { border-bottom: 0; }
+.gloss summary { cursor: pointer; padding: 8px 0; color: var(--primary); font-size: 15px; }
+.gloss[open] { padding-bottom: 10px; }
+.el-比劫, .el-食傷, .el-財, .el-官殺, .el-印 { color: var(--ink); }
+.bg-比劫 { background: #C9C0C2; } .bg-食傷 { background: #CFA9AB; } .bg-財 { background: #CDBBAE; } .bg-官殺 { background: #8FB3B1; } .bg-印 { background: #A9C2BA; }

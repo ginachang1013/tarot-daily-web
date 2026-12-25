@@ -32,8 +32,9 @@ export async function render(root, params, path) {
   return overview(root);
 }
 
-function navbar(title) {
-  return h('div', { class: 'navbar' }, h('button', { class: 'nb', onclick: () => back('/fortune') }, '‹ 運勢'), h('div', { class: 'title' }, title), h('span', { class: 'nb' }));
+function navbar(title, right = null) {
+  return h('div', { class: 'navbar' }, h('button', { class: 'nb', onclick: () => back('/fortune') }, '‹ 運勢'), h('div', { class: 'title' }, title),
+    right ? h('button', { class: 'nb right', onclick: right.onclick }, right.label) : h('span', { class: 'nb' }));
 }
 
 async function loadAll(id) {
@@ -82,6 +83,9 @@ async function overview(root) {
         para('填出生日期就能排出星盤和八字，看本命解讀，流年、流月也會有參考等級。時間和地點選填，填越多算得越完整。生日只存在這支手機。'),
         h('button', { class: 'btn primary block', onclick: () => editBirth(draw) }, '設定生日')));
     } else {
+      if (id === 'bazi') parts.push(h('div', { class: 'list', style: { marginBottom: '8px' } },
+        h('button', { class: 'item', onclick: () => openGlossary(sys.chart, t) },
+          h('div', {}, h('div', {}, '八字名詞'), h('div', { class: 'muted small' }, '日主、十神、喜用、忌神是什麼，先看這裡')), h('span', { class: 'chev' }, '›'))));
       parts.push(id === 'astro' ? astroNatalCard(sys.chart) : baziNatalCard(sys.chart, t),
         h('div', { class: 'list', style: { marginTop: '8px' } },
           h('button', { class: 'item', onclick: () => go(`/fortune/natal/${id}`) },
@@ -177,9 +181,47 @@ function baziSummary(c, t) {
   const pl = t.plain;
   const g = godWeights(c);
   const top = Object.entries(g.w).sort((a, b) => b[1] - a[1])[0][0];
-  const lines = [pl.dmShort[c.dm], pl.strengthShort[c.strength], `命盤裡「${pl.groupName[top]}」最多：${pl.groupMost[top]}`];
-  if (c.fav.length) lines.push(`遇到「${c.fav.map((x) => pl.groupName[x]).join('」「')}」的年份、月份對你比較順；遇到「${c.unfav.map((x) => pl.groupName[x]).join('」「')}」時容易失衡。`);
+  const lines = [`日主是${c.dm}${c.dmElement}：${pl.dmShort[c.dm]}`, `${STRENGTH[c.strength]}：${pl.strengthShort[c.strength]}`, `十神裡${top}最多：${pl.groupMost[top]}`];
+  if (c.fav.length) lines.push(`喜用是${c.fav.join('、')}，忌神是${c.unfav.join('、')}。流年、流月遇到喜用比較順，遇到忌神比較費力。`);
   return lines;
+}
+
+/** 八字名詞說明：一般解釋，加上這張命盤的情況 */
+function baziGlossary(c, t) {
+  const g = godWeights(c);
+  const top = Object.entries(g.w).sort((a, b) => b[1] - a[1])[0][0];
+  const total = c.dist.reduce((s, d) => s + d.v, 0);
+  const most = [...c.dist].sort((a, b) => b.v - a.v)[0], least = [...c.dist].sort((a, b) => a.v - b.v)[0];
+  const mz = c.pillars[1].zhi;
+  const mine = {
+    pillars: `你的四柱：${c.pillars.map((p) => `${p.name} ${p.gan}${p.zhi}`).join('、')}。`,
+    wuxing: `你的命盤${most.el}最多（${Math.round(most.v / total * 100)}%），${least.el}最少（${Math.round(least.v / total * 100)}%）。`,
+    dm: `你的日主是${c.dm}，屬${c.dmElement}。`,
+    shishen: `你的命盤裡${top}最多。`,
+    ws: `你的月令是${mz}，對${c.dm}${c.dmElement}來說是「${wangShuai(c.dm, mz)}」。`,
+    strength: `你的命盤是${STRENGTH[c.strength]}，幫日主的字佔 ${Math.round(c.ratio * 100)}%。`,
+    fav: c.fav.length ? `你的喜用是${c.fav.join('、')}，忌神是${c.unfav.join('、')}。` : '你的命盤是中和，不分喜忌。',
+    daybranch: `你的日支是${c.pillars[2].zhi}。`,
+  };
+  return t.glossary.map((e) => ({ ...e, mine: mine[e.key] }));
+}
+
+function glossaryItems(c, t, { open = false } = {}) {
+  return baziGlossary(c, t).map((e) => h('details', { class: 'gloss', open: open || null },
+    h('summary', {}, e.term),
+    h('div', { class: 'stack', style: { gap: '6px', paddingTop: '6px' } },
+      para(e.text),
+      ...(e.groups || []).map(([k, gods, txt]) => para(`${k}（${gods}）：${txt}`)),
+      e.key === 'shishen' ? h('div', { class: 'stack', style: { gap: '2px' } }, ...Object.entries(t.tenGod).map(([k, v]) => h('div', { class: 'small muted', style: { lineHeight: 1.6 } }, `${k}：${v}`))) : null,
+      e.mine ? h('div', { class: 'small', style: { color: 'var(--teal)', lineHeight: 1.6 } }, e.mine) : null)));
+}
+
+function openGlossary(c, t) {
+  openSheet((close) => h('div', { class: 'stack' },
+    h('h3', { class: 'serif' }, '八字名詞'),
+    muted('點名詞展開說明，綠色字是你命盤的情況。'),
+    h('div', { class: 'panel stack', style: { gap: '4px' } }, ...glossaryItems(c, t)),
+    h('button', { class: 'btn block', onclick: close }, '關閉')), { full: true });
 }
 
 function baziNatalCard(c, t) {
@@ -205,7 +247,8 @@ function rulesSheet(sys, t) {
 // ---------------- 本命解讀 ----------------
 async function natalPage(root, id) {
   const page = h('div', {}, h('p', { class: 'center muted' }, '計算中…'));
-  root.append(navbar(`${NAME[id]}本命解讀`), page);
+  let glossFn = null;
+  root.append(navbar(`${NAME[id]}本命解讀`, id === 'bazi' ? { label: '名詞', onclick: () => glossFn && glossFn() } : null), page);
   async function draw() {
     let sys, t;
     try { [{ sys }, t] = await Promise.all([loadAll(id), natalTexts(id)]); } catch (err) { failed(page); return; }
@@ -213,6 +256,7 @@ async function natalPage(root, id) {
       fill(page, h('div', { class: 'panel stack', style: { marginTop: '12px' } }, para('還沒有出生資料。'), h('button', { class: 'btn primary block', onclick: () => editBirth(draw) }, '設定生日')));
       return;
     }
+    glossFn = () => openGlossary(sys.chart, t);
     fill(page, ...(id === 'astro' ? astroNatal(sys.chart, t, draw) : baziNatal(sys.chart, t)));
   }
   draw();
@@ -298,7 +342,6 @@ function astroNatal(n, t, redraw) {
 
 function baziNatal(c, t) {
   const out = [];
-  const pl = t.plain;
   const cell = (x, cls = '') => h('div', { class: 'bz-cell ' + cls }, x);
   const table = h('div', { class: 'bz-table', style: { gridTemplateColumns: `44px repeat(${c.pillars.length}, 1fr)` } },
     cell(''), ...c.pillars.map((p) => cell(p.name, 'head')),
@@ -306,56 +349,47 @@ function baziNatal(c, t) {
     cell('天干', 'rowh'), ...c.pillars.map((p) => cell(h('span', { class: 'el-' + element(p.gan) }, p.gan), 'big')),
     cell('地支', 'rowh'), ...c.pillars.map((p) => cell(h('span', { class: 'el-' + zhiElement(p.zhi) }, p.zhi), 'big')),
     cell('藏干', 'rowh'), ...c.pillars.map((p) => cell(p.hide.map((x) => h('div', {}, `${x.gan} ${x.god}`)), 'hide')));
-  out.push(...block('白話摘要', ...baziSummary(c, t).map((x) => para(x))));
-  out.push(...block('命盤', muted(pl.intro['命盤']), table, muted(pl.intro['藏干']),
+
+  // 先介紹名詞，後面的段落直接用這些名詞
+  out.push(...block('先看懂名詞', muted('下面會用到這些名詞。點一下展開，綠色字是你命盤的情況；右上角「名詞」隨時可以再查。'), ...glossaryItems(c, t)));
+  out.push(...block('摘要', ...baziSummary(c, t).map((x) => para(x))));
+  out.push(...block('命盤', table,
     !c.hasTime ? muted('沒有出生時間，所以沒有時柱；五行和十神都只看三柱。') : null,
     ...c.notes.map((x) => h('div', { class: 'warn' }, x))));
 
-  // 日主與出生月份
   const mz = c.pillars[1].zhi;
   const ws = wangShuai(c.dm, mz);
   out.push(...block(`日主：${c.dm}${c.dmElement}`,
-    muted(pl.intro['日主']),
     para(t.dayMaster[c.dm]),
-    muted(pl.intro['出生月份']),
-    para(`生在${mz}月（${t.season[mz]}）：${t.dmMonth[c.dm][mz]}`),
-    para(`這個季節對你的${c.dmElement}來說是「${ws}」，也就是${pl.wsName[ws]}：${t.wangshuai[ws].replace(/^.：/, '')}`),
+    para(`月令是${mz}（${t.season[mz]}）：${t.dmMonth[c.dm][mz]}`),
+    para(`月令對${c.dm}${c.dmElement}是「${ws}」：${t.wangshuai[ws].replace(/^.：/, '')}`),
     muted(t.source)));
 
-  // 身強身弱
   out.push(...block(STRENGTH[c.strength],
-    muted(pl.intro['身強身弱']),
-    para(`幫你的字佔 ${Math.round(c.ratio * 100)}%（出生月份加倍算；55% 以上算身強，45% 以下算身弱）。`),
-    para(t.strength[c.strength]),
-    c.fav.length ? para(`白話說：遇到「${c.fav.map((x) => pl.groupName[x]).join('」「')}」的時候對你有利（喜用）；遇到「${c.unfav.map((x) => pl.groupName[x]).join('」「')}」的時候容易失衡（忌神）。`) : null,
+    para(`幫日主的字佔 ${Math.round(c.ratio * 100)}%。`),
+    para(t.strength[c.strength].replace(/^..：/, '')),
+    c.fav.length ? para(`喜用：${c.fav.join('、')}。忌神：${c.unfav.join('、')}。`) : null,
     favChips(c)));
 
-  // 五行
   const total = c.dist.reduce((s, d) => s + d.v, 0);
   const elLines = [...c.dist.filter((d) => d.v / total >= 0.3).map((d) => t.element[d.el].high), ...c.dist.filter((d) => d.v / total <= 0.07).map((d) => t.element[d.el].low)];
   out.push(...block('五行',
-    muted(pl.intro['五行']),
     bars(c.dist),
     ...elLines.map((x) => para(x)),
     !elLines.length ? muted('五行分布平均，沒有特別旺或特別少的。') : null,
     muted('天干各算 1，地支依藏干比例分配；佔三成以上算旺，不到 7% 算少。')));
 
-  // 十神
   const g = godWeights(c);
   const groups = Object.entries(g.w).sort((a, b) => b[1] - a[1]);
   const gLines = [...groups.filter(([, v]) => v / g.total >= 0.3).map(([k]) => t.group[k].many), ...groups.filter(([, v]) => v === 0).map(([k]) => t.group[k].none)];
+  const present = Object.keys(t.tenGod).filter((k) => g.seen[k]).sort((a, b) => g.seen[b] - g.seen[a]);
   out.push(...block('十神',
-    muted(pl.intro['十神']),
-    ...groups.map(([k, v]) => h('div', { class: 'row small', style: { gap: '8px' } },
-      h('span', { style: { minWidth: '9em' } }, pl.groupName[k]), h('span', { class: 'muted' }, `${k}・份量 ${Math.round(v * 10) / 10}`))),
+    bars(groups.map(([k, v]) => ({ el: k, v: Math.round(v * 10) / 10 }))),
     ...gLines.map((x) => para(x)),
-    muted('命盤裡出現的十神：'),
-    ...Object.keys(t.tenGod).filter((k) => g.seen[k]).sort((a, b) => g.seen[b] - g.seen[a]).map((k) => h('div', { class: 'row small', style: { alignItems: 'flex-start', gap: '8px', lineHeight: 1.7 } },
-      h('span', { class: 'chip tag', style: { flex: 'none' } }, k), h('span', {}, `${pl.godName[k]}。${t.tenGod[k]}`)))));
+    muted('出現的十神（份量）：' + present.map((k) => `${k} ${Math.round(g.seen[k] * 10) / 10}`).join('、'))));
 
-  // 日支、四柱
-  out.push(...block('日支', muted(t.dayBranchIntro), para(t.dayBranch[c.pillars[2].zhi])));
-  out.push(...block('四柱各代表什麼', muted(pl.intro['四柱']), ...c.pillars.map((p) => para(`${t.pillars[p.key]}你的${p.name}是 ${p.gan}${p.zhi}。`))));
+  out.push(...block('日支', para(t.dayBranch[c.pillars[2].zhi])));
+  out.push(...block('四柱各代表什麼', ...c.pillars.map((p) => para(`${t.pillars[p.key]}你的${p.name}是 ${p.gan}${p.zhi}。`))));
   out.push(h('div', { style: { height: '24px' } }));
   return out;
 }
@@ -363,10 +397,12 @@ function baziNatal(c, t) {
 // ---------------- 月份頁 ----------------
 async function monthPage(root, id, dateStr) {
   const page = h('div', {}, h('p', { class: 'center muted' }, '計算中…'));
-  const nav = navbar(id === 'bazi' ? '流月' : '每月行運');
+  let glossFn = null;
+  const nav = navbar(id === 'bazi' ? '流月' : '每月行運', id === 'bazi' ? { label: '名詞', onclick: () => glossFn && glossFn() } : null);
   root.append(nav, page);
   let sys, entries;
   try { ({ sys, entries } = await loadAll(id)); } catch (err) { failed(page); return; }
+  if (id === 'bazi' && sys.chart) natalTexts('bazi').then((t) => { glossFn = () => openGlossary(sys.chart, t); }).catch(() => {});
   const [y, m, d] = dateStr.split('-').map(Number);
   const p = sys.periodAt(new Date(y, m - 1, d, 12));
   if (!p) { fill(page, h('div', { class: 'empty' }, '找不到這個月份。')); return; }

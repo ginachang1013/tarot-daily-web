@@ -71,12 +71,13 @@ async function makeBazi() {
     const out = [];
     const stem = t.tenGods[s.stemGod];
     const j0 = s.items[0].judge;
-    out.push(`主題是「${stem.hint}」（天干 ${s.gan}，對你是${s.stemGod}${j0 === 'fav' ? '，屬於喜用' : j0 === 'unfav' ? '，屬於忌神' : ''}）：${stem.theme}`);
+    const tag = (j) => (j === 'fav' ? '（喜用）' : j === 'unfav' ? '（忌神）' : '');
+    out.push(`天干 ${s.gan}：${s.stemGod}${tag(j0)}。${stem.theme}`);
     const a = t.areas[s.stemGod][j0];
     for (const k of ['工作', '錢', '人際']) out.push(`${k}：${a[k]}`);
     const br = t.tenGods[s.branchGod];
     const j1 = s.items[1].judge;
-    out.push(`背景是「${br.hint}」（地支 ${s.zhi}，對你是${s.branchGod}）${j1 === 'fav' ? '，對你有幫助，這段時間的條件比較有助力。' : j1 === 'unfav' ? '，對你比較耗力，這段時間的條件比較費勁。' : `：${br.theme}`}`);
+    out.push(`地支 ${s.zhi}：${s.branchGod}${tag(j1)}。${j1 === 'fav' ? '背景條件比較有助力。' : j1 === 'unfav' ? '背景條件比較費勁。' : br.theme}`);
     for (const it of s.items) {
       if (it.kind === 'chong') out.push(t.chong[it.pos]);
       if (it.kind === 'he') out.push(t.he[it.pos]);
@@ -115,7 +116,7 @@ async function makeBazi() {
       return {
         title: `${y} ${yearGz}年`, sub: `${md(ms[0].start)} 立春起，到隔年 ${md(ms[11].end)} 前`,
         level: ys?.level, score: ys?.score,
-        paras: ys ? paras(ys).map((x, i) => (i === 0 ? `流年 ${yearGz}的` + x : x)) : [`流年 ${yearGz}。設定生日後會顯示參考等級。`],
+        paras: ys ? [`流年 ${yearGz}`, ...paras(ys)] : [`流年 ${yearGz}。設定生日後會顯示參考等級。`],
         items: ys ? items(ys) : [], periods: ms, barLabel: (p) => String(p.start.getMonth() + 1),
       };
     },
@@ -163,7 +164,7 @@ async function makeAstro() {
   const whereNow = (h) => {
     if (h.slow || !natal?.cusps) return '';
     const hs = natal.house(S.lonOf(A, h.body, h.date));
-    return `（${S.ZH[h.body]}這時走你的第 ${hs} 宮：${t.houses[hs]}）`;
+    return `（${S.ZH[h.body]}走第 ${hs} 宮）`;
   };
   const hitText = (h) => `${hitLabel(h)}：${hitSentence(h)}${whereNow(h)}`;
   // 新月、滿月落在本命第幾宮
