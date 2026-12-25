@@ -340,11 +340,7 @@ async function makeAstro() {
       else paras.push('設定生日後會顯示今年慢行星對你的參考等級。');
       let ysum = null;
       if (ys) {
-        const moves = natal?.cusps ? S.slowPlanetsOfYear(A, natal, y, ['Jupiter', 'Saturn']).map((sp) => {
-          const e = sp.events.find((x) => x.kind === 'house' && !x.back);
-          return e ? `${S.ZH[sp.body]} ${md(e.date)} 進第 ${e.value} 宮，${sp.body === 'Jupiter' ? '機會' : '功課'}轉到「${t.houses[e.value]}」` : null;
-        }).filter(Boolean) : [];
-        ysum = `今年整體${ys.level.name}。${areaSplit(ys.items) || '慢行星沒有碰到你的本命點，大環境比較平穩。'}${moves.length ? moves.join('；') + '。' : ''}${t.sumAdvice[ys.level.name]}`;
+        ysum = `今年整體${ys.level.name}。${areaSplit(ys.items) || '慢行星沒有碰到你的本命點，大環境比較平穩。'}${t.sumAdvice[ys.level.name]}`;
       }
       return { title: `${y} 年`, sub: '以西曆月份計算', level: ys?.level, score: ys?.score, summary: ysum, paras, items: ys ? ys.items.map((h) => ({ label: hitLabel(h), pts: h.pts })) : [], periods: ps, barLabel: (p) => String(p.mo + 1) };
     },
