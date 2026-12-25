@@ -24,7 +24,7 @@ export const setBirth = (b) => kvSet('birthProfile', b);
 
 const md = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
 const lastDay = (end) => new Date(end.getTime() - 86400000);
-const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
+const signed = (n) => (n > 0.04 ? '+' : n < -0.04 ? '−' : '±') + Math.round(Math.abs(n) * 10) / 10;
 export { signed, md };
 
 const textCache = {};
@@ -54,8 +54,25 @@ async function makeBazi() {
   const chart = b?.date ? B.natalChart(lib, b) : null;
   const yearCache = new Map();
   const months = (y) => { if (!yearCache.has(y)) yearCache.set(y, B.monthsOfYear(lib, y)); return yearCache.get(y); };
+  // 計分校正：先扣掉這張命盤遇到 60 甲子的平均，流月再加上半個流年分數（流月在流年的底色上起伏）
+  const base = chart ? B.baseline(chart) : 0;
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const finish = (s, extra) => {
+    const items = [...s.items, ...extra.filter((x) => Math.abs(x.pts) >= 0.05)];
+    const score = r1(items.reduce((a, i) => a + i.pts, 0));
+    return { ...s, items, score, level: B.levelOf(score) };
+  };
+  const yearCacheS = new Map();
+  const yearScore = (gz) => {
+    if (!yearCacheS.has(gz)) yearCacheS.set(gz, finish(B.scorePillar(chart, gz), [{ kind: 'base', label: '個人平均校正', pts: r1(-base) }]));
+    return yearCacheS.get(gz);
+  };
+  const monthScore = (m) => finish(B.scorePillar(chart, m.gz), [
+    { kind: 'base', label: '個人平均校正', pts: r1(-base) },
+    { kind: 'year', label: `流年底色（${m.yearGz}年分數的一半）`, pts: r1(yearScore(m.yearGz).score / 2) },
+  ]);
   const wrap = (m) => {
-    const s = chart ? B.scorePillar(chart, m.gz) : null;
+    const s = chart ? monthScore(m) : null;
     return { id: 'bazi:' + ymd(m.start), start: m.start, end: m.end, title: `${m.gz}月`, short: m.gz, range: `${md(m.start)}–${md(lastDay(m.end))}`, sub: `${m.yearGz}年・${m.jie}起`, level: s?.level, score: s?.score, raw: m, s };
   };
   const periodsInMonth = (y, mo) => {
@@ -103,7 +120,7 @@ async function makeBazi() {
     return out;
   }
   /** 開頭的總結：等級＋有利和要留意的兩三件事＋建議 */
-  function summary(s, kind, { yearGz, y } = {}) {
+  function summary(s, kind, { yearGz, y, ms } = {}) {
     const S2 = t.sum;
     const pos = [], neg = [];
     const j0 = B.judgeOf(chart, s.stemGod), j1 = B.judgeOf(chart, s.branchGod);
@@ -129,7 +146,19 @@ async function makeBazi() {
     }
     const head = `${kind === '流年' ? '今年' : '這個月'}整體${s.level.name}。`;
     const body = (pos.length ? `比較順的是${pos.slice(0, 2).join('、')}` : '') + (pos.length && neg.length ? '；' : '') + (neg.length ? `要留意的是${neg.slice(0, 2).join('、')}` : '') + (pos.length || neg.length ? '。' : '沒有特別強的助力或阻力。');
-    return head + body + tail + S2.advice[s.level.name];
+    let advice = S2.advice[s.level.name];
+    // 年和月方向相反時說明落差，建議跟著改
+    const dir = (lv) => (lv.dots >= 4 ? 1 : lv.dots <= 2 ? -1 : 0);
+    if (kind === '流年' && ms) {
+      const up = ms.filter((p) => dir(p.level) > 0).length, down = ms.filter((p) => dir(p.level) < 0).length;
+      const g = dir(s.level) > 0 && down > up ? 'goodYear' : dir(s.level) < 0 && up > down ? 'badYear' : null;
+      if (g) { tail += S2.gap[g].text; advice = S2.gap[g].advice; }
+    }
+    if (kind === '流月' && yearGz) {
+      const yl = yearScore(yearGz).level;
+      if (dir(yl) * dir(s.level) < 0) tail += S2.gap[dir(s.level) < 0 ? 'downMonth' : 'upMonth'].replace('{y}', yl.name);
+    }
+    return head + body + tail + advice;
   }
   /** 今年比較順、比較費力的月份（用節氣月開始的西曆月份標示） */
   const monthSpread = (ms) => {
@@ -169,11 +198,11 @@ async function makeBazi() {
     year(y) {
       const ms = months(y).map(wrap);
       const yearGz = ms[0].raw.yearGz;
-      const ys = chart ? B.scorePillar(chart, yearGz) : null;
+      const ys = chart ? yearScore(yearGz) : null;
       return {
         title: `${y} ${yearGz}年`, sub: `${md(ms[0].start)} 立春起，到隔年 ${md(ms[11].end)} 前`,
         level: ys?.level, score: ys?.score,
-        summary: ys ? summary(ys, '流年', { y }) : null,
+        summary: ys ? summary(ys, '流年', { y, ms }) : null,
         paras: ys ? [...paras(ys, '流年', { y }), ...monthSpread(ms)] : [`流年 ${yearGz}。設定生日後會顯示參考等級。`],
         items: ys ? items(ys) : [], periods: ms, barLabel: (p) => String(p.start.getMonth() + 1),
       };
@@ -186,8 +215,10 @@ async function makeBazi() {
       '干支：lunar-javascript 排盤，以節氣換月、立春換年。出生時間照當地鐘錶時間，沒有換算真太陽時，也沒有處理夏令時間。',
       '身強身弱：數天干和地支藏干裡生扶日主的比例，月支加倍；55% 以上身強、45% 以下身弱，中間算中和。沒有考慮調候、從格、合化。',
       '喜忌：身強喜食傷、財、官殺，忌比劫、印；身弱反過來；中和不分喜忌。',
-      '流月天干的十神：喜 +2、忌 −2。流月地支本氣的十神：喜 +1、忌 −1。',
+      '流月、流年天干的十神：喜 +2、忌 −2。地支本氣的十神：喜 +1、忌 −1。',
       '地支相沖：沖日支 −2，沖年支、月支、時支各 −1。地支六合：合日支 +1，合其他柱各 +0.5。流年用同一套規則。',
+      '個人平均校正（我們自己加的，傳統八字沒有這一步）：先算你的命盤遇到全部 60 組干支的平均分數，再把每年、每月的分數減掉這個平均。身弱的人喜用只有印、比劫兩組，忌神有三組，不校正的話大多數月份天生偏扣分；身強的人剛好相反。校正後等級代表「比你自己的平常好或差」。',
+      '流月加流年底色（傳統看法）：流月是在流年的底色上起伏，所以流月分數再加上當年流年分數的一半。',
       '天干五合、伏吟、沖太歲、大運只寫進解讀，不加減分數。流年「上半年看天干、下半年看地支」，大運「前五年看天干、後五年看地支」是常見的簡化說法。',
       '大運：lunar-javascript 依性別順排或逆排，起運年齡用節氣距離換算。沒填性別就不排大運。',
     ],
@@ -340,7 +371,10 @@ async function makeAstro() {
       else paras.push('設定生日後會顯示今年慢行星對你的參考等級。');
       let ysum = null;
       if (ys) {
-        ysum = `今年整體${ys.level.name}。${areaSplit(ys.items) || '慢行星沒有碰到你的本命點，大環境比較平穩。'}${t.sumAdvice[ys.level.name]}`;
+        const dir = (lv) => (!lv ? 0 : lv.dots >= 4 ? 1 : lv.dots <= 2 ? -1 : 0);
+        const up = ps.filter((p) => dir(p.level) > 0).length, down = ps.filter((p) => dir(p.level) < 0).length;
+        const g = dir(ys.level) > 0 && down > up ? 'goodYear' : dir(ys.level) < 0 && up > down ? 'badYear' : null;
+        ysum = `今年整體${ys.level.name}。${areaSplit(ys.items) || '慢行星沒有碰到你的本命點，大環境比較平穩。'}${g ? t.sumGap[g].text : ''}${g ? t.sumGap[g].advice : t.sumAdvice[ys.level.name]}`;
       }
       return { title: `${y} 年`, sub: '以西曆月份計算', level: ys?.level, score: ys?.score, summary: ysum, paras, items: ys ? ys.items.map((h) => ({ label: hitLabel(h), pts: h.pts })) : [], periods: ps, barLabel: (p) => String(p.mo + 1) };
     },

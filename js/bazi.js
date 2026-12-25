@@ -139,6 +139,13 @@ export function scorePillar(chart, gz) {
   return { gz, gan, zhi, stemGod, branchGod, items, score, level: levelOf(score) };
 }
 
+/** 這張命盤遇到 60 甲子的平均分數。身弱的人忌神組比喜用組多，不校正的話大多數月份天生偏扣分 */
+export function baseline(chart) {
+  let sum = 0;
+  for (let i = 0; i < 60; i++) sum += scorePillar(chart, GANS[i % 10] + ZHIS[i % 12]).score;
+  return sum / 60;
+}
+
 export const LEVELS = [
   { min: 2.5, name: '有利', dots: 5 },
   { min: 1, name: '略有利', dots: 4 },
