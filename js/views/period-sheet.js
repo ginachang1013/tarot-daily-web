@@ -44,7 +44,7 @@ export function periodBody(sys, p, entries, { close = () => {} } = {}) {
       d.note ? h('div', { class: 'muted small gloss-skip', style: { lineHeight: 1.6 } }, d.note) : null,
       d.level ? h('div', { class: 'row' }, dots(d.level), h('strong', {}, d.level.name), h('span', { class: 'muted small' }, `分數 ${signed(d.score)}`)) : null,
       d.summary ? summaryBox(d.summary) : null,
-      d.view && sys.chart ? ziweiGrid(sys.chart, { decIdx: d.view.decIdx, flow: d.view }) : null,
+      d.view && sys.chart ? h('div', { class: 'gloss-skip' }, ziweiGrid(sys.chart, { decIdx: d.view.decIdx, flow: d.view })) : null,
       d.view && sys.chart ? h('div', { class: 'muted small', style: { lineHeight: 1.6 } }, `淡綠底是這個${d.view.label === '月' ? '月' : '年'}的流${d.view.label}命宮，框起來的「${d.view.short}祿」「${d.view.short}忌」是流${d.view.label}四化；淡紅底是本命命宮${d.view.decIdx >= 0 ? '，綠框是現在的大限' : ''}。`) : null,
       ...d.paras.map((t) => h('div', { class: 'small', style: { lineHeight: 1.7 } }, t)),
       !sys.hasChart ? h('button', { class: 'btn small', onclick: () => { close(); go('/fortune'); } }, '到「運勢」設定生日') : null,
