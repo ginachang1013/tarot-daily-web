@@ -378,7 +378,8 @@ function baziNatal(c, t, sys) {
     para(t.dayMaster[c.dm]),
     para(`月令是${mz}（${t.season[mz]}）：${t.dmMonth[c.dm][mz]}`),
     para(`月令對${c.dm}${c.dmElement}是「${ws}」：${t.wangshuai[ws].replace(/^.：/, '')}`),
-    muted(t.source)));
+    muted(t.source),
+    c.special ? muted(`這是一般命盤的看法；你的命盤是${c.geju}，喜忌以${c.geju}為準。`) : null));
 
   // 身強弱和喜忌：每一組十神說明為什麼是你的喜用或忌神、遇到時會怎樣
   const order = [...c.fav, ...c.unfav, ...['印', '比劫', '食傷', '財', '官殺'].filter((g) => !c.fav.includes(g) && !c.unfav.includes(g))];
@@ -411,7 +412,7 @@ function baziNatal(c, t, sys) {
   out.push(...block(`格局：${c.geju}`,
     c.special ? para(`你的命盤符合${c.geju}的條件，喜忌跟著${c.geju}走（見上面「${c.geju}和喜用忌神」）。如果不看${c.special.kind === 'hua' ? '化格' : '從格'}，月令${mz}的本氣${HIDE[mz][0]}對日主是${c.gejuGod}：${t.geju[c.gejuGod === '比肩' ? '建祿格' : c.gejuGod === '劫財' ? '月刃格' : c.gejuGod + '格']}`)
       : para(`月令${mz}的本氣是${HIDE[mz][0]}，對你的日主${c.dm}是${c.gejuGod}，所以是${c.geju}。${t.geju[c.geju]}`),
-    muted(t.gejuNote)));
+    c.special ? null : muted(t.gejuNote)));
 
   const total = c.dist.reduce((s, d) => s + d.v, 0);
   const elLines = [...c.dist.filter((d) => d.v / total >= 0.3).map((d) => t.element[d.el].high), ...c.dist.filter((d) => d.v / total <= 0.07).map((d) => t.element[d.el].low)];
@@ -459,7 +460,7 @@ function baziNatal(c, t, sys) {
     muted(t.natRel.intro),
     ...(rels.length ? rels.map((r) => para(relLine(r))) : [para(t.natRel.none)]),
     muted(t.star.intro),
-    ...(stars.length ? stars.map(({ k, p }) => para(`${k}在${p.name}（${p.zhi}）：${t.star[k]}${t.star.pos[p.key]}。`)) : [para(t.star.none)])));
+    ...(stars.length ? [...new Set(stars.map((x) => x.k))].map((k) => { const ps = stars.filter((x) => x.k === k).map((x) => x.p); return para(`${k}在${ps.map((p) => `${p.name}（${p.zhi}）`).join('、')}：${t.star[k]}${ps.map((p) => t.star.pos[p.key]).join('；')}。`); }) : [para(t.star.none)])));
 
   // 大運
   if (c.dayun) {
