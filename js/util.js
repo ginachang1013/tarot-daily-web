@@ -82,7 +82,7 @@ export function openSheet(content, { full = false, onClose } = {}) {
     backdrop.remove();
     onClose?.();
   };
-  const grab = h('div', { class: 'grab-zone', 'aria-hidden': 'true' }, h('div', { class: 'grab' }));
+  const grab = h('div', { class: 'grab-zone', title: '往下拉關閉', 'aria-label': '往下拉關閉' }, h('div', { class: 'grab' }));
   const sheet = h('div', { class: 'sheet' + (full ? ' full' : ''), role: 'dialog', 'aria-modal': 'true' }, grab);
   sheet.appendChild(typeof content === 'function' ? content(close) : content);
   const backdrop = h('div', { class: 'sheet-backdrop', onclick: (e) => { if (e.target === backdrop && !dragMoved) close(); } }, sheet);
