@@ -15,6 +15,33 @@ const HIDE_W = { 1: [1], 2: [0.7, 0.3], 3: [0.6, 0.3, 0.1] };
 const CHONG = ['子午', '丑未', '寅申', '卯酉', '辰戌', '巳亥'];
 const HE6 = ['子丑', '寅亥', '卯戌', '辰酉', '巳申', '午未'];
 const pairIn = (list, a, b) => list.includes(a + b) || list.includes(b + a);
+// 三合局：[三個地支, 化出的五行]，中間那個是中神（子午卯酉），半合要有中神
+export const SANHE = [['申子辰', 4], ['亥卯未', 0], ['寅午戌', 1], ['巳酉丑', 3]];
+// 相刑：寅巳申無恩之刑、丑戌未恃勢之刑、子卯無禮之刑，辰午酉亥自刑
+const XING = { 寅巳: '無恩之刑', 巳申: '無恩之刑', 寅申: '無恩之刑', 丑戌: '恃勢之刑', 戌未: '恃勢之刑', 丑未: '恃勢之刑', 子卯: '無禮之刑' };
+const ZIXING = '辰午酉亥';
+const HAI = ['子未', '丑午', '寅巳', '卯辰', '申亥', '酉戌'];
+const xingOf = (a, b) => (a === b ? (ZIXING.includes(a) ? '自刑' : null) : XING[a + b] || XING[b + a] || null);
+/** 兩個地支之間的刑、害（相沖的刑不另算，沖比較重） */
+export function xingHai(a, b) {
+  const out = [];
+  const x = xingOf(a, b);
+  if (x && !pairIn(CHONG, a, b)) out.push({ kind: 'xing', name: x });
+  if (pairIn(HAI, a, b)) out.push({ kind: 'hai' });
+  return out;
+}
+/** 一個地支加上命盤裡的地支，能不能組成三合或半合 */
+export function sanheWith(zhi, pillars) {
+  const out = [];
+  for (const [set, el] of SANHE) {
+    if (!set.includes(zhi)) continue;
+    const others = [...set].filter((z) => z !== zhi);
+    const hit = others.map((z) => pillars.find((p) => p.zhi === z)).filter(Boolean);
+    if (hit.length === 2) out.push({ kind: 'sanhe', el: EL[el], set, ps: hit });
+    else if (hit.length === 1 && (zhi === set[1] || hit[0].zhi === set[1])) out.push({ kind: 'banhe', el: EL[el], set, ps: hit });
+  }
+  return out;
+}
 // 月支對應的節（換月的節氣）
 export const JIE_OF = { 寅: '立春', 卯: '驚蟄', 辰: '清明', 巳: '立夏', 午: '芒種', 未: '小暑', 申: '立秋', 酉: '白露', 戌: '寒露', 亥: '立冬', 子: '大雪', 丑: '小寒' };
 
@@ -94,11 +121,11 @@ export function natalChart(lib, birth) {
   }
   const ratio = support / total;
   const strength = ratio >= 0.55 ? 'strong' : ratio <= 0.45 ? 'weak' : 'balanced';
-  const fav = strength === 'strong' ? ['食傷', '財', '官殺'] : strength === 'weak' ? ['印', '比劫'] : [];
-  const unfav = strength === 'strong' ? ['比劫', '印'] : strength === 'weak' ? ['食傷', '財', '官殺'] : [];
+  const pick = decideFav({ pillars, dm, dist, ratio, strength });
+  const { fav, unfav, special, tiaohou } = pick;
   // 格局：月令本氣的十神（簡化版，不看透干）
   const mGod = tenGod(dm, HIDE[pillars[1].zhi][0]);
-  const geju = mGod === '比肩' ? '建祿格' : mGod === '劫財' ? '月刃格' : mGod + '格';
+  const geju = special ? special.name : mGod === '比肩' ? '建祿格' : mGod === '劫財' ? '月刃格' : mGod + '格';
   // 大運：要性別才能決定順逆
   let dayun = null;
   if (birth.gender === '男' || birth.gender === '女') {
@@ -112,7 +139,70 @@ export function natalChart(lib, birth) {
       }),
     };
   }
-  return { birth, hasTime, pillars, dm, dmElement: element(dm), dist: dist.map((v, i) => ({ el: EL[i], v: Math.round(v * 10) / 10 })), ratio, strength, fav, unfav, notes, geju, gejuGod: mGod, dayun };
+  return { birth, hasTime, pillars, dm, dmElement: element(dm), dist: dist.map((v, i) => ({ el: EL[i], v: Math.round(v * 10) / 10 })), ratio, strength, fav, unfav, special, tiaohou, notes, geju, gejuGod: mGod, dayun };
+}
+
+const GROUPS = ['比劫', '食傷', '財', '官殺', '印'];
+/** 某個五行對日主是哪一組十神 */
+const groupOfEl = (dm, el) => GROUPS[(el - ganEl(dm) + 5) % 5];
+const HUA = { 甲己: 2, 乙庚: 3, 丙辛: 4, 丁壬: 0, 戊癸: 1 }; // 天干五合化出的五行（土金水木火）
+const huaOf = (a, b) => HUA[a + b] ?? HUA[b + a];
+
+/**
+ * 決定喜用忌神，依序看：
+ * 1. 化氣格（《子平真詮》《三命通會》的條件）：日干和月干或時干五合，只合一個；化出的五行是月令本氣（化神當令）；
+ *    其他天干沒有剋化神的；日干在地支藏干裡完全沒有同五行（無根）。喜化神和生化神的五行，忌剋化神的五行。
+ * 2. 從格（《滴天髓》從象）：幫身比例 15% 以下、日干無根、其他天干沒有比劫和印 → 從弱，跟從最旺的一組；
+ *    幫身比例 85% 以上、天干沒有官殺、官殺份量不到 0.3 → 從強，喜印比劫，忌財官殺。
+ * 3. 一般命盤用扶抑（身強身弱），再看調候（《窮通寶鑑》）：生在子、丑月（大雪到立春）命盤偏寒需要火，
+ *    生在午、未月（芒種到立秋）偏熱需要水；命盤裡這個五行不到 1 份時，它所屬的十神算喜用。
+ */
+function decideFav({ pillars, dm, dist, ratio, strength }) {
+  const dmEl = ganEl(dm);
+  const others = pillars.filter((p) => p.key !== 'day');
+  const rooted = pillars.some((p) => HIDE[p.zhi].some((g) => ganEl(g) === dmEl));
+  const monthEl = ganEl(HIDE[pillars[1].zhi][0]);
+  const els = (gs) => gs.map((g) => EL[g]);
+  // 1. 化氣格
+  const partners = pillars.filter((p) => (p.key === 'month' || p.key === 'time') && huaOf(dm, p.gan) !== undefined);
+  const sameStem = others.filter((p) => partners.length && p.gan === partners[0].gan).length;
+  if (partners.length === 1 && sameStem === 1 && !rooted) {
+    const h = huaOf(dm, partners[0].gan);
+    const keH = (h + 3) % 5; // 剋化神的五行
+    const blocked = others.some((p) => p !== partners[0] && ganEl(p.gan) === keH);
+    if (monthEl === h && !blocked) {
+      const favEl = [h, (h + 4) % 5];
+      return {
+        fav: favEl.map((e) => groupOfEl(dm, e)), unfav: [groupOfEl(dm, keH)], tiaohou: null,
+        special: { kind: 'hua', name: `化${EL[h]}格`, el: EL[h], with: partners[0], favEl: els(favEl), unfavEl: [EL[keH]] },
+      };
+    }
+  }
+  // 2. 從格
+  const stemGroups = others.map((p) => GROUP[tenGod(dm, p.gan)]);
+  if (ratio <= 0.15 && !rooted && !stemGroups.some((g) => g === '比劫' || g === '印')) {
+    const w = { 食傷: 0, 財: 0, 官殺: 0 };
+    for (const [i, v] of dist.entries()) { const g = groupOfEl(dm, i); if (g in w) w[g] += v; }
+    const top = Object.keys(w).sort((a, b) => w[b] - w[a])[0];
+    const C = { 食傷: ['從兒格', ['食傷', '財'], ['印', '官殺']], 財: ['從財格', ['財', '食傷', '官殺'], ['比劫', '印']], 官殺: ['從殺格', ['官殺', '財'], ['食傷', '比劫', '印']] }[top];
+    return { fav: C[1], unfav: C[2], tiaohou: null, special: { kind: 'congWeak', name: C[0], top } };
+  }
+  const gW = dist[(dmEl + 3) % 5];
+  if (ratio >= 0.85 && !stemGroups.includes('官殺') && gW < 0.3) {
+    return { fav: ['印', '比劫'], unfav: ['財', '官殺'], tiaohou: null, special: { kind: 'congStrong', name: '從強格' } };
+  }
+  // 3. 扶抑＋調候
+  let fav = strength === 'strong' ? ['食傷', '財', '官殺'] : strength === 'weak' ? ['印', '比劫'] : [];
+  let unfav = strength === 'strong' ? ['比劫', '印'] : strength === 'weak' ? ['食傷', '財', '官殺'] : [];
+  let tiaohou = null;
+  const mz = pillars[1].zhi;
+  const need = '子丑'.includes(mz) ? 1 : '午未'.includes(mz) ? 4 : null; // 火 or 水
+  if (need !== null && dist[need] < 1) {
+    const g = groupOfEl(dm, need);
+    tiaohou = { el: EL[need], group: g, season: need === 1 ? 'cold' : 'hot', agree: fav.includes(g) };
+    if (!fav.includes(g)) { fav = [...fav, g]; unfav = unfav.filter((x) => x !== g); }
+  }
+  return { fav, unfav, special: null, tiaohou };
 }
 
 const POS_NAME = { year: '年支', month: '月支', day: '日支', time: '時支' };
@@ -134,6 +224,14 @@ export function scorePillar(chart, gz) {
   for (const p of chart.pillars) {
     if (pairIn(CHONG, zhi, p.zhi)) items.push({ kind: 'chong', pos: p.key, label: `${zhi}沖${p.zhi}（${POS_NAME[p.key]}）`, pts: CHONG_PTS[p.key] });
     if (pairIn(HE6, zhi, p.zhi)) items.push({ kind: 'he', pos: p.key, label: `${zhi}${p.zhi}六合（${POS_NAME[p.key]}）`, pts: HE_PTS[p.key] });
+    const xh = xingHai(zhi, p.zhi);
+    if (xh.length) items.push({ kind: 'xinghai', pos: p.key, label: `${zhi}${p.zhi}${xh.map((x) => (x.kind === 'xing' ? '相刑' : '相害')).join('又')}（${POS_NAME[p.key]}）`, pts: p.key === 'day' ? -1 : -0.5 });
+  }
+  for (const r of sanheWith(zhi, chart.pillars)) {
+    const g = groupOfEl(chart.dm, EL.indexOf(r.el));
+    const j = chart.fav.includes(g) ? 'fav' : chart.unfav.includes(g) ? 'unfav' : 'mid';
+    const w = r.kind === 'sanhe' ? 1 : 0.5;
+    items.push({ kind: r.kind, label: `${zhi}${r.ps.map((p) => p.zhi).join('')}${r.kind === 'sanhe' ? '三合' : '半合'}${r.el}（${g}）`, judge: j, pts: j === 'fav' ? w : j === 'unfav' ? -w : 0 });
   }
   const score = items.reduce((s, i) => s + i.pts, 0);
   return { gz, gan, zhi, stemGod, branchGod, items, score, level: levelOf(score) };
@@ -212,6 +310,41 @@ export function groupElement(dm, group) {
   const k = ['比劫', '食傷', '財', '官殺', '印'].indexOf(group);
   return EL[(ganEl(dm) + k) % 5];
 }
+const fillT = (x, o) => Object.entries(o).reduce((a, [k, v]) => a.replaceAll(`{${k}}`, v), x);
+const SEASON_FEEL = { cold: '寒', hot: '燥熱' };
+/** 某一組十神為什麼是這張命盤的喜用、忌神或不算喜忌（t = bazi-texts） */
+export function whyText(c, g, t) {
+  const j = c.fav.includes(g) ? 'fav' : c.unfav.includes(g) ? 'unfav' : 'mid';
+  const sp = c.special;
+  const gel = groupElement(c.dm, g);
+  if (sp?.kind === 'congWeak') return t.special.congWeak.groups[sp.name][g];
+  if (sp) {
+    return fillT(t.special[sp.kind][j], { g, gel, el: sp.el || '', top: sp.top || '', rel: gel === sp.el ? `就是化出來的${sp.el}` : `會生${sp.el}` });
+  }
+  if (c.tiaohou && g === c.tiaohou.group && !c.tiaohou.agree) return `${g}屬${gel}，是調候需要的五行，所以算喜用。`;
+  return t.why[c.strength][g];
+}
+/** 喜忌的總說明：特殊格局、扶抑、調候 */
+export function favIntro(c, t) {
+  const sp = c.special, out = [];
+  const ratio = Math.round(c.ratio * 100);
+  if (sp) {
+    const T = t.special[sp.kind];
+    const pos = sp.with ? (sp.with.key === 'month' ? '月干' : '時干') : '';
+    out.push(fillT(T.intro, { dm: c.dm, pos, gan: sp.with?.gan || '', el: sp.el || '', name: sp.name, ratio, top: sp.top || '' }));
+    out.push(fillT(T.summary, { el: sp.el || '', ke: sp.unfavEl ? sp.unfavEl.join('、') : '', fav: c.fav.join('、'), unfav: c.unfav.join('、') }));
+    return out;
+  }
+  const th = c.tiaohou, mz = c.pillars[1].zhi;
+  if (th && c.strength === 'balanced') out.push(fillT(t.tiao.balancedSummary, { el: th.el, g: th.group }));
+  else if (th && !th.agree) {
+    const STR = { strong: '身強', weak: '身弱' }[c.strength];
+    const base = c.strength === 'strong' ? [['食傷', '財', '官殺'], ['比劫', '印']] : [['印', '比劫'], ['食傷', '財', '官殺']];
+    out.push(fillT(t.tiao.mixed, { str: STR, fav: base[0].join('、'), unfav: base[1].filter((x) => x !== th.group).join('、') }));
+  } else out.push(t.favSummary[c.strength]);
+  if (th && c.strength !== 'balanced') out.push(fillT(th.agree ? t.tiao.agree : t.tiao[th.season], { mz, g: th.group, el: th.el, feel: SEASON_FEEL[th.season] }));
+  return out;
+}
 /** 對這張命盤是喜用、忌神或都不是 */
 export const judgeOf = (chart, god) => (chart.fav.includes(GROUP[god]) ? 'fav' : chart.unfav.includes(GROUP[god]) ? 'unfav' : 'mid');
 /** 一組干支跟命盤四柱的關係：地支沖、六合，天干五合，伏吟 */
@@ -223,9 +356,42 @@ export function relations(chart, gz) {
     if (pairIn(CHONG, zhi, p.zhi)) out.push({ kind: 'chong', pos: p.key, p });
     if (pairIn(HE6, zhi, p.zhi)) out.push({ kind: 'he', pos: p.key, p });
     if (pairIn(GAN_HE, gan, p.gan)) out.push({ kind: 'ganhe', pos: p.key, p });
+    for (const x of xingHai(zhi, p.zhi)) out.push({ ...x, pos: p.key, p });
+  }
+  for (const r of sanheWith(zhi, chart.pillars)) out.push({ ...r, group: groupOfEl(chart.dm, EL.indexOf(r.el)) });
+  return out;
+}
+/** 命盤四柱地支之間的關係 */
+export function natalRelations(chart) {
+  const ps = chart.pillars, out = [];
+  for (let i = 0; i < ps.length; i++) for (let k = i + 1; k < ps.length; k++) {
+    const a = ps[i], b = ps[k];
+    if (pairIn(CHONG, a.zhi, b.zhi)) out.push({ kind: 'chong', a, b });
+    if (pairIn(HE6, a.zhi, b.zhi)) out.push({ kind: 'he', a, b });
+    for (const x of xingHai(a.zhi, b.zhi)) out.push({ ...x, a, b });
+  }
+  for (const [set, el] of SANHE) {
+    const hit = [...set].map((z) => ps.find((p) => p.zhi === z));
+    const n = hit.filter(Boolean).length;
+    if (n === 3) out.push({ kind: 'sanhe', el: EL[el], ps: hit, group: groupOfEl(chart.dm, el) });
+    else if (n === 2 && hit[1]) out.push({ kind: 'banhe', el: EL[el], ps: hit.filter(Boolean), group: groupOfEl(chart.dm, el) });
   }
   return out;
 }
+// 神煞（《三命通會》常見口訣）
+const GUIREN = { 甲: '丑未', 戊: '丑未', 庚: '丑未', 乙: '子申', 己: '子申', 丙: '亥酉', 丁: '亥酉', 壬: '巳卯', 癸: '巳卯', 辛: '寅午' };
+const WENCHANG = { 甲: '巳', 乙: '午', 丙: '申', 丁: '酉', 戊: '申', 己: '酉', 庚: '亥', 辛: '子', 壬: '寅', 癸: '卯' };
+const BY_SANHE = { 桃花: '酉卯午子', 驛馬: '寅申亥巳', 華蓋: '辰戌丑未' }; // 依申子辰、寅午戌、巳酉丑、亥卯未的順序
+const sanheIdx = (z) => ['申子辰', '寅午戌', '巳酉丑', '亥卯未'].findIndex((x) => x.includes(z));
+/** 這張命盤的神煞落在哪些地支：天乙貴人、文昌看日干；桃花、驛馬、華蓋看年支和日支 */
+export function shenshaZhi(chart) {
+  const dm = chart.dm, y = chart.pillars[0].zhi, d = chart.pillars[2].zhi;
+  const out = { 天乙貴人: [...GUIREN[dm]], 文昌: [WENCHANG[dm]] };
+  for (const [k, row] of Object.entries(BY_SANHE)) out[k] = [...new Set([row[sanheIdx(y)], row[sanheIdx(d)]])];
+  return out;
+}
+/** 某個地支是這張命盤的哪些神煞 */
+export const shenshaOf = (chart, zhi) => Object.entries(shenshaZhi(chart)).filter(([, zs]) => zs.includes(zhi)).map(([k]) => k);
 /** 兩個地支：沖、合或無 */
 export const zhiRel = (a, b) => (pairIn(CHONG, a, b) ? 'chong' : pairIn(HE6, a, b) ? 'he' : null);
 /** 某一年所在的大運 */

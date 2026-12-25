@@ -100,7 +100,7 @@ async function makeBazi() {
     out.push(t.come[g0]); // 對你好不好，下面的工作、錢、人際已經分開寫
     if (g1 !== g0) out.push(`地支的${s.branchGod}：${t.come[g1]}${oc(g1, j1)}`);
     if (kind === '流年') {
-      out.push(`對你來說：${t.why[chart.strength][g0]}`);
+      out.push(`對你來說：${B.whyText(chart, g0, t)}`);
       out.push(j0 === j1 ? `今年的底色：上下半年都${t.half[j0]}。` : `今年的底色：上半年看天干${s.stemGod}，${t.half[j0]}；下半年看地支${s.branchGod}，${t.half[j1]}。`);
     }
     const a = t.areas[s.stemGod][j0];
@@ -110,7 +110,14 @@ async function makeBazi() {
       if (r.kind === 'chong') out.push(`${s.zhi}沖你的${ZPOS[r.pos]}${r.p.zhi}：${t.chongPos[r.pos]}`);
       if (r.kind === 'he') out.push(`${s.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}六合：${t.hePos[r.pos]}`);
       if (r.kind === 'ganhe') out.push(`${s.gan}合你的${GPOS[r.pos]}${r.p.gan}：${after(t.ganHe[r.pos])}`);
+      if (r.kind === 'xing') out.push(`${s.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}${r.name === '自刑' ? '自刑' : `相刑（${r.name}）`}：${t.xingPos[r.pos]}`);
+      if (r.kind === 'hai') out.push(`${s.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}相害：${t.haiPos[r.pos]}`);
+      if (r.kind === 'sanhe' || r.kind === 'banhe') {
+        const j = B.judgeOf(chart, r.group === '比劫' ? '比肩' : ({ 食傷: '食神', 財: '正財', 官殺: '正官', 印: '正印' })[r.group]);
+        out.push(`${s.zhi}和你命盤的${r.ps.map((p) => p.zhi).join('、')}${r.kind === 'sanhe' ? '三合' : '半合'}${r.el}：${r.el}對你是${r.group}${tag(j)}，${t.heEffect[j].replace('{g}', r.group)}`);
+      }
     }
+    for (const star of B.shenshaOf(chart, s.zhi)) out.push(`${kind === '流年' ? '今年' : '這個月'}地支${s.zhi}${t.starFlow[star]}`);
     if (kind === '流月' && yearGz) {
       const rel = B.zhiRel(s.zhi, yearGz[1]);
       if (rel) out.push(t.taisui[rel]);
@@ -132,7 +139,13 @@ async function makeBazi() {
       if (r.kind === 'chong') neg.push(`${S2.pos[r.pos]}（${s.zhi}沖${ZPOS[r.pos]}）`);
       if (r.kind === 'he') pos.push(`${S2.pos[r.pos]}（${s.zhi}合${ZPOS[r.pos]}）`);
       if (r.kind === 'fuyin') neg.push(`舊事重來（伏吟${ZPOS[r.pos].replace('支', '柱')}）`);
+      if (r.kind === 'xing' || r.kind === 'hai') neg.push(`${S2.pos[r.pos]}（${s.zhi}${r.kind === 'xing' ? '刑' : '害'}${ZPOS[r.pos]}）`);
+      if (r.kind === 'sanhe' || r.kind === 'banhe') {
+        const j = chart.fav.includes(r.group) ? 'fav' : chart.unfav.includes(r.group) ? 'unfav' : 'mid';
+        put(j, `${S2.group[r.group]}（${r.kind === 'sanhe' ? '三合' : '半合'}${r.el}，${j === 'fav' ? '喜用' : '忌神'}）`);
+      }
     }
+    for (const star of B.shenshaOf(chart, s.zhi)) if (S2.star[star]) pos.push(S2.star[star]);
     if (kind === '流月' && yearGz && B.zhiRel(s.zhi, yearGz[1]) === 'chong') neg.push('今年在推的事（沖太歲）');
     let tail = '';
     if (kind === '流年' && y) {
@@ -213,12 +226,19 @@ async function makeBazi() {
     },
     rules: [
       '干支：lunar-javascript 排盤，以節氣換月、立春換年。出生時間照當地鐘錶時間，沒有換算真太陽時，也沒有處理夏令時間。',
-      '身強身弱：數天干和地支藏干裡生扶日主的比例，月支加倍；55% 以上身強、45% 以下身弱，中間算中和。沒有考慮調候、從格、合化。',
-      '喜忌：身強喜食傷、財、官殺，忌比劫、印；身弱反過來；中和不分喜忌。',
+      '身強身弱：數天干和地支藏干裡生扶日主的比例，月支加倍；55% 以上身強、45% 以下身弱，中間算中和。',
+      '喜忌的判斷順序：先看化格，再看從格，都不是才用身強身弱（扶抑），最後看調候。',
+      '化格（依《子平真詮》《三命通會》的條件）：日干和月干或時干五合、只合一個；化出的五行是月令本氣；其他天干沒有剋它的；日干在地支藏干裡沒有同五行的根。喜化出的五行和生它的五行，忌剋它的五行。十神仍用原本的日主列，方便對照。',
+      '從格（依《滴天髓》從象）：幫身的字 15% 以下、日干沒有根、其他天干沒有比劫和印，就從命盤最旺的一組（食傷叫從兒、財叫從財、官殺叫從殺）；幫身的字 85% 以上、天干沒有官殺、官殺份量不到 0.3，叫從強，喜印比劫、忌財官殺。條件不完全符合就照身強身弱看。',
+      '扶抑：身強喜食傷、財、官殺，忌比劫、印；身弱反過來；中和不分喜忌。',
+      '調候（依《窮通寶鑑》）：生在子、丑月（大雪到立春前）要火，生在午、未月（芒種到立秋前）要水；命盤裡這個五行不到 1 份時調候優先，它所屬的十神算喜用。',
       '流月、流年天干的十神：喜 +2、忌 −2。地支本氣的十神：喜 +1、忌 −1。',
       '地支相沖：沖日支 −2，沖年支、月支、時支各 −1。地支六合：合日支 +1，合其他柱各 +0.5。流年用同一套規則。',
-      '個人平均校正（我們自己加的，傳統八字沒有這一步）：先算你的命盤遇到全部 60 組干支的平均分數，再把每年、每月的分數減掉這個平均。身弱的人喜用只有印、比劫兩組，忌神有三組，不校正的話大多數月份天生偏扣分；身強的人剛好相反。校正後等級代表「比你自己的平常好或差」。',
+      '個人平均校正（我們自己加的，傳統八字沒有這一步）：先算你的命盤遇到全部 60 組干支的平均分數，每年、每月的分數都減掉這個平均。喜用和忌神的組數常常不一樣多（例如身弱喜兩組、忌三組），用個人平均當基準，等級說的就是「比你自己的平常好或差」。',
       '流月加流年底色（傳統看法）：流月是在流年的底色上起伏，所以流月分數再加上當年流年分數的一半。',
+      '地支相刑、相害（寅巳申、丑戌未、子卯、辰午酉亥自刑；子未、丑午、寅巳、卯辰、申亥、酉戌相害）：刑害日支 −1，刑害其他柱各 −0.5；同時相沖的刑只算沖。',
+      '三合、半合（申子辰水、亥卯未木、寅午戌火、巳酉丑金；半合要有子午卯酉）：合出的五行是喜用 +1（半合 +0.5），是忌神 −1（半合 −0.5）。',
+      '神煞（依《三命通會》口訣）：天乙貴人、文昌看日干；桃花、驛馬、華蓋看年支和日支。神煞只寫進解讀，不加減分數。',
       '天干五合、伏吟、沖太歲、大運只寫進解讀，不加減分數。流年「上半年看天干、下半年看地支」，大運「前五年看天干、後五年看地支」是常見的簡化說法。',
       '大運：lunar-javascript 依性別順排或逆排，起運年齡用節氣距離換算。沒填性別就不排大運。',
     ],

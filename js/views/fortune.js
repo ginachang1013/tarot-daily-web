@@ -5,7 +5,7 @@
 import { allEntries } from '../db.js';
 import { h, fill, openSheet, confirmSheet, toast, ymd } from '../util.js';
 import { getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSystem, setHouseSystem } from '../systems.js';
-import { element, zhiElement, wangShuai, godWeights, GROUP, groupElement, judgeOf, dayunAt, HIDE, tenGod as tenGodRaw } from '../bazi.js';
+import { element, zhiElement, wangShuai, godWeights, GROUP, groupElement, judgeOf, dayunAt, HIDE, whyText, favIntro, natalRelations, shenshaZhi, tenGod as tenGodRaw } from '../bazi.js';
 import { signName, degMin, HOUSE_SYSTEMS, SIGNS, signOf, ZH, natalSummary, orbText, ELEMENTS, MODES, elementOf } from '../astro.js';
 import { PLACES } from '../places.js';
 import { dots, yearBars, periodBody, summaryBox } from './period-sheet.js';
@@ -194,9 +194,15 @@ function baziGlossary(c, t) {
     shishen: `你的命盤裡${top}最多。`,
     ws: `你的月令是${mz}，對${c.dm}${c.dmElement}來說是「${wangShuai(c.dm, mz)}」。`,
     strength: `你的命盤是${STRENGTH[c.strength]}，幫日主的字佔 ${Math.round(c.ratio * 100)}%。`,
-    fav: c.fav.length ? `你的喜用是${c.fav.join('、')}，忌神是${c.unfav.join('、')}。` : '你的命盤是中和，不分喜忌。',
+    fav: c.fav.length ? `你的喜用是${c.fav.join('、')}${c.unfav.length ? `，忌神是${c.unfav.join('、')}` : '，沒有特別的忌神'}。` : '你的命盤是中和，不分喜忌。',
     daybranch: `你的日支是${c.pillars[2].zhi}。`,
-    geju: `你的月令${c.pillars[1].zhi}本氣是${HIDE[c.pillars[1].zhi][0]}，對日主是${c.gejuGod}，所以是${c.geju}。`,
+    geju: c.special ? `你的命盤符合${c.geju}的條件。` : `你的月令${c.pillars[1].zhi}本氣是${HIDE[c.pillars[1].zhi][0]}，對日主是${c.gejuGod}，所以是${c.geju}。`,
+    cong: c.special && c.special.kind !== 'hua' ? `你的命盤是${c.geju}。` : '你的命盤不符合從格的條件，喜忌照身強身弱看。',
+    hua: c.special?.kind === 'hua' ? `你的命盤是${c.geju}。` : '你的命盤不符合化格的條件。',
+    sanhe: (() => { const r = natalRelations(c).filter((x) => x.kind === 'sanhe' || x.kind === 'banhe'); return r.length ? `你的命盤有${r.map((x) => `${x.ps.map((p) => p.zhi).join('')}${x.kind === 'sanhe' ? '三合' : '半合'}${x.el}`).join('、')}。` : '你的命盤四柱之間沒有三合或半合。'; })(),
+    xinghai: (() => { const r = natalRelations(c).filter((x) => x.kind === 'xing' || x.kind === 'hai'); return r.length ? `你的命盤有${r.map((x) => `${x.a.zhi}${x.b.zhi}${x.kind === 'xing' ? '相刑' : '相害'}`).join('、')}。` : '你的命盤四柱之間沒有刑、害。'; })(),
+    shensha: (() => { const st = Object.entries(shenshaZhi(c)).map(([k, zs]) => [k, c.pillars.filter((p) => zs.includes(p.zhi)).map((p) => p.name)]).filter(([, ps]) => ps.length); return st.length ? `你的命盤有${st.map(([k, ps]) => `${k}（${ps.join('、')}）`).join('、')}。` : '你的命盤沒有這幾顆常見神煞。'; })(),
+    tiaohou: c.tiaohou ? `你生在${mz}月，命盤裡${c.tiaohou.el}不到一份，需要${c.tiaohou.el}調候，屬${c.tiaohou.el}的${c.tiaohou.group}算喜用。` : c.special ? `你的命盤是${c.geju}，喜忌跟著格局走，不另外看調候。` : `你生在${mz}月，不用特別調候。`,
     dayun: c.dayun ? `你的大運${c.dayun.forward ? '順排' : '逆排'}，每次大約在${c.dayun.startMonth}/${c.dayun.startDay}前後換運。` : '你還沒填性別，所以沒有排大運。',
   };
   return t.glossary.map((e) => ({ ...e, mine: mine[e.key] }));
@@ -222,7 +228,7 @@ function openGlossary(c, t) {
 
 function baziNatalCard(c, t, pt) {
   return h('div', { class: 'panel stack', style: { gap: '10px' } },
-    h('div', { class: 'serif', style: { fontSize: '17px', color: 'var(--teal)' } }, `日主${c.dm}${c.dmElement}・${STRENGTH[c.strength]}・${c.geju}`),
+    h('div', { class: 'serif', style: { fontSize: '17px', color: 'var(--teal)' } }, `日主${c.dm}${c.dmElement}・${c.special ? c.geju : `${STRENGTH[c.strength]}・${c.geju}`}`),
     pillarGrid(c),
     h('div', { class: 'muted small' }, '五行分布'),
     bars(c.dist),
@@ -369,12 +375,14 @@ function baziNatal(c, t, sys) {
   // 身強弱和喜忌：每一組十神說明為什麼是你的喜用或忌神、遇到時會怎樣
   const order = [...c.fav, ...c.unfav, ...['印', '比劫', '食傷', '財', '官殺'].filter((g) => !c.fav.includes(g) && !c.unfav.includes(g))];
   const J = { fav: '喜用', unfav: '忌神', mid: '不算喜忌' };
-  out.push(...block(`${STRENGTH[c.strength]}和喜用忌神`,
-    para(`幫日主的字（比劫、印）佔 ${Math.round(c.ratio * 100)}%，屬於${STRENGTH[c.strength]}。${pt.favSummary[c.strength].replace(/^你(身弱|身強)，/, '').replace(/^你的命盤中和，/, '')}`),
+  const intro = favIntro(c, pt);
+  out.push(...block(`${c.special ? c.special.name : STRENGTH[c.strength]}和喜用忌神`,
+    c.special ? para(intro.join('')) : para(`幫日主的字（比劫、印）佔 ${Math.round(c.ratio * 100)}%，屬於${STRENGTH[c.strength]}。${intro[0].replace(/^你(身弱|身強)，/, '').replace(/^你的命盤中和，/, '')}`),
+    !c.special && intro[1] ? para(intro[1]) : null,
     ...order.map((g) => {
       const j = c.fav.includes(g) ? 'fav' : c.unfav.includes(g) ? 'unfav' : 'mid';
       return item(h('div', { class: 'row', style: { gap: '6px' } }, head(`${g}（${groupElement(c.dm, g)}）`), h('span', { class: 'chip ' + (j === 'fav' ? 'fav' : j === 'unfav' ? 'unfav' : '') }, J[j])),
-        para(pt.why[c.strength][g].replace(/^你(身弱|身強|是中和)，/, '')),
+        para(whyText(c, g, pt).replace(/^你(身弱|身強|是中和)，/, '')),
         para(`遇到${g}的年月：${pt.come[g]}${pt.outcome[g][j] || ''}`));
     }),
     c.fav.length ? para(`喜用五行是${[...new Set(c.fav.map((g) => groupElement(c.dm, g)))].join('、')}，傳統上對應：`) : null,
@@ -393,7 +401,8 @@ function baziNatal(c, t, sys) {
     muted('在運勢分頁的流年可以切換年份看完整解讀。')));
 
   out.push(...block(`格局：${c.geju}`,
-    para(`月令${mz}的本氣是${HIDE[mz][0]}，對你的日主${c.dm}是${c.gejuGod}，所以是${c.geju}。${t.geju[c.geju]}`),
+    c.special ? para(`你的命盤符合${c.geju}的條件，喜忌跟著${c.geju}走（見上面「${c.geju}和喜用忌神」）。如果不看${c.special.kind === 'hua' ? '化格' : '從格'}，月令${mz}的本氣${HIDE[mz][0]}對日主是${c.gejuGod}：${t.geju[c.gejuGod === '比肩' ? '建祿格' : c.gejuGod === '劫財' ? '月刃格' : c.gejuGod + '格']}`)
+      : para(`月令${mz}的本氣是${HIDE[mz][0]}，對你的日主${c.dm}是${c.gejuGod}，所以是${c.geju}。${t.geju[c.geju]}`),
     muted(t.gejuNote)));
 
   const total = c.dist.reduce((s, d) => s + d.v, 0);
@@ -426,6 +435,23 @@ function baziNatal(c, t, sys) {
       }
       return item(h('div', { class: 'row', style: { gap: '6px' } }, head(`${p.name} ${p.gan}${p.zhi}`), h('span', { class: 'muted small' }, `${t.pillarDomain[p.key]}・${t.pillarAge[p.key]}`)), ...lines);
     })));
+
+  // 地支之間的關係、神煞
+  const zp = { year: '年支', month: '月支', day: '日支', time: '時支' };
+  const fillN = (x, o) => Object.entries(o).reduce((a, [k, v]) => a.replaceAll(`{${k}}`, v), x);
+  const relLine = (r) => {
+    const R = t.natRel;
+    if (r.kind === 'sanhe' || r.kind === 'banhe') return fillN(R[r.kind], { zs: r.ps.map((p) => p.zhi).join(''), el: r.el, g: r.group, j: tagJ(c, { 比劫: '比肩', 食傷: '食神', 財: '正財', 官殺: '正官', 印: '正印' }[r.group]) });
+    const o = { a: zp[r.a.key], b: zp[r.b.key], za: r.a.zhi, zb: r.b.zhi, da: t.pillarDomain[r.a.key], db: t.pillarDomain[r.b.key], name: r.name || '' };
+    return fillN(r.kind === 'xing' && r.name === '自刑' ? R.zixing : R[r.kind], o);
+  };
+  const rels = natalRelations(c);
+  const stars = Object.entries(shenshaZhi(c)).flatMap(([k, zs]) => c.pillars.filter((p) => zs.includes(p.zhi)).map((p) => ({ k, p })));
+  out.push(...block('地支關係和神煞',
+    muted(t.natRel.intro),
+    ...(rels.length ? rels.map((r) => para(relLine(r))) : [para(t.natRel.none)]),
+    muted(t.star.intro),
+    ...(stars.length ? stars.map(({ k, p }) => para(`${k}在${p.name}（${p.zhi}）：${t.star[k]}${t.star.pos[p.key]}。`)) : [para(t.star.none)])));
 
   // 大運
   if (c.dayun) {
