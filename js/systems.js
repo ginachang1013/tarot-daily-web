@@ -80,7 +80,7 @@ async function makeBazi() {
     const tag = (j) => (j === 'mid' ? '' : `（${TAG[j]}）`);
     out.push(`${s.gz}${kind === '流年' ? '年' : '月'}：天干${s.gan}是${s.stemGod}${tag(j0)}，地支${s.zhi}的本氣${main}是${s.branchGod}${tag(j1)}。`);
     const oc = (g, j) => t.outcome[g][j] || '';
-    out.push(`${t.come[g0]}${oc(g0, j0)}`);
+    out.push(t.come[g0]); // 對你好不好，下面的工作、錢、人際已經分開寫
     if (g1 !== g0) out.push(`地支的${s.branchGod}：${t.come[g1]}${oc(g1, j1)}`);
     if (kind === '流年') {
       out.push(`對你來說：${t.why[chart.strength][g0]}`);
@@ -269,7 +269,9 @@ async function makeAstro() {
       const moreFast = allFast.length - fast.length;
       const slowNew = p.s.items.filter((h) => h.slow && !prevKeys.has(hitKey(h)));
       const slowOld = p.s.items.filter((h) => h.slow && prevKeys.has(hitKey(h)));
-      const out = [...fast.map(hitText), ...slowNew.map((h) => `這個月開始，${hitLabel(h)}：${hitSentence(h)}`)];
+      const shown = new Set();
+      // 同一顆行星的宮位只在第一次出現時寫
+      const out = [...fast.map((h) => { const w = shown.has(h.body + whereNow(h)) ? '' : whereNow(h); shown.add(h.body + whereNow(h)); return `${hitLabel(h)}：${hitSentence(h)}${w}`; }), ...slowNew.map((h) => `這個月開始，${hitLabel(h)}：${hitSentence(h)}`)];
       if (!out.length) out.push('這個月快行星沒有碰到你的本命點，也沒有新的慢行星相位，比較平靜。');
       if (moreFast > 0) out.push(`另外還有 ${moreFast} 組比較小的快行星相位，列在計分明細。`);
       out.push(...lunationParas(evs));

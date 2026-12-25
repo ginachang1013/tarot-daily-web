@@ -177,18 +177,6 @@ function favChips(c) {
     ...c.unfav.map((g) => h('span', { class: 'chip unfav' }, '忌 ' + g))) : null;
 }
 
-function baziSummary(c, t, pt) {
-  const pl = t.plain;
-  const g = godWeights(c);
-  const top = Object.entries(g.w).sort((a, b) => b[1] - a[1])[0][0];
-  const els = (gs) => gs.map((x) => groupElement(c.dm, x)).join('、');
-  const lines = [`日主是${c.dm}${c.dmElement}：${pl.dmShort[c.dm]}`, `${STRENGTH[c.strength]}：${pl.strengthShort[c.strength]}`, `格局是${c.geju}：${t.geju[c.geju]}`, `十神裡${top}最多：${pl.groupMost[top]}`];
-  if (c.fav.length) lines.push(`喜用是${c.fav.join('、')}（${els(c.fav)}），忌神是${c.unfav.join('、')}（${els(c.unfav)}）。${pt.favSummary[c.strength]}`);
-  else lines.push(pt.favSummary.balanced);
-  const dy = dayunAt(c, new Date().getFullYear());
-  if (dy) lines.push(`目前大運是${dy.gz}（${dy.startYear}–${dy.endYear}）：天干${dy.stemGod}${tagJ(c, dy.stemGod)}、地支${dy.branchGod}${tagJ(c, dy.branchGod)}。`);
-  return lines;
-}
 const tagJ = (c, god) => ({ fav: '（喜用）', unfav: '（忌神）', mid: '' })[judgeOf(c, god)];
 
 /** 八字名詞說明：一般解釋，加上這張命盤的情況 */
@@ -294,14 +282,14 @@ function astroNatal(n, t, redraw) {
   const sun = n.bodies[0], moon = n.bodies[1];
   const sg = (k, lon) => t.sign[k][SIGNS[signOf(lon)]];
   out.push(...block('三大星座與天頂',
-    item(h('strong', {}, `太陽　${pos(sun.lon)}`), para(sg('Sun', sun.lon))),
-    n.hasTime ? item(h('strong', {}, `月亮　${pos(moon.lon)}`), para(sg('Moon', moon.lon))) : muted('沒有出生時間，月亮星座不確定，這裡不解讀。'),
+    item(h('strong', {}, `太陽　${pos(sun.lon)}${sun.house ? `・第 ${sun.house} 宮` : ''}`), muted(t.planetIntro.Sun), para(natalPlanetText(t, sun))),
+    n.hasTime ? item(h('strong', {}, `月亮　${pos(moon.lon)}${moon.house ? `・第 ${moon.house} 宮` : ''}`), muted(t.planetIntro.Moon), para(natalPlanetText(t, moon))) : muted('沒有出生時間，月亮星座不確定，這裡不解讀。'),
     n.asc !== null ? item(h('strong', {}, `上升　${pos(n.asc)}`), muted(t.planetIntro.ASC), para(sg('ASC', n.asc))) : muted('沒有出生時間和地點，算不出上升和天頂。'),
     n.mc !== null ? item(h('strong', {}, `天頂　${pos(n.mc)}`), muted(t.planetIntro.MC), para(sg('MC', n.mc))) : null));
 
   // 行星
-  out.push(...block('行星落座與落宮',
-    ...n.bodies.map((b) => {
+  out.push(...block('其他行星落座與落宮',
+    ...n.bodies.filter((b) => b.key !== 'Sun' && b.key !== 'Moon').map((b) => {
       const approx = b.key === 'Moon' && !n.hasTime;
       const head = h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } },
         h('strong', {}, b.zh), h('span', {}, pos(b.lon) + (approx ? '（大概）' : '')),
@@ -366,8 +354,7 @@ function baziNatal(c, t, sys) {
   const head = (x) => h('strong', {}, x);
 
   // 先介紹名詞，後面的段落直接用這些名詞
-  out.push(...block('摘要', ...baziSummary(c, t, pt).map((x) => para(x)), muted('看不懂的名詞，點右上角「名詞」查。')));
-  out.push(...block('命盤', table,
+  out.push(...block('命盤', table, muted('看不懂的名詞，點右上角「名詞」查。'),
     !c.hasTime ? muted('沒有出生時間，所以沒有時柱；五行和十神都只看三柱。') : null,
     ...c.notes.map((x) => h('div', { class: 'warn' }, x))));
 
@@ -383,12 +370,11 @@ function baziNatal(c, t, sys) {
   const order = [...c.fav, ...c.unfav, ...['印', '比劫', '食傷', '財', '官殺'].filter((g) => !c.fav.includes(g) && !c.unfav.includes(g))];
   const J = { fav: '喜用', unfav: '忌神', mid: '不算喜忌' };
   out.push(...block(`${STRENGTH[c.strength]}和喜用忌神`,
-    para(`幫日主的字（比劫、印）佔 ${Math.round(c.ratio * 100)}%，所以是${STRENGTH[c.strength]}。${t.strength[c.strength].replace(/^..：/, '')}`),
-    favChips(c),
+    para(`幫日主的字（比劫、印）佔 ${Math.round(c.ratio * 100)}%，所以是${STRENGTH[c.strength]}。${pt.favSummary[c.strength]}`),
     ...order.map((g) => {
       const j = c.fav.includes(g) ? 'fav' : c.unfav.includes(g) ? 'unfav' : 'mid';
       return item(h('div', { class: 'row', style: { gap: '6px' } }, head(`${g}（${groupElement(c.dm, g)}）`), h('span', { class: 'chip ' + (j === 'fav' ? 'fav' : j === 'unfav' ? 'unfav' : '') }, J[j])),
-        para(pt.why[c.strength][g]),
+        para(pt.why[c.strength][g].replace(/^你(身弱|身強|是中和)，/, '')),
         para(`遇到${g}的年月：${pt.come[g]}${pt.outcome[g][j] || ''}`));
     }),
     c.fav.length ? para(`喜用五行是${[...new Set(c.fav.map((g) => groupElement(c.dm, g)))].join('、')}，傳統上對應：`) : null,
@@ -451,7 +437,7 @@ function baziNatal(c, t, sys) {
         const g0 = GROUP[d.stemGod], g1 = GROUP[d.branchGod];
         return item(h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, head(`${d.startYear}–${d.endYear} ${d.gz}`), h('span', { class: 'muted small' }, `虛歲 ${d.startAge}–${d.endAge}`), now ? h('span', { class: 'badge' }, '目前') : null),
           para(`前五年看天干${d.stemGod}${tagJ(c, d.stemGod)}，後五年看地支${d.branchGod}${tagJ(c, d.branchGod)}。`),
-          now ? para(`${pt.come[g0]}${pt.outcome[g0][judgeOf(c, d.stemGod)] || ''}${g1 !== g0 ? `後五年轉到${g1}：${pt.come[g1]}${pt.outcome[g1][judgeOf(c, d.branchGod)] || ''}` : ''}`) : null);
+          now ? para((() => { const first = yNow - d.startYear < 5; const god = first ? d.stemGod : d.branchGod; return `現在在${first ? '前' : '後'}五年（${first ? d.startYear : d.startYear + 5}–${first ? d.startYear + 4 : d.endYear}），偏重${god}${tagJ(c, god)}。`; })()) : null);
       }),
       !c.hasTime ? muted(t.dayunNoTime) : null));
   } else {
