@@ -233,12 +233,12 @@ function openGlossary(c, t) {
 
 function baziNatalCard(c, t, pt) {
   return h('div', { class: 'panel stack', style: { gap: '10px' } },
-    h('div', { class: 'serif', style: { fontSize: '17px' } }, `日主 ${c.dm}（${c.dmElement}）・${STRENGTH[c.strength]}`),
-    ...baziSummary(c, t, pt).map((x) => para(x)),
+    h('div', { class: 'serif', style: { fontSize: '17px', color: 'var(--teal)' } }, `日主${c.dm}${c.dmElement}・${STRENGTH[c.strength]}・${c.geju}`),
     pillarGrid(c),
     h('div', { class: 'muted small' }, '五行分布'),
     bars(c.dist),
     favChips(c),
+    (() => { const dy = dayunAt(c, new Date().getFullYear()); return dy ? para(`目前大運：${dy.gz}（${dy.startYear}–${dy.endYear}）`) : null; })(),
     ...c.notes.map((x) => h('div', { class: 'warn' }, x)));
 }
 
