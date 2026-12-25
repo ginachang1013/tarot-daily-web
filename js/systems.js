@@ -67,32 +67,70 @@ async function makeBazi() {
     const m = months(y).find((x) => date >= x.start && date < x.end);
     return m ? wrap(m) : null;
   };
-  function paras(s) {
+  const TAG = { fav: '喜用', unfav: '忌神', mid: '不算喜忌' };
+  const ZPOS = { year: '年支', month: '月支', day: '日支', time: '時支' };
+  const GPOS = { year: '年干', month: '月干', day: '日主', time: '時干' };
+  const after = (x) => x.slice(x.indexOf('：') + 1);
+  /** 一組干支（流年或流月）的解讀。kind = '流年' | '流月' */
+  function paras(s, kind, { yearGz, y } = {}) {
     const out = [];
-    const stem = t.tenGods[s.stemGod];
-    const j0 = s.items[0].judge;
-    const tag = (j) => (j === 'fav' ? '（喜用）' : j === 'unfav' ? '（忌神）' : '');
-    out.push(`天干 ${s.gan}：${s.stemGod}${tag(j0)}。${stem.theme}`);
+    const main = B.HIDE[s.zhi][0];
+    const j0 = B.judgeOf(chart, s.stemGod), j1 = B.judgeOf(chart, s.branchGod);
+    const g0 = B.GROUP[s.stemGod], g1 = B.GROUP[s.branchGod];
+    const tag = (j) => (j === 'mid' ? '' : `（${TAG[j]}）`);
+    out.push(`${s.gz}${kind === '流年' ? '年' : '月'}：天干${s.gan}是${s.stemGod}${tag(j0)}，地支${s.zhi}的本氣${main}是${s.branchGod}${tag(j1)}。`);
+    const oc = (g, j) => t.outcome[g][j] || '';
+    out.push(`${t.come[g0]}${oc(g0, j0)}`);
+    if (g1 !== g0) out.push(`地支的${s.branchGod}：${t.come[g1]}${oc(g1, j1)}`);
+    if (kind === '流年') {
+      out.push(`對你來說：${t.why[chart.strength][g0]}`);
+      out.push(j0 === j1 ? `今年的底色：上下半年都${t.half[j0]}。` : `今年的底色：上半年看天干${s.stemGod}，${t.half[j0]}；下半年看地支${s.branchGod}，${t.half[j1]}。`);
+    }
     const a = t.areas[s.stemGod][j0];
     for (const k of ['工作', '錢', '人際']) out.push(`${k}：${a[k]}`);
-    const br = t.tenGods[s.branchGod];
-    const j1 = s.items[1].judge;
-    out.push(`地支 ${s.zhi}：${s.branchGod}${tag(j1)}。${j1 === 'fav' ? '背景條件比較有助力。' : j1 === 'unfav' ? '背景條件比較費勁。' : br.theme}`);
-    for (const it of s.items) {
-      if (it.kind === 'chong') out.push(t.chong[it.pos]);
-      if (it.kind === 'he') out.push(t.he[it.pos]);
+    for (const r of B.relations(chart, s.gz)) {
+      if (r.kind === 'fuyin') out.push(`${kind}${t.fuyin[r.pos]}`);
+      if (r.kind === 'chong') out.push(`${s.zhi}沖你的${ZPOS[r.pos]}${r.p.zhi}：${t.chongPos[r.pos]}`);
+      if (r.kind === 'he') out.push(`${s.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}六合：${t.hePos[r.pos]}`);
+      if (r.kind === 'ganhe') out.push(`${s.gan}合你的${GPOS[r.pos]}${r.p.gan}：${after(t.ganHe[r.pos])}`);
+    }
+    if (kind === '流月' && yearGz) {
+      const rel = B.zhiRel(s.zhi, yearGz[1]);
+      if (rel) out.push(t.taisui[rel]);
+      const yg = B.GROUP[B.tenGod(chart.dm, yearGz[0])];
+      if (yg === g0) out.push(t.taisui.same.replaceAll('{g}', g0));
+    }
+    if (kind === '流年' && y) {
+      const dy = B.dayunAt(chart, y);
+      if (dy) {
+        const first = y - dy.startYear < 5;
+        const god = first ? dy.stemGod : dy.branchGod;
+        const dj = B.judgeOf(chart, god);
+        const yj = s.score > 0.5 ? 'fav' : s.score < -0.5 ? 'unfav' : 'mid';
+        out.push(`大運：這一年在${dy.gz}大運（${dy.startYear}–${dy.endYear}）的${first ? '前五年，看天干' : '後五年，看地支'}${god}${tag(dj)}。${t.dayunCombo[`${dj}-${yj}`]}`);
+      }
     }
     return out;
   }
+  /** 今年比較順、比較費力的月份（用節氣月開始的西曆月份標示） */
+  const monthSpread = (ms) => {
+    const name = (p) => `${p.start.getMonth() + 1}`;
+    const good = ms.filter((p) => p.score >= 1).map(name), bad = ms.filter((p) => p.score <= -2).map(name);
+    const out = [];
+    if (good.length) out.push(`比較順的是 ${good.join('、')} 月`);
+    if (bad.length) out.push(`比較費力的是 ${bad.join('、')} 月`);
+    if (!out.length) return ['各月在這個底色上起伏不大，沒有特別順或特別費力的月份。'];
+    return [`各月會在這個底色上起伏：${out.join('；')}。月份以節氣換月，大約從那個月的 4 到 8 號開始，點下面的長條可以看各月。`];
+  };
   const judgeName = { fav: '喜', unfav: '忌', mid: '中和' };
   const items = (s) => s.items.map((it) => ({ label: it.label + (it.judge ? `（${judgeName[it.judge]}）` : ''), pts: it.pts }));
   return {
-    id: 'bazi', name: '八字', hasChart: !!chart, chart,
+    id: 'bazi', name: '八字', hasChart: !!chart, chart, texts: t,
     periodsInMonth, periodAt,
     detail(p) {
       const head = `${p.raw.yearGz}年・${md(p.start)} ${p.raw.jie} 起，到 ${md(p.end)} 前`;
       if (!p.s) return { title: p.title, sub: head, paras: [`流月干支 ${p.raw.gz}。設定生日後會顯示參考等級和解讀。`], items: [], events: [] };
-      return { title: p.title, sub: head, note: t.monthNote, level: p.s.level, score: p.s.score, paras: paras(p.s), items: items(p.s), events: [] };
+      return { title: p.title, sub: head, note: t.monthNote, level: p.s.level, score: p.s.score, paras: paras(p.s, '流月', { yearGz: p.raw.yearGz }), items: items(p.s), events: [] };
     },
     dayMarks(y, mo) {
       const marks = new Map();
@@ -116,7 +154,7 @@ async function makeBazi() {
       return {
         title: `${y} ${yearGz}年`, sub: `${md(ms[0].start)} 立春起，到隔年 ${md(ms[11].end)} 前`,
         level: ys?.level, score: ys?.score,
-        paras: ys ? [`流年 ${yearGz}`, ...paras(ys)] : [`流年 ${yearGz}。設定生日後會顯示參考等級。`],
+        paras: ys ? [...paras(ys, '流年', { y }), ...monthSpread(ms)] : [`流年 ${yearGz}。設定生日後會顯示參考等級。`],
         items: ys ? items(ys) : [], periods: ms, barLabel: (p) => String(p.start.getMonth() + 1),
       };
     },
@@ -130,6 +168,8 @@ async function makeBazi() {
       '喜忌：身強喜食傷、財、官殺，忌比劫、印；身弱反過來；中和不分喜忌。',
       '流月天干的十神：喜 +2、忌 −2。流月地支本氣的十神：喜 +1、忌 −1。',
       '地支相沖：沖日支 −2，沖年支、月支、時支各 −1。地支六合：合日支 +1，合其他柱各 +0.5。流年用同一套規則。',
+      '天干五合、伏吟、沖太歲、大運只寫進解讀，不加減分數。流年「上半年看天干、下半年看地支」，大運「前五年看天干、後五年看地支」是常見的簡化說法。',
+      '大運：lunar-javascript 依性別順排或逆排，起運年齡用節氣距離換算。沒填性別就不排大運。',
     ],
   };
 }

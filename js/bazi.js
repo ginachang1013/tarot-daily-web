@@ -96,7 +96,23 @@ export function natalChart(lib, birth) {
   const strength = ratio >= 0.55 ? 'strong' : ratio <= 0.45 ? 'weak' : 'balanced';
   const fav = strength === 'strong' ? ['食傷', '財', '官殺'] : strength === 'weak' ? ['印', '比劫'] : [];
   const unfav = strength === 'strong' ? ['比劫', '印'] : strength === 'weak' ? ['食傷', '財', '官殺'] : [];
-  return { birth, hasTime, pillars, dm, dmElement: element(dm), dist: dist.map((v, i) => ({ el: EL[i], v: Math.round(v * 10) / 10 })), ratio, strength, fav, unfav, notes };
+  // 格局：月令本氣的十神（簡化版，不看透干）
+  const mGod = tenGod(dm, HIDE[pillars[1].zhi][0]);
+  const geju = mGod === '比肩' ? '建祿格' : mGod === '劫財' ? '月刃格' : mGod + '格';
+  // 大運：要性別才能決定順逆
+  let dayun = null;
+  if (birth.gender === '男' || birth.gender === '女') {
+    const yun = ec.getYun(birth.gender === '男' ? 1 : 0);
+    const ss = yun.getStartSolar();
+    dayun = {
+      forward: yun.isForward(), startMonth: ss.getMonth(), startDay: ss.getDay(),
+      list: yun.getDaYun(10).filter((d) => d.getGanZhi()).map((d) => {
+        const gz = d.getGanZhi();
+        return { gz, gan: gz[0], zhi: gz[1], startYear: d.getStartYear(), endYear: d.getEndYear(), startAge: d.getStartAge(), endAge: d.getEndAge(), stemGod: tenGod(dm, gz[0]), branchGod: tenGod(dm, HIDE[gz[1]][0]) };
+      }),
+    };
+  }
+  return { birth, hasTime, pillars, dm, dmElement: element(dm), dist: dist.map((v, i) => ({ el: EL[i], v: Math.round(v * 10) / 10 })), ratio, strength, fav, unfav, notes, geju, gejuGod: mGod, dayun };
 }
 
 const POS_NAME = { year: '年支', month: '月支', day: '日支', time: '時支' };
@@ -181,3 +197,29 @@ export function godWeights(chart) {
   }
   return { w, total, seen };
 }
+
+// ---------- 流年、流月的細節 ----------
+const GAN_HE = ['甲己', '乙庚', '丙辛', '丁壬', '戊癸'];
+/** 十神分組對這個日主是哪個五行 */
+export function groupElement(dm, group) {
+  const k = ['比劫', '食傷', '財', '官殺', '印'].indexOf(group);
+  return EL[(ganEl(dm) + k) % 5];
+}
+/** 對這張命盤是喜用、忌神或都不是 */
+export const judgeOf = (chart, god) => (chart.fav.includes(GROUP[god]) ? 'fav' : chart.unfav.includes(GROUP[god]) ? 'unfav' : 'mid');
+/** 一組干支跟命盤四柱的關係：地支沖、六合，天干五合，伏吟 */
+export function relations(chart, gz) {
+  const { gan, zhi } = split(gz);
+  const out = [];
+  for (const p of chart.pillars) {
+    if (p.gan + p.zhi === gz) { out.push({ kind: 'fuyin', pos: p.key, p }); continue; }
+    if (pairIn(CHONG, zhi, p.zhi)) out.push({ kind: 'chong', pos: p.key, p });
+    if (pairIn(HE6, zhi, p.zhi)) out.push({ kind: 'he', pos: p.key, p });
+    if (pairIn(GAN_HE, gan, p.gan)) out.push({ kind: 'ganhe', pos: p.key, p });
+  }
+  return out;
+}
+/** 兩個地支：沖、合或無 */
+export const zhiRel = (a, b) => (pairIn(CHONG, a, b) ? 'chong' : pairIn(HE6, a, b) ? 'he' : null);
+/** 某一年所在的大運 */
+export const dayunAt = (chart, y) => chart.dayun?.list.find((d) => y >= d.startYear && y <= d.endYear) || null;
