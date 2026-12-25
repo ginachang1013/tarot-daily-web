@@ -424,6 +424,7 @@ async function makeZiwei() {
   const yearCache = new Map();
   const months = (ly) => { if (!yearCache.has(ly)) yearCache.set(ly, Z.monthsOfLunarYear(lib, ly)); return yearCache.get(ly); };
   const pname = (i) => chart.palaces[i].name;
+  const bare = (i) => pname(i).replace(/宮$/, ''); // 給「{p}宮」這種句型用，避免出現「命宮宮」
   const pn = (name) => (name.endsWith('宮') ? name : name + '宮');
   const area = (name) => nt.palace[name].area;
   const huaAt = (gan) => Z.huaPlaces(chart, gan);
@@ -451,15 +452,15 @@ async function makeZiwei() {
     return m ? wrap(m) : null;
   };
   const huaLine = (layer, x) => `${x.star}化${x.hua}，落在你的${pn(pname(x.idx))}：${t.hua[layer][x.hua][pname(x.idx)]}`;
-  const chongLine = (x) => { const o = Z.opposite(x.idx); return t.chong.replace('{a}', pname(x.idx)).replace('{b}', pname(o)).replace('{area}', area(pname(o))); };
-  const fillC = (s, idx) => s.replace('{p}', pname(idx)).replace('{area}', area(pname(idx)));
+  const chongLine = (x) => { const o = Z.opposite(x.idx); return t.chong.replace('{a}', bare(x.idx)).replace('{b}', bare(o)).replace('{area}', area(pname(o))); };
+  const fillC = (s, idx) => s.replace('{p}', bare(idx)).replace('{area}', area(pname(idx)));
   const starsLine = (idx) => {
     const ms = Z.majorsOf(chart.palaces[idx]);
     const list = (arr) => arr.map((s) => `${s.name}（${nt.star[s.name].kw}）`).join('和');
     if (ms.length) return t.starsHere.replace('{stars}', list(ms));
     const o = Z.opposite(idx), om = Z.majorsOf(chart.palaces[o]);
     if (!om.length) return null;
-    return t.starsEmpty.replace('{opp}', pname(o)).replace('{stars}', list(om));
+    return t.starsEmpty.replace('{opp}', bare(o)).replace('{stars}', list(om));
   };
   const g = (hs, k) => hs.find((x) => x.hua === k);
   /** 順、責任、留意三組 */

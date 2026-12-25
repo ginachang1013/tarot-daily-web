@@ -619,9 +619,9 @@ function ziweiNatal(c, t, sys) {
       const dh = Z.huaPlaces(c, dec.gan);
       for (const x of dh) cur.push(para(`大限${x.star}化${x.hua}，落在你的${pn(c.palaces[x.idx].name)}：${ft.hua.decadal[x.hua][c.palaces[x.idx].name]}`));
       const ji = dh.find((x) => x.hua === '忌'), o = Z.opposite(ji.idx);
-      cur.push(para(ft.chong.replace('{a}', c.palaces[ji.idx].name).replace('{b}', c.palaces[o].name).replace('{area}', t.palace[c.palaces[o].name].area)));
+      cur.push(para(ft.chong.replace('{a}', c.palaces[ji.idx].name.replace(/宮$/, '')).replace('{b}', c.palaces[o].name.replace(/宮$/, '')).replace('{area}', t.palace[c.palaces[o].name].area)));
       const lu = dh.find((x) => x.hua === '祿');
-      if (lu.idx === ji.idx) cur.push(para(ft.combo.luJiSame.replace('{when}', '這十年').replace('{p}', c.palaces[ji.idx].name).replace('{area}', t.palace[c.palaces[ji.idx].name].area)));
+      if (lu.idx === ji.idx) cur.push(para(ft.combo.luJiSame.replace('{when}', '這十年').replace('{p}', c.palaces[ji.idx].name.replace(/宮$/, '')).replace('{area}', t.palace[c.palaces[ji.idx].name].area)));
     }
     out.push(...block('大限', ...cur,
       h('div', { class: 'stack', style: { gap: '2px', borderTop: cur.length ? '1px solid var(--divider)' : null, paddingTop: cur.length ? '8px' : null } },
