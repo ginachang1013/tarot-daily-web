@@ -5,6 +5,7 @@ import { cardName } from '../cards.js';
 import { openSheet } from '../util.js';
 import { signed, md } from '../systems.js';
 import { go } from '../nav.js';
+import { ziweiGrid } from './ziwei-chart.js';
 
 export function dots(level) {
   return h('span', { class: 'bz-dots', 'aria-label': level.name }, ...[1, 2, 3, 4, 5].map((i) => h('i', { class: i <= level.dots ? 'on' : '' })));
@@ -43,6 +44,8 @@ export function periodBody(sys, p, entries, { close = () => {} } = {}) {
       d.note ? h('div', { class: 'muted small', style: { lineHeight: 1.6 } }, d.note) : null,
       d.level ? h('div', { class: 'row' }, dots(d.level), h('strong', {}, d.level.name), h('span', { class: 'muted small' }, `分數 ${signed(d.score)}`)) : null,
       d.summary ? summaryBox(d.summary) : null,
+      d.view && sys.chart ? ziweiGrid(sys.chart, { decIdx: d.view.decIdx, flow: d.view }) : null,
+      d.view && sys.chart ? h('div', { class: 'muted small', style: { lineHeight: 1.6 } }, `淡綠底是這個${d.view.label === '月' ? '月' : '年'}的流${d.view.label}命宮，框起來的「${d.view.short}祿」「${d.view.short}忌」是流${d.view.label}四化；淡紅底是本命命宮${d.view.decIdx >= 0 ? '，綠框是現在的大限' : ''}。`) : null,
       ...d.paras.map((t) => h('div', { class: 'small', style: { lineHeight: 1.7 } }, t)),
       !sys.hasChart ? h('button', { class: 'btn small', onclick: () => { close(); go('/fortune'); } }, '到「運勢」設定生日') : null,
       d.items.length ? h('details', { class: 'small' }, h('summary', { class: 'muted' }, '計分明細'), breakdown(d.items, d.score, d.level)) : null),
@@ -76,5 +79,14 @@ export function yearBars(periods, entries, label, onPick) {
       h('div', { class: 'down' }, sc < 0 ? h('i', { class: 'neg', style: { height: `${(-sc / maxAbs) * 100}%` } }) : null),
       h('span', { class: 'm' }, label(p)),
       h('span', { class: 'n' }, n ? `${n}則` : ''));
+  }));
+}
+
+/** 紫微：一年 12 個農曆月，每列寫起訖、流月祿忌在哪宮、那段時間的紀錄則數 */
+export function zwMonthList(periods, entries, onPick) {
+  return h('div', { class: 'zw-months' }, ...periods.map((p) => {
+    const n = entriesIn(entries, p).length;
+    return h('button', { onclick: () => onPick(p), 'aria-label': `${p.title}，${p.range}${p.badge ? '，' + p.badge : ''}，${n} 則紀錄` },
+      h('span', { class: 'm' }, p.short), h('span', { class: 'r' }, p.range), h('span', { class: 'b' }, p.badge || ''), h('span', { class: 'n' }, n ? `${n}則` : ''));
   }));
 }

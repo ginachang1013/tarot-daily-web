@@ -1,5 +1,5 @@
 // 離線快取。這個檔案由 tools/make-sw.py 產生，不要直接改。
-const VERSION = '7e63e6d2a0';
+const VERSION = '0b9b77c0eb';
 const CACHE = 'tarot-diary-' + VERSION;
 const FILES = [
   './',
@@ -37,14 +37,18 @@ const FILES = [
   'js/views/library.js',
   'js/views/period-sheet.js',
   'js/views/settings.js',
+  'js/views/ziwei-chart.js',
+  'js/ziwei.js',
   'data/astro-texts.json',
   'data/bazi-texts.json',
   'data/cards.json',
   'data/decks.json',
   'data/natal-astro.json',
   'data/natal-bazi.json',
+  'data/natal-ziwei.json',
   'data/spreads.json',
   'data/topic-meanings.json',
+  'data/ziwei-texts.json',
   'vendor/astronomy.min.js',
   'vendor/lunar.js',
   'vendor/three.core.js',

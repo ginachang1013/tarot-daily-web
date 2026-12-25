@@ -141,8 +141,9 @@ export async function render(root) {
       h('div', {}, '貓咪塔羅牌面：由 AI（Google Gemini）生成。'),
       h('div', {}, '標題字體：霞鶩文楷 TC（SIL Open Font License 1.1）。'),
       h('div', {}, '3D：three.js（MIT License）。'),
-      h('div', {}, '八字曆法：lunar-javascript（6tail，MIT License）。'),
+      h('div', {}, '八字、紫微曆法：lunar-javascript（6tail，MIT License）。'),
       h('div', {}, '星座天文計算：astronomy-engine（Don Cross，MIT License）。'),
+      h('div', {}, '紫微斗數安星規則：依 iztro（SylarLong 等，MIT License）改寫。'),
       h('div', {}, '網頁版 1.0')));
 
   function showFormat() {

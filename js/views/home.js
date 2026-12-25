@@ -6,7 +6,7 @@ import { displayDate, heading, cardNamesLine, thumbCard, isYearly, matchesSearch
 import { moonSVG, moonName, nightOf } from '../moon.js';
 import { go } from '../nav.js';
 import { LENSES, getLens, setLens, loadSystem } from '../systems.js';
-import { openPeriodSheet, yearBars, dots } from './period-sheet.js';
+import { openPeriodSheet, yearBars, dots, summaryBox, zwMonthList } from './period-sheet.js';
 
 // 回到首頁時保留上次的狀態
 const ui = { mode: 'timeline', query: '', tag: null, cardID: null, calMonth: null, calYearView: false, selDay: null, calYear: null, lensYear: null };
@@ -125,9 +125,10 @@ export async function render(root) {
         h('div', { class: 'title center' }, yr.title, h('div', { class: 'muted small' }, `${sys.name}・${yr.sub}`)),
         h('button', { class: 'arrow', 'aria-label': '下一年', onclick: () => { ui.lensYear = y + 1; draw(); } }, '›')),
       yr.level ? h('div', { class: 'row' }, dots(yr.level), h('strong', {}, yr.level.name), h('span', { class: 'muted small' }, sys.id === 'bazi' ? '流年' : '今年慢行星')) : null,
+      yr.summary && sys.noScore ? summaryBox(yr.summary) : null,
       ...yr.paras.map((t) => h('div', { class: 'small', style: { lineHeight: 1.7 } }, t)),
-      yearBars(yr.periods, entries, yr.barLabel, (p) => openPeriodSheet(sys, p, entries)),
-      h('div', { class: 'muted small center' }, `長條：每段的參考分數，往上加分、往下扣分${yr.periods.some((p) => p.score !== undefined) ? '' : '（設定生日後才有）'}。底下是月份和那段抽牌的則數。`));
+      sys.noScore ? zwMonthList(yr.periods, entries, (p) => openPeriodSheet(sys, p, entries)) : yearBars(yr.periods, entries, yr.barLabel, (p) => openPeriodSheet(sys, p, entries)),
+      h('div', { class: 'muted small center' }, sys.noScore ? '農曆月份和西曆起訖，點一列看那個月；右邊是那段時間抽牌的則數。' : `長條：每段的參考分數，往上加分、往下扣分${yr.periods.some((p) => p.score !== undefined) ? '' : '（設定生日後才有）'}。底下是月份和那段抽牌的則數。`));
   }
 
   function drawYearly(list) {
@@ -204,13 +205,13 @@ export async function render(root) {
       const main = [...ps].sort((a, b) => overlap(b) - overlap(a))[0];
       lensStrip = h('div', { class: 'lens-strip' },
         h('button', { class: 'lens-main', onclick: () => openPeriodSheet(sys, main, entries) },
-          h('div', { class: 'row' }, h('span', { class: 'serif t' }, main.title), h('span', { class: 'muted small' }, sys.id === 'bazi' ? main.range : main.sub), h('span', { class: 'spacer' }),
-            main.level ? [dots(main.level), h('span', { class: 'small' }, main.level.name)] : h('span', { class: 'muted small' }, '設定生日看等級'), h('span', { class: 'chev' }, '›'))),
+          h('div', { class: 'row' }, h('span', { class: 'serif t' }, main.title), h('span', { class: 'muted small' }, sys.id === 'astro' ? main.sub : main.range), h('span', { class: 'spacer' }),
+            main.level ? [dots(main.level), h('span', { class: 'small' }, main.level.name)] : main.badge ? h('span', { class: 'small' }, main.badge) : h('span', { class: 'muted small' }, sys.id === 'ziwei' ? '設定出生時間看四化' : '設定生日看等級'), h('span', { class: 'chev' }, '›'))),
         ...ps.filter((p) => p !== main).map((p) => h('button', { class: 'lens-sub small', onclick: () => openPeriodSheet(sys, p, entries) },
           `${p.start < m ? `月初 ${m.getMonth() + 1}/1–${new Date(p.end - 86400000).getDate()} 日` : `${p.start.getMonth() + 1}/${p.start.getDate()} 起`}屬於${p.title}（${p.range}${p.level ? '・' + p.level.name : ''}）›`)));
     }
     const marks = sys ? sys.dayMarks(m.getFullYear(), m.getMonth()) : new Map();
-    const prevSeg = sys?.id === 'bazi' ? sys.periodsInMonth(m.getFullYear(), m.getMonth()).find((p) => p.start < m) : null;
+    const prevSeg = sys && sys.id !== 'astro' ? sys.periodsInMonth(m.getFullYear(), m.getMonth()).find((p) => p.start < m) : null;
     const head = h('div', { class: 'cal-head' },
       h('button', { class: 'arrow', 'aria-label': '上個月', onclick: () => { ui.calMonth = new Date(m.getFullYear(), m.getMonth() - 1, 1); ui.selDay = null; draw(); } }, '‹'),
       h('button', { class: 'title', onclick: () => { ui.calYearView = true; ui.calYear = m.getFullYear(); draw(); }, title: '切換全年' }, fmtMonth(m)),

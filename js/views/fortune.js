@@ -8,12 +8,14 @@ import { getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSyst
 import { element, zhiElement, wangShuai, godWeights, GROUP, groupElement, judgeOf, dayunAt, HIDE, whyText, favIntro, natalRelations, shenshaZhi, tenGod as tenGodRaw } from '../bazi.js';
 import { signName, degMin, HOUSE_SYSTEMS, SIGNS, signOf, ZH, natalSummary, orbText, ELEMENTS, MODES, elementOf } from '../astro.js';
 import { PLACES } from '../places.js';
-import { dots, yearBars, periodBody, summaryBox } from './period-sheet.js';
+import { dots, yearBars, periodBody, summaryBox, zwMonthList } from './period-sheet.js';
+import * as Z from '../ziwei.js';
+import { ziweiGrid, pn } from './ziwei-chart.js';
 import { go, back } from '../nav.js';
 
 const SYS_KEY = 'tarot-fortune-sys';
-const getSys = () => (localStorage.getItem(SYS_KEY) === 'bazi' ? 'bazi' : 'astro');
-const NAME = { astro: '星座', bazi: '八字' };
+const getSys = () => { const v = localStorage.getItem(SYS_KEY); return v === 'bazi' || v === 'ziwei' ? v : 'astro'; };
+const NAME = { astro: '星座', bazi: '八字', ziwei: '紫微' };
 const yearSel = {};
 
 const natalCache = {};
@@ -48,6 +50,7 @@ function failed(page) {
 
 // 某個時間點屬於哪一年：八字以立春換年（丑月在隔年 1 月，仍屬前一年）
 function yearOf(id, sys, date) {
+  if (id === 'ziwei') return sys.periodAt(date).raw.year;
   if (id !== 'bazi') return date.getFullYear();
   const p = sys.periodAt(date);
   return p.raw.gz[1] === '丑' ? p.start.getFullYear() - 1 : p.start.getFullYear();
@@ -59,7 +62,7 @@ async function overview(root) {
   const seg = h('div', { class: 'seg', role: 'tablist', style: { marginTop: '4px' } });
   root.append(h('div', { class: 'topbar' }, h('h1', {}, '運勢')), seg, page);
 
-  const drawSeg = () => fill(seg, ...['astro', 'bazi'].map((id) => h('button', {
+  const drawSeg = () => fill(seg, ...['astro', 'bazi', 'ziwei'].map((id) => h('button', {
     class: getSys() === id ? 'on' : '', role: 'tab', 'aria-selected': String(getSys() === id),
     onclick: () => { if (getSys() !== id) { localStorage.setItem(SYS_KEY, id); drawSeg(); draw(); } },
   }, NAME[id])));
@@ -77,19 +80,25 @@ async function overview(root) {
     const parts = [birthRow(birth, draw)];
 
     // 1 本命
-    parts.push(secTitle('本命', id === 'astro' ? '出生時的星盤' : '出生時的四柱'));
-    if (!sys.chart) {
+    parts.push(secTitle('本命', ({ astro: '出生時的星盤', bazi: '出生時的四柱', ziwei: '出生時的命盤' })[id]));
+    if (id === 'ziwei' && !sys.chart) {
+      // 紫微沒有時辰排不出盤：只放說明和填寫按鈕，流年、流月都不顯示
+      parts.push(h('div', { class: 'panel stack' }, para(sys.texts.noTime), h('button', { class: 'btn primary block', onclick: () => editBirth(draw) }, birth?.date ? '填出生時間' : '設定生日和時間')),
+        h('div', { class: 'list', style: { marginTop: '18px' } }, h('button', { class: 'item', onclick: () => rulesSheet(sys, t) }, h('span', {}, '怎麼算的'), h('span', { class: 'chev' }, '›'))));
+      fill(page, ...parts);
+      return;
+    } else if (!sys.chart) {
       parts.push(h('div', { class: 'panel stack' },
         para('填出生日期就能排出星盤和八字，看本命解讀，流年、流月也會有參考等級。時間和地點選填，填越多算得越完整。生日只存在這支手機。'),
         h('button', { class: 'btn primary block', onclick: () => editBirth(draw) }, '設定生日')));
     } else {
-      if (id === 'bazi') parts.push(h('div', { class: 'list', style: { marginBottom: '8px' } },
-        h('button', { class: 'item', onclick: () => openGlossary(sys.chart, t) },
-          h('div', {}, h('div', {}, '八字名詞'), h('div', { class: 'muted small' }, '日主、十神、喜用、忌神是什麼，先看這裡')), h('span', { class: 'chev' }, '›'))));
-      parts.push(id === 'astro' ? astroNatalCard(sys.chart) : baziNatalCard(sys.chart, t, sys.texts),
+      if (id !== 'astro') parts.push(h('div', { class: 'list', style: { marginBottom: '8px' } },
+        h('button', { class: 'item', onclick: () => (id === 'bazi' ? openGlossary(sys.chart, t) : openZwGlossary(sys.chart, t)) },
+          h('div', {}, h('div', {}, `${NAME[id]}名詞`), h('div', { class: 'muted small' }, id === 'bazi' ? '日主、十神、喜用、忌神是什麼，先看這裡' : '十二宮、主星、四化、大限是什麼，先看這裡')), h('span', { class: 'chev' }, '›'))));
+      parts.push(id === 'astro' ? astroNatalCard(sys.chart) : id === 'bazi' ? baziNatalCard(sys.chart, t, sys.texts) : ziweiNatalCard(sys.chart),
         h('div', { class: 'list', style: { marginTop: '8px' } },
           h('button', { class: 'item', onclick: () => go(`/fortune/natal/${id}`) },
-            h('span', {}, id === 'astro' ? '看本命解讀（行星落座、落宮、相位）' : '看本命解讀（喜忌、格局、四柱、大運）'), h('span', { class: 'chev' }, '›'))));
+            h('span', {}, ({ astro: '看本命解讀（行星落座、落宮、相位）', bazi: '看本命解讀（喜忌、格局、四柱、大運）', ziwei: '看本命解讀（十二宮、生年四化、大限）' })[id]), h('span', { class: 'chev' }, '›'))));
     }
 
     // 2 流年
@@ -105,21 +114,21 @@ async function overview(root) {
         yr.level ? h('div', { class: 'row' }, dots(yr.level), h('strong', {}, yr.level.name), h('span', { class: 'muted small' }, id === 'bazi' ? '流年' : '今年慢行星')) : null,
         yr.summary ? summaryBox(yr.summary) : null,
         ...yr.paras.map((x) => para(x)),
-        yearBars(yr.periods, entries, yr.barLabel, (p) => go(monthPath(id, p))),
-        muted(`點長條看那個月。往上加分、往下扣分${yr.periods.some((p) => p.score !== undefined) ? '' : '（設定生日後才有）'}；底下是月份和那段時間抽牌的則數。`)));
+        sys.noScore ? zwMonthList(yr.periods, entries, (p) => go(monthPath(id, p))) : yearBars(yr.periods, entries, yr.barLabel, (p) => go(monthPath(id, p))),
+        sys.noScore ? muted('點月份看那個月。月份照農曆，日期是西曆起訖；右邊是那段時間抽牌的則數。') : muted(`點長條看那個月。往上加分、往下扣分${yr.periods.some((p) => p.score !== undefined) ? '' : '（設定生日後才有）'}；底下是月份和那段時間抽牌的則數。`)));
 
     // 3 流月
     const cur = sys.periodAt(now);
-    parts.push(secTitle('流月', '點長條或下面這列'),
+    parts.push(secTitle('流月', sys.noScore ? '點月份或下面這列' : '點長條或下面這列'),
       h('div', { class: 'list' },
         h('button', { class: 'item', style: { background: 'var(--teal-tint)' }, onclick: () => go(monthPath(id, cur)) },
-          h('div', {}, h('div', { style: { color: 'var(--teal)' } }, `本月：${cur.title}`), h('div', { class: 'muted small' }, id === 'bazi' ? cur.range : cur.sub)),
+          h('div', {}, h('div', { style: { color: 'var(--teal)' } }, `本月：${cur.title}`), h('div', { class: 'muted small' }, id === 'astro' ? cur.sub : cur.range)),
           h('span', { class: 'spacer' }),
-          cur.level ? h('span', { class: 'row small' }, dots(cur.level), cur.level.name) : null,
+          cur.level ? h('span', { class: 'row small' }, dots(cur.level), cur.level.name) : cur.badge ? h('span', { class: 'small' }, cur.badge) : null,
           h('span', { class: 'chev' }, '›'))),
       h('div', { class: 'list', style: { marginTop: '18px' } },
         h('button', { class: 'item', onclick: () => rulesSheet(sys, t) }, h('span', {}, '怎麼算的'), h('span', { class: 'chev' }, '›'))),
-      h('p', { class: 'muted small', style: { margin: '10px 4px 24px' } }, '等級是固定規則算出來的參考，不是準確預測。要在日記的月曆、年度上顯示運勢，可以用日記右上角的按鈕。'));
+      h('p', { class: 'muted small', style: { margin: '10px 4px 24px' } }, `${sys.noScore ? '解讀' : '等級'}是固定規則算出來的參考，不是準確預測。要在日記的月曆、年度上顯示運勢，可以用日記右上角的按鈕。`));
     fill(page, ...parts);
   }
   draw();
@@ -242,7 +251,7 @@ function rulesSheet(sys, t) {
     h('h3', { class: 'serif' }, `${sys.name}・怎麼算的`),
     h('div', { class: 'panel small', style: { lineHeight: 1.8 } }, h('ul', { style: { paddingLeft: '1.2em', margin: 0 } }, ...sys.rules.map((r) => h('li', {}, r)))),
     t.source ? muted(t.source) : null,
-    muted(`等級：${LEVEL_TABLE.map((l) => l.min === -Infinity ? `${l.name}（−2.5 以下）` : `${l.name}（${String(l.min).replace('-', '−')} 以上）`).join('、')}。這是固定規則算出來的參考，不是準確預測。`),
+    sys.noScore ? null : muted(`等級：${LEVEL_TABLE.map((l) => l.min === -Infinity ? `${l.name}（−2.5 以下）` : `${l.name}（${String(l.min).replace('-', '−')} 以上）`).join('、')}。這是固定規則算出來的參考，不是準確預測。`),
     h('button', { class: 'btn block', onclick: close }, '關閉')), { full: true });
 }
 
@@ -250,16 +259,16 @@ function rulesSheet(sys, t) {
 async function natalPage(root, id) {
   const page = h('div', {}, h('p', { class: 'center muted' }, '計算中…'));
   let glossFn = null;
-  root.append(navbar(`${NAME[id]}本命解讀`, id === 'bazi' ? { label: '名詞', onclick: () => glossFn && glossFn() } : null), page);
+  root.append(navbar(`${NAME[id]}本命解讀`, id !== 'astro' ? { label: '名詞', onclick: () => glossFn && glossFn() } : null), page);
   async function draw() {
     let sys, t;
     try { [{ sys }, t] = await Promise.all([loadAll(id), natalTexts(id)]); } catch (err) { failed(page); return; }
     if (!sys.chart) {
-      fill(page, h('div', { class: 'panel stack', style: { marginTop: '12px' } }, para('還沒有出生資料。'), h('button', { class: 'btn primary block', onclick: () => editBirth(draw) }, '設定生日')));
+      fill(page, h('div', { class: 'panel stack', style: { marginTop: '12px' } }, para(id === 'ziwei' ? sys.texts.noTime : '還沒有出生資料。'), h('button', { class: 'btn primary block', onclick: () => editBirth(draw) }, id === 'ziwei' ? '填出生資料' : '設定生日')));
       return;
     }
-    glossFn = () => openGlossary(sys.chart, t);
-    fill(page, ...(id === 'astro' ? astroNatal(sys.chart, t, draw) : baziNatal(sys.chart, t, sys)));
+    glossFn = () => (id === 'ziwei' ? openZwGlossary(sys.chart, t) : openGlossary(sys.chart, t));
+    fill(page, ...(id === 'astro' ? astroNatal(sys.chart, t, draw) : id === 'bazi' ? baziNatal(sys.chart, t, sys) : ziweiNatal(sys.chart, t, sys)));
   }
   draw();
 }
@@ -481,17 +490,163 @@ function baziNatal(c, t, sys) {
   out.push(h('div', { style: { height: '24px' } }));
   return out;
 }
+// ---------------- 紫微 ----------------
+const zwToday = (c) => (c.gender ? (() => { try { return Z.horoscope(c, globalThis, new Date()); } catch { return null; } })() : null);
+
+function ziweiNatalCard(c) {
+  const h0 = zwToday(c);
+  const dec = h0?.decadal && !h0.decadal.childhood ? h0.decadal : null;
+  const soulP = c.palaces[c.soul];
+  const majors = Z.majorsOf(soulP);
+  return h('div', { class: 'panel stack', style: { gap: '10px' } },
+    h('div', { class: 'serif', style: { fontSize: '17px', color: 'var(--teal)' } }, `命宮在${soulP.zhi}・${majors.length ? majors.map((s) => s.name).join('、') : '空宮'}`),
+    ziweiGrid(c, { decIdx: dec ? dec.idx : -1, today: dec ? `現在大限 ${dec.from}–${dec.to} 歲` : null }),
+    muted(`淡紅底是命宮${dec ? '，綠框是現在的大限' : ''}；星名旁的小字是亮度，色塊是生年四化。${c.gender ? '' : '沒填性別，所以沒有大限。'}`));
+}
+
+/** 紫微名詞：一般解釋，加上這張命盤的情況 */
+function zwGlossary(c, t) {
+  const P = (i) => c.palaces[i];
+  const where = (names) => names.map((n) => { const i = Z.starAt(c, n); return `${n}在${pn(P(i).name)}`; }).join('、');
+  const empties = c.palaces.filter((p) => !Z.majorsOf(p).length);
+  const soulMaj = Z.majorsOf(P(c.soul));
+  const nh = Z.huaPlaces(c, c.lunar.yearGan);
+  const mine = {
+    chart: null,
+    soul: `你的命宮在${P(c.soul).zhi}，${soulMaj.length ? `主星是${soulMaj.map((s) => s.name + (s.bright || '')).join('、')}` : '沒有主星'}。`,
+    body: `你的身宮在${pn(P(c.body).name)}（${P(c.body).zhi}）。`,
+    major: `你的紫微星在${pn(P(Z.starAt(c, '紫微')).name)}，天府星在${pn(P(Z.starAt(c, '天府')).name)}。`,
+    empty: empties.length ? `你的命盤有 ${empties.length} 個空宮：${empties.map((p) => pn(p.name)).join('、')}。` : '你的命盤沒有空宮。',
+    good: `${where(Z.GOOD)}。`,
+    bad: `${where(Z.BAD)}。`,
+    lucun: `祿存在${pn(P(Z.starAt(c, '祿存')).name)}，天馬在${pn(P(Z.starAt(c, '天馬')).name)}。`,
+    bright: null,
+    sihua: null,
+    natalHua: `你生在${c.yearGz}年，${nh.map((x) => `${x.star}化${x.hua}在${pn(P(x.idx).name)}`).join('、')}。`,
+    sanfang: `你的命宮三方四正是${Z.sanfang(c.soul).map((i) => pn(P(i).name)).join('、')}。`,
+    ju: `你是${c.juName}。`,
+    mingzhu: `你的命主是${c.soulStar}，身主是${c.bodyStar}。`,
+    decadal: c.gender ? `你是${c.yinyang}，大限${c.forward ? '順時針' : '逆時針'}走，從 ${c.ju} 歲起。` : '你還沒填性別，所以沒有排大限。',
+    yearly: null, monthly: null, childhood: null,
+  };
+  return t.glossary.map((e) => ({ ...e, mine: mine[e.key] }));
+}
+
+function openZwGlossary(c, t) {
+  openSheet((close) => h('div', { class: 'stack' },
+    h('h3', { class: 'serif' }, '紫微名詞'),
+    muted('點名詞展開說明，標色的字是你命盤的情況。'),
+    h('div', { class: 'panel stack', style: { gap: '4px' } }, ...zwGlossary(c, t).map((e) => h('details', { class: 'gloss' },
+      h('summary', {}, e.term),
+      h('div', { class: 'stack', style: { gap: '6px', paddingTop: '6px' } }, para(e.text),
+        e.mine ? h('div', { class: 'small', style: { color: 'var(--teal)', lineHeight: 1.6 } }, e.mine) : null)))),
+    h('button', { class: 'btn block', onclick: close }, '關閉')), { full: true });
+}
+
+const KEY_PALACES = ['命宮', '財帛', '官祿', '夫妻'];
+function zwPalaceItem(c, t, p) {
+  const name = p.name;
+  const majors = Z.majorsOf(p);
+  const aux = p.stars.filter((s) => s.kind !== 'major');
+  const head = h('div', { class: 'zw-stars' },
+    h('strong', {}, `${pn(name)}（${p.gan}${p.zhi}）`),
+    ...majors.map((s) => h('span', {}, s.name, s.bright ? h('span', { class: 'muted small' }, s.bright) : null, s.hua ? h('span', { class: 'zw-hua ' + s.hua }, '化' + s.hua) : null)),
+    !majors.length ? h('span', { class: 'muted small' }, '空宮') : null,
+    p.idx === c.body ? h('span', { class: 'badge' }, '身宮') : null);
+  const auxLine = aux.length ? muted(aux.map((s) => s.name + (s.hua ? '化' + s.hua : '')).join('、')) : null;
+  const main = [];
+  const starText = (s) => t.star[s.name].at[name];
+  if (majors.length === 2 && name === '命宮') {
+    const key = [...majors].sort((a, b) => Z.MAJORS.indexOf(a.name) - Z.MAJORS.indexOf(b.name)).map((s) => s.name).join('');
+    main.push(t.pair[key]);
+  } else if (majors.length === 2) majors.forEach((s) => main.push(`${s.name}：${starText(s)}`));
+  else if (majors.length === 1) main.push(starText(majors[0]));
+  else {
+    const o = c.palaces[Z.opposite(p.idx)], om = Z.majorsOf(o);
+    if (om.length) {
+      main.push(t.empty.replace('{opp}', o.name.replace('宮', '')).replace('{stars}', om.map((s) => s.name).join('、')));
+      om.forEach((s) => main.push(om.length > 1 ? `${s.name}：${starText(s)}` : starText(s)));
+    } else main.push(t.emptyNone);
+  }
+  for (const s of majors) {
+    const lv = Z.brightLevel(s.bright);
+    if (lv === 'high' && t.star[s.name].high) main.push(t.star[s.name].high);
+    if (lv === 'low' && t.star[s.name].low) main.push(t.star[s.name].low.replace('落陷', s.bright === '不' ? '亮度弱（不）' : '落陷'));
+  }
+  const area = t.palace[name].area;
+  const auxText = aux.map((s) => {
+    const a = t.aux[s.name];
+    return KEY_PALACES.includes(name) ? a[name] : a.other.replace('{area}', area);
+  });
+  if (aux.some((s) => s.name === '祿存') && aux.some((s) => s.name === '天馬')) auxText.push(t.luma);
+  const huaText = p.stars.filter((s) => s.hua).map((s) => `${s.name}化${s.hua}（生年四化）：${t.hua[s.hua][name]}`);
+  if (p.stars.some((s) => s.hua === '祿') && p.stars.some((s) => s.hua === '忌')) huaText.push(t.luJiSame);
+  return h('div', { class: 'stack', id: `zw-p-${p.idx}`, style: { gap: '6px', scrollMarginTop: '60px' } },
+    head, muted(t.palace[name].intro), auxLine,
+    ...main.map((x) => para(x)),
+    auxText.length ? para(auxText.join('')) : null,
+    ...huaText.map((x) => para(x)));
+}
+
+function ziweiNatal(c, t, sys) {
+  const out = [];
+  const ft = sys.texts;
+  const h0 = zwToday(c);
+  const dec = h0?.decadal && !h0.decadal.childhood ? h0.decadal : null;
+  out.push(h('div', { style: { marginTop: '12px' } }, ziweiGrid(c, {
+    decIdx: dec ? dec.idx : -1, today: dec ? `現在大限 ${dec.from}–${dec.to} 歲` : null,
+    onPick: (i) => document.getElementById(`zw-p-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+  })), muted('點宮位跳到那一宮的解讀。淡紅底是命宮，綠框是現在的大限。'));
+  const nh = Z.huaPlaces(c, c.lunar.yearGan);
+  out.push(...block('命盤基本',
+    para(t.ju[String(c.ju)]),
+    para(t.body[c.palaces[c.body].name]),
+    para(t.soulBody.replace('{soul}', c.soulStar).replace('{body}', c.bodyStar)),
+    para(`你生在${c.yearGz}年，生年四化是${nh.map((x) => `${x.star}化${x.hua}（${pn(c.palaces[x.idx].name)}）`).join('、')}，各自的意思寫在下面的宮位裡。`)));
+  const order = Z.PALACES.map((n) => c.palaces.find((p) => p.name === n));
+  out.push(...block('十二宮逐宮看', ...order.flatMap((p, k) => [k ? h('div', { style: { borderTop: '1px solid var(--divider)' } }) : null, zwPalaceItem(c, t, p)])));
+  // 大限
+  if (!c.gender) out.push(...block('大限', para(ft.noGender)));
+  else {
+    const list = c.palaces.filter((p) => p.decadal).sort((a, b) => a.decadal.from - b.decadal.from);
+    const y0 = c.lunar.year;
+    const cur = [];
+    if (h0?.decadal?.childhood) cur.push(para(ft.childhood.replace('{ju}', c.ju)));
+    else if (dec) {
+      const dp = c.palaces[dec.idx];
+      cur.push(h('strong', {}, `現在：${dec.from}–${dec.to} 歲，大限命宮在本命${pn(dp.name)}（${dp.gan}${dp.zhi}）`));
+      cur.push(para(ft.flowPalace.decadal[dp.name]));
+      const dh = Z.huaPlaces(c, dec.gan);
+      for (const x of dh) cur.push(para(`大限${x.star}化${x.hua}，落在你的${pn(c.palaces[x.idx].name)}：${ft.hua.decadal[x.hua][c.palaces[x.idx].name]}`));
+      const ji = dh.find((x) => x.hua === '忌'), o = Z.opposite(ji.idx);
+      cur.push(para(ft.chong.replace('{a}', c.palaces[ji.idx].name).replace('{b}', c.palaces[o].name).replace('{area}', t.palace[c.palaces[o].name].area)));
+      const lu = dh.find((x) => x.hua === '祿');
+      if (lu.idx === ji.idx) cur.push(para(ft.combo.luJiSame.replace('{when}', '這十年').replace('{p}', c.palaces[ji.idx].name).replace('{area}', t.palace[c.palaces[ji.idx].name].area)));
+    }
+    out.push(...block('大限', ...cur,
+      h('div', { class: 'stack', style: { gap: '2px', borderTop: cur.length ? '1px solid var(--divider)' : null, paddingTop: cur.length ? '8px' : null } },
+        muted(`${c.yinyang}，大限${c.forward ? '順時針' : '逆時針'}走，每宮十年（虛歲）。`),
+        ...list.slice(0, 10).map((p) => h('div', { class: 'row small', style: { gap: '6px', flexWrap: 'wrap' } },
+          h('span', { style: { minWidth: '5.5em' } }, `${p.decadal.from}–${p.decadal.to} 歲`),
+          h('span', { class: 'muted' }, `${y0 + p.decadal.from - 1}–${y0 + p.decadal.to - 1}`),
+          h('span', {}, `${pn(p.name)}・${p.gan}${p.zhi}`),
+          dec && dec.idx === p.idx ? h('span', { class: 'badge' }, '目前') : null)))));
+  }
+  out.push(h('div', { style: { height: '24px' } }));
+  return out;
+}
+
 const tenGodOf = (c, g) => (g === c.dm ? '比肩' : tenGodRaw(c.dm, g));
 
 // ---------------- 月份頁 ----------------
 async function monthPage(root, id, dateStr) {
   const page = h('div', {}, h('p', { class: 'center muted' }, '計算中…'));
   let glossFn = null;
-  const nav = navbar(id === 'bazi' ? '流月' : '每月行運', id === 'bazi' ? { label: '名詞', onclick: () => glossFn && glossFn() } : null);
+  const nav = navbar(id === 'astro' ? '每月行運' : '流月', id !== 'astro' ? { label: '名詞', onclick: () => glossFn && glossFn() } : null);
   root.append(nav, page);
   let sys, entries;
   try { ({ sys, entries } = await loadAll(id)); } catch (err) { failed(page); return; }
-  if (id === 'bazi' && sys.chart) natalTexts('bazi').then((t) => { glossFn = () => openGlossary(sys.chart, t); }).catch(() => {});
+  if (id !== 'astro' && sys.chart) natalTexts(id).then((t) => { glossFn = () => (id === 'ziwei' ? openZwGlossary(sys.chart, t) : openGlossary(sys.chart, t)); }).catch(() => {});
   const [y, m, d] = dateStr.split('-').map(Number);
   const p = sys.periodAt(new Date(y, m - 1, d, 12));
   if (!p) { fill(page, h('div', { class: 'empty' }, '找不到這個月份。')); return; }
@@ -544,8 +699,8 @@ async function editBirth(redraw) {
     h('div', { class: 'field' }, h('label', {}, '出生時間（選填，出生地當地時間）'), time),
     h('label', { class: 'row small' }, unknown, '不知道出生時間'),
     h('div', { class: 'field' }, h('label', {}, '出生地（選填，有時間才用得到：上升星座和宮位）'), place, custom),
-    h('div', { class: 'field' }, h('label', {}, '性別（選填，八字排大運用）'), gender),
-    h('p', { class: 'muted small', style: { margin: 0 } }, '八字：沒有時間只排年月日三柱；大運要填性別才排。星座：沒有時間月亮只是大概；沒有地點算不出上升和宮位。生日只存在這支手機，不會上傳，也不會放進匯出的備份檔。'),
+    h('div', { class: 'field' }, h('label', {}, '性別（選填，八字排大運、紫微排大限用）'), gender),
+    h('p', { class: 'muted small', style: { margin: 0 } }, '八字：沒有時間只排年月日三柱；大運要填性別才排。星座：沒有時間月亮只是大概；沒有地點算不出上升和宮位。紫微：要有出生時間才能排盤，大限要填性別。生日只存在這支手機，不會上傳，也不會放進匯出的備份檔。'),
     h('button', { class: 'btn primary block', onclick: async () => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) { toast('請先填出生日期'); return; }
       const y = Number(date.value.slice(0, 4));

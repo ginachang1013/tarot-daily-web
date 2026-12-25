@@ -10,9 +10,10 @@ import { kvGet, kvSet } from './db.js';
 import { ymd } from './util.js';
 import * as B from './bazi.js';
 import * as S from './astro.js';
+import * as Z from './ziwei.js';
 
 const LENS_KEY = 'tarot-lens';
-export const LENSES = [['none', '不顯示'], ['bazi', '八字'], ['astro', '星座']];
+export const LENSES = [['none', '不顯示'], ['bazi', '八字'], ['astro', '星座'], ['ziwei', '紫微']];
 export const getLens = () => localStorage.getItem(LENS_KEY) || 'none';
 export const setLens = (id) => localStorage.setItem(LENS_KEY, id);
 
@@ -38,11 +39,11 @@ let birthCache;
 /** 載入某個運勢層（曆法庫、句子、命盤）。'none' 回傳 null。 */
 export async function loadSystem(id, { fresh = false } = {}) {
   if (id === 'none' || !id) return null;
-  if (fresh) { delete systems.bazi; delete systems.astro; birthCache = undefined; }
-  if (!systems[id]) systems[id] = (id === 'bazi' ? makeBazi() : makeAstro()).catch((e) => { delete systems[id]; throw e; });
+  if (fresh) resetSystems();
+  if (!systems[id]) systems[id] = ({ bazi: makeBazi, astro: makeAstro, ziwei: makeZiwei })[id]().catch((e) => { delete systems[id]; throw e; });
   return systems[id];
 }
-export function resetSystems() { delete systems.bazi; delete systems.astro; birthCache = undefined; }
+export function resetSystems() { delete systems.bazi; delete systems.astro; delete systems.ziwei; birthCache = undefined; }
 async function birth() {
   if (birthCache === undefined) birthCache = (await getBirth()) || null;
   return birthCache;
@@ -412,6 +413,159 @@ async function makeAstro() {
       '三分、六合加分；四分、對沖扣分；合相看行星：金星、木星加分，火星、土星、天王星、冥王星扣分，太陽、水星、海王星不加減。',
       '年度只看慢行星。等級門檻跟八字一樣。',
       '流年裡換星座、換宮的日期：每天取樣、再用二分法找出跨過界線的時刻，以手機的時區顯示。跟一般星曆比可能差幾分鐘到幾小時，剛好在午夜前後時日期會差一天。',
+    ],
+  };
+}
+
+// ---------- 紫微 ----------
+async function makeZiwei() {
+  const [lib, t, nt, b] = await Promise.all([Z.loadLunar(), texts('ziwei-texts'), texts('natal-ziwei'), birth()]);
+  const chart = b?.date && b.time ? Z.natalChart(lib, b) : null;
+  const yearCache = new Map();
+  const months = (ly) => { if (!yearCache.has(ly)) yearCache.set(ly, Z.monthsOfLunarYear(lib, ly)); return yearCache.get(ly); };
+  const pname = (i) => chart.palaces[i].name;
+  const pn = (name) => (name.endsWith('宮') ? name : name + '宮');
+  const area = (name) => nt.palace[name].area;
+  const huaAt = (gan) => Z.huaPlaces(chart, gan);
+  const at = (d) => Z.horoscope(chart, lib, new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12));
+  const mName = (m) => Z.MONTH_NAME[m.month];
+  const badgeOf = (hs) => { const g = (k) => hs.find((x) => x.hua === k); return `祿 ${pname(g('祿').idx)}・忌 ${pname(g('忌').idx)}`; };
+  const wrap = (m) => {
+    const h = chart ? at(m.start) : null;
+    const hua = h ? huaAt(h.monthly.gan) : null;
+    const leapNote = m.fromLeap ? `從閏${Z.MONTH_NAME[m.fromLeap]}十六起` : m.leapPart ? `含閏${mName(m)}前半` : '';
+    return {
+      id: 'ziwei:' + ymd(m.start), start: m.start, end: m.end, title: `農曆${mName(m)}`, short: mName(m),
+      range: `${md(m.start)}–${md(lastDay(m.end))}`, sub: `${m.yearGz}年・${md(m.start)}–${md(lastDay(m.end))}${leapNote ? `（${leapNote}）` : ''}`,
+      raw: m, h, hua, badge: hua ? badgeOf(hua) : '',
+    };
+  };
+  const periodsInMonth = (y, mo) => {
+    const from = new Date(y, mo, 1), to = new Date(y, mo + 1, 1);
+    return [...months(y - 1), ...months(y)].filter((x) => x.start < to && x.end > from).map(wrap);
+  };
+  const periodAt = (date) => {
+    const ly = Z.lunarYearOf(lib, date);
+    const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const m = months(ly).find((x) => d >= x.start && d < x.end);
+    return m ? wrap(m) : null;
+  };
+  const huaLine = (layer, x) => `${x.star}化${x.hua}，落在你的${pn(pname(x.idx))}：${t.hua[layer][x.hua][pname(x.idx)]}`;
+  const chongLine = (x) => { const o = Z.opposite(x.idx); return t.chong.replace('{a}', pname(x.idx)).replace('{b}', pname(o)).replace('{area}', area(pname(o))); };
+  const fillC = (s, idx) => s.replace('{p}', pname(idx)).replace('{area}', area(pname(idx)));
+  const starsLine = (idx) => {
+    const ms = Z.majorsOf(chart.palaces[idx]);
+    const list = (arr) => arr.map((s) => `${s.name}（${nt.star[s.name].kw}）`).join('和');
+    if (ms.length) return t.starsHere.replace('{stars}', list(ms));
+    const o = Z.opposite(idx), om = Z.majorsOf(chart.palaces[o]);
+    if (!om.length) return null;
+    return t.starsEmpty.replace('{opp}', pname(o)).replace('{stars}', list(om));
+  };
+  const g = (hs, k) => hs.find((x) => x.hua === k);
+  /** 順、責任、留意三組 */
+  const sumParts = (hs) => {
+    const ji = g(hs, '忌');
+    // 同一宮的吉化併在一起；跟化忌同宮的吉化併進化忌那一組
+    const groups = new Map();
+    for (const x of hs) { const k = x.hua === '忌' || x.idx !== ji.idx ? x.idx : ji.idx; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
+    const lab = (xs) => xs.map((x) => `${x.star}化${x.hua}`).join('、');
+    const good = [], duty = [];
+    for (const [idx, xs] of groups) {
+      if (idx === ji.idx) continue;
+      const txt = `「${area(pname(idx))}」（${lab(xs)}）`;
+      (xs.every((x) => x.hua === '權') ? duty : good).push(txt);
+    }
+    const jx = groups.get(ji.idx);
+    return (good.length ? `比較順的是${good.join('和')}；` : '') + (duty.length ? `要扛起責任的是${duty.join('和')}；` : '') + `要留意的是「${area(pname(ji.idx))}」（${lab(jx)}）。`;
+  };
+  const decLine = (h, ly) => {
+    if (!h.decadal) return chart.gender ? '' : '';
+    if (h.decadal.childhood) return t.childhood.replace('{ju}', chart.ju);
+    const dj = g(huaAt(h.decadal.gan), '忌');
+    const base = `這一年在 ${h.decadal.from}–${h.decadal.to} 歲的大限（大限命宮在本命${pn(pname(h.decadal.idx))}）`;
+    return dj.idx === g(huaAt(h.yearly.gan), '忌').idx ? `${base}。` : `${base}，大限化忌在${pn(pname(dj.idx))}，${area(pname(dj.idx))}是這十年的功課。`;
+  };
+  function yearData(ly) {
+    const ms = months(ly).map(wrap);
+    const h = at(ms[0].start);
+    const hs = huaAt(h.yearly.gan);
+    const paras = [t.flowPalace.yearly[pname(h.yearly.idx)]];
+    const sl = starsLine(h.yearly.idx); if (sl) paras.push(sl);
+    for (const x of hs) paras.push(huaLine('yearly', x));
+    paras.push(chongLine(g(hs, '忌')));
+    if (g(hs, '祿').idx === g(hs, '忌').idx) paras.push(fillC(t.combo.luJiSame.replace('{when}', '今年'), g(hs, '忌').idx));
+    const nj = g(huaAt(chart.lunar.yearGan), '忌'), nl = g(huaAt(chart.lunar.yearGan), '祿');
+    const yj = g(hs, '忌'), yl = g(hs, '祿');
+    if (yj.idx === nj.idx) paras.push(fillC(t.combo.yearDoubleJi, yj.idx));
+    if (yl.idx === nj.idx) paras.push(fillC(t.combo.yearLuOnJi, yl.idx));
+    if (yj.idx === nl.idx && yj.idx !== nj.idx) paras.push(fillC(t.combo.yearJiOnLu, yj.idx));
+    if (h.decadal && !h.decadal.childhood) { const dj = g(huaAt(h.decadal.gan), '忌'); if (dj.idx === yj.idx) paras.push(fillC(t.combo.decJi, yj.idx)); }
+    const summary = `今年的流年命宮在本命${pn(pname(h.yearly.idx))}，重心在「${area(pname(h.yearly.idx))}」。${sumParts(hs)}${decLine(h, ly)}${t.advice['忌'][pname(yj.idx)]}`;
+    return { ms, h, hs, paras, summary };
+  }
+  const flowView = (idx, label, short, hs, decIdx) => ({ idx, label, short, hua: hs, decIdx });
+  return {
+    id: 'ziwei', name: '紫微', hasChart: !!chart, chart, texts: t, noScore: true,
+    periodsInMonth, periodAt,
+    detail(p) {
+      const head = `${p.raw.yearGz}年・${md(p.start)} 起，到 ${md(p.end)} 前`;
+      const note = p.raw.fromLeap ? `這一段從閏${Z.MONTH_NAME[p.raw.fromLeap]}十六開始：閏月以十五日為界，後半個月算${mName(p.raw)}。` : p.raw.leapPart ? `這一段包含閏${mName(p.raw)}的前十五天：閏月以十五日為界，前半個月仍算${mName(p.raw)}。` : null;
+      if (!chart) return { title: p.title, sub: head, note, paras: [t.noTime], items: [], events: [] };
+      const h = p.h, hs = p.hua;
+      const paras = [t.flowPalace.monthly[pname(h.monthly.idx)]];
+      for (const x of hs) paras.push(huaLine('monthly', x));
+      paras.push(chongLine(g(hs, '忌')));
+      if (g(hs, '祿').idx === g(hs, '忌').idx) paras.push(fillC(t.combo.luJiSame.replace('{when}', '這個月'), g(hs, '忌').idx));
+      const yhs = huaAt(h.yearly.gan);
+      const mj = g(hs, '忌'), ml = g(hs, '祿'), yj = g(yhs, '忌'), yl = g(yhs, '祿');
+      if (mj.idx === yj.idx) paras.push(fillC(t.combo.monthJiYearJi, mj.idx));
+      if (ml.idx === yj.idx) paras.push(fillC(t.combo.monthLuYearJi, ml.idx));
+      if (mj.idx === yl.idx) paras.push(fillC(t.combo.monthJiYearLu, mj.idx));
+      const summary = `這個月（${h.monthly.gz}月）的流月命宮在本命${pn(pname(h.monthly.idx))}，重心在「${area(pname(h.monthly.idx))}」。${sumParts(hs)}這個月適合${t.advice['祿'][pname(ml.idx)].replace(/。$/, '')}。`;
+      return { title: p.title, sub: head, note, summary, paras, items: [], events: [], view: flowView(h.monthly.idx, '月', '月', hs, h.decadal && !h.decadal.childhood ? h.decadal.idx : -1) };
+    },
+    dayMarks(y, mo) {
+      const marks = new Map();
+      const from = new Date(y, mo, 1), to = new Date(y, mo + 1, 1);
+      for (const m of [...months(y - 1), ...months(y)]) {
+        const add = (d, text) => { if (d >= from && d < to) marks.set(ymd(d), { text, cls: 'jie' }); };
+        if (m.lunarStart && !m.fromLeap) add(m.lunarStart, mName(m));
+        if (m.fromLeap) add(m.start, `${mName(m)}起`);
+        if (m.leapPart) add(m.leapPart.start, `閏${Z.MONTH_NAME[m.month].replace('月', '')}`);
+      }
+      return marks;
+    },
+    timelineEvents(from, to) {
+      const out = [];
+      for (let y = from.getFullYear() - 1; y <= to.getFullYear(); y++) {
+        for (const m of months(y)) if (m.start >= from && m.start < to) {
+          const p = wrap(m);
+          out.push({ date: m.start, label: `${md(m.start)} 進入${p.title}${p.badge ? `（${p.badge}）` : ''}`, period: p });
+        }
+      }
+      return out;
+    },
+    year(y) {
+      const ms = months(y).map(wrap);
+      const head = { title: `${y} ${ms[0].raw.yearGz}年`, sub: `農曆正月初一（${md(ms[0].start)}）起，到隔年正月初一（${md(ms[11].end)}）前`, periods: ms, barLabel: (p) => p.short };
+      if (!chart) return { ...head, paras: [t.noTime], items: [] };
+      const d = yearData(y);
+      return { ...head, summary: d.summary, paras: d.paras, items: [], view: flowView(d.h.yearly.idx, '年', '年', d.hs, d.h.decadal && !d.h.decadal.childhood ? d.h.decadal.idx : -1) };
+    },
+    tag(date) {
+      const p = periodAt(date);
+      return p ? { text: `${p.raw.yearGz}年・${p.title}${p.badge ? `・${p.badge}` : ''}`, period: p } : null;
+    },
+    rules: [
+      '排盤：用出生日期換算農曆，年干支以正月初一換年（八字以立春換年，兩套的年干支在立春和春節之間可能不同）。出生時間照當地鐘錶時間，沒有換算真太陽時，也沒有處理夏令時間；時辰差一個，整張盤都不同。',
+      '晚子時（23:00–23:59）算當天的子時，跟八字的日柱一致，不換到隔天。',
+      '閏月以十五日為界：閏月初一到十五算本月，十六日以後算下個月。出生在閏月、流月遇到閏月都照這個規則。',
+      '安星：十四主星、左輔右弼、文昌文曲、天魁天鉞、祿存、天馬、擎羊陀羅、火星鈴星、地空地劫。火星鈴星依年支和時辰起，地空地劫依時辰起。亮度分廟、旺、得、利、平、不、陷。安星規則和亮度表依 iztro 2.7.1 的預設設定。',
+      '四化表：甲廉破武陽、乙機梁紫陰、丙同機昌廉、丁陰同機巨、戊貪陰弼機、己武貪梁曲、庚陽武陰同、辛巨陽曲昌、壬梁紫左武、癸破巨陰貪。庚、壬、戊干在各派有不同說法，網站用上面這一套。',
+      '大限：陽男陰女從命宮順時針走，陰男陽女逆時針走，起運歲數等於五行局數，每宮十年（虛歲）。沒填性別就不排大限。大限四化用大限宮位的天干起。',
+      '流年：以正月初一換年，流年命宮在當年地支的宮位，流年四化用當年天干起。虛歲以正月初一加一歲。',
+      '流月：以農曆月為一段，月份照西曆日期標出起訖。流月命宮用斗君起：從流年命宮逆數到出生月，再順數到出生時辰，是正月的宮位，之後每月順推一宮；有的流派直接用月支，網站用斗君。流月四化用當月天干（五虎遁）起。',
+      '紫微斗數不打分數：每年、每個月都有三個吉化和一個化忌，算總分會天生偏正，而且紫微本來就分宮看，所以只寫四化落在哪一宮，沒有等級。',
     ],
   };
 }
