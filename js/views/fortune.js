@@ -1,7 +1,7 @@
 // 運勢分頁
-//   #/fortune                         總覽：上方切換星座／八字；本命、流年、流月三層
-//   #/fortune/natal/(astro|bazi)       本命解讀
-//   #/fortune/month/(astro|bazi)/日期  某個月（流月）的頁面，可以往前往後翻
+//   #/fortune                         總覽：上方切換星座／八字／紫微；本命、流年、流月三層
+//   #/fortune/natal/(astro|bazi|ziwei) 本命解讀
+//   #/fortune/month/(astro|bazi|ziwei)/日期 某個月（流月）的頁面，可以往前往後翻
 import { allEntries } from '../db.js';
 import { h, fill, openSheet, confirmSheet, toast, ymd } from '../util.js';
 import { getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSystem, setHouseSystem } from '../systems.js';

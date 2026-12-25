@@ -1,6 +1,6 @@
 // 紫微命盤：手機寬度的 4×4 格，中間兩格合併放基本資料
 import { h } from '../util.js';
-import { MONTH_NAME } from '../ziwei.js';
+import { MONTH_NAME, dayName } from '../ziwei.js';
 
 // 宮位索引（寅=0）在 4×4 格裡的位置
 const POS = { 3: [1, 1], 4: [1, 2], 5: [1, 3], 6: [1, 4], 2: [2, 1], 7: [2, 4], 1: [3, 1], 8: [3, 4], 0: [4, 1], 11: [4, 2], 10: [4, 3], 9: [4, 4] };
@@ -30,7 +30,7 @@ export function ziweiGrid(chart, { decIdx = -1, flow = null, onPick = null, toda
   grid.append(h('div', { class: 'zw-center' },
     h('strong', {}, `${chart.yinyang ? chart.yinyang + '・' : ''}${chart.juName}`),
     h('div', {}, `命主 ${chart.soulStar}・身主 ${chart.bodyStar}`),
-    h('div', {}, `農曆 ${chart.yearGz}年 ${lu.leap ? '閏' : ''}${MONTH_NAME[lu.month]}${lu.day}日 ${chart.hourZhi}時`),
+    h('div', {}, `農曆 ${chart.yearGz}年 ${lu.leap ? '閏' : ''}${MONTH_NAME[lu.month]}${dayName(lu.day)} ${chart.hourZhi}時`),
     today ? h('div', {}, today) : null));
   return grid;
 }

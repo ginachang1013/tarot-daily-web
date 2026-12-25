@@ -208,4 +208,7 @@ export function monthsOfLunarYear(lib, ly) {
 /** 某個西曆日期屬於哪個農曆年（正月初一換年） */
 export const lunarYearOf = (lib, date) => lunarOf(lib, date).year;
 
+const DN = '一二三四五六七八九十';
+/** 農曆日：初一、十五、廿三、三十 */
+export const dayName = (d) => (d <= 10 ? '初' + DN[d - 1] : d < 20 ? '十' + DN[d - 11] : d === 20 ? '二十' : d < 30 ? '廿' + DN[d - 21] : '三十');
 export const MONTH_NAME = ['', '正月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
