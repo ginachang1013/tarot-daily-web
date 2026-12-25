@@ -279,6 +279,9 @@ function natalPlanetText(t, b) {
   return `${sign}落在第 ${b.house} 宮，${t.houseEl[b.key][b.house][elementOf(b.lon)]}`;
 }
 
+// 現代守護星，依牡羊座到雙魚座
+const RULER = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Pluto', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
+
 function astroNatal(n, t, redraw) {
   const out = [];
   const pos = (lon) => `${signName(lon)} ${degMin(lon)}`;
@@ -336,11 +339,16 @@ function astroNatal(n, t, redraw) {
     out.push(...block('宮位',
       seg,
       n.system !== getHouseSystem() ? muted(`目前用${HOUSE_SYSTEMS.find(([k]) => k === n.system)[1]}。`) : null,
+      muted(t.ruler.intro),
       ...n.cusps.map((c, i) => {
         const inside = n.bodies.filter((b) => b.house === i + 1 && (b.key !== 'Moon' || n.hasTime)).map((b) => b.zh);
+        const rk = RULER[signOf(c)];
+        const rb = n.bodies.find((b) => b.key === rk);
+        const R = t.ruler;
+        const rl = rb?.house ? `宮主星${ZH[rk]}落在第 ${rb.house} 宮：${rb.house === i + 1 ? R.self.replace('{subj}', R.subj[i + 1]) : R.subj[i + 1] + R.via[rb.house]}。` : null;
         return item(h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } },
           h('strong', {}, `第 ${i + 1} 宮`), h('span', {}, `宮頭 ${pos(c)}`), inside.length ? h('span', { class: 'small', style: { color: 'var(--teal)' } }, inside.join('、')) : null),
-        muted(t.houseIntro[i + 1]));
+        muted(t.houseIntro[i + 1]), rl ? para(rl) : null);
       })));
   }
   out.push(h('div', { style: { height: '24px' } }));
