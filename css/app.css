@@ -191,7 +191,9 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.6; }
 .sheet-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(40,34,36,0.35); display: flex; align-items: flex-end; justify-content: center; animation: fade .2s; }
 .sheet { width: 100%; max-width: 680px; max-height: 92vh; overflow-y: auto; background: #fff; border-radius: 20px 20px 0 0; padding: 10px 16px calc(var(--safe-bottom) + 16px); animation: up .25s ease-out; }
 .sheet.full { height: 92vh; }
-.sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--divider); margin: 0 auto 10px; }
+.sheet { overscroll-behavior: contain; }
+.sheet .grab-zone { position: sticky; top: -10px; z-index: 2; margin: -10px -16px 4px; padding: 10px 0 12px; background: #fff; cursor: grab; touch-action: none; }
+.sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--divider); margin: 0 auto; }
 .sheet h3 { margin: 4px 0 12px; font-size: 19px; text-align: center; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes up { from { transform: translateY(40px); opacity: 0.4; } }
@@ -429,3 +431,6 @@ details summary { cursor: pointer; }
 .zw-months .b { flex: 1; font-size: 13px; }
 .zw-months .n { flex: none; color: var(--ink2); font-size: 12px; }
 .zw-stars { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.linkbtn { align-self: flex-start; background: none; border: 0; padding: 2px 0; color: var(--teal); cursor: pointer; font: inherit; }
+.flash { animation: flash 1.8s ease-out; border-radius: 6px; }
+@keyframes flash { 0%, 40% { background: var(--teal-tint); box-shadow: 0 0 0 4px var(--teal-tint); } 100% { background: transparent; box-shadow: 0 0 0 4px transparent; } }

@@ -71,7 +71,8 @@ export function toast(msg, ms = 2200) {
   toastTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 
-/** 底部面板。回傳 close()；content 可以是元素或 (close) => 元素 */
+/** 底部面板。回傳 close()；content 可以是元素或 (close) => 元素。
+ *  上方橫槓（或內容捲到最上面時往下拉）可以拖著關閉：拉得夠遠或夠快就關，不夠就彈回。 */
 export function openSheet(content, { full = false, onClose } = {}) {
   const root = document.getElementById('sheet-root');
   let closed = false;
@@ -81,11 +82,79 @@ export function openSheet(content, { full = false, onClose } = {}) {
     backdrop.remove();
     onClose?.();
   };
-  const sheet = h('div', { class: 'sheet' + (full ? ' full' : ''), role: 'dialog', 'aria-modal': 'true' }, h('div', { class: 'grab' }));
+  const grab = h('div', { class: 'grab-zone', 'aria-hidden': 'true' }, h('div', { class: 'grab' }));
+  const sheet = h('div', { class: 'sheet' + (full ? ' full' : ''), role: 'dialog', 'aria-modal': 'true' }, grab);
   sheet.appendChild(typeof content === 'function' ? content(close) : content);
-  const backdrop = h('div', { class: 'sheet-backdrop', onclick: (e) => { if (e.target === backdrop) close(); } }, sheet);
+  const backdrop = h('div', { class: 'sheet-backdrop', onclick: (e) => { if (e.target === backdrop && !dragMoved) close(); } }, sheet);
   root.appendChild(backdrop);
+  let dragMoved = false;
+  sheetDrag(sheet, grab, backdrop, close, (v) => { dragMoved = v; });
   return close;
+}
+
+const FORM_RE = /^(INPUT|TEXTAREA|SELECT)$/;
+/** 底部面板的下拉關閉手勢 */
+function sheetDrag(sheet, grab, backdrop, close, setMoved) {
+  let armed = false, dragging = false, fromGrab = false, startX = 0, startY = 0, dy = 0, lastY = 0, lastT = 0, vel = 0, scroller = null;
+  const scrolledUp = (el) => { // 從手指位置往上，有沒有任何可捲的區塊不在最上面
+    for (let n = el; n && n !== backdrop; n = n.parentElement) if (n.scrollTop > 0) return true;
+    return false;
+  };
+  const begin = (x, y, target) => {
+    fromGrab = !!target.closest?.('.grab-zone');
+    armed = fromGrab || (!FORM_RE.test(target.tagName) && !target.isContentEditable && !scrolledUp(target));
+    dragging = false; startX = x; startY = lastY = y; dy = 0; vel = 0; lastT = performance.now(); scroller = target;
+  };
+  const move = (x, y, e) => {
+    if (!armed) return;
+    const d = y - startY;
+    if (!dragging) {
+      if (Math.abs(x - startX) > Math.abs(d) && Math.abs(x - startX) > 6) { armed = false; return; } // 橫向滑動不算
+      if (d < 0 && !fromGrab) { armed = false; return; } // 往上推是捲內容
+      if (d < 6) return;
+      if (!fromGrab && scrolledUp(scroller)) { armed = false; return; }
+      dragging = true; setMoved(true);
+      sheet.style.transition = 'none'; sheet.style.animation = 'none';
+    }
+    if (e.cancelable) e.preventDefault(); // 拖的時候不捲內容，也不觸發瀏覽器的下拉重新整理
+    dy = Math.max(0, d);
+    const now = performance.now();
+    vel = 0.7 * vel + 0.3 * ((y - lastY) / Math.max(1, now - lastT));
+    lastY = y; lastT = now;
+    sheet.style.transform = `translateY(${dy}px)`;
+    backdrop.style.backgroundColor = `rgba(40,34,36,${(0.35 * Math.max(0, 1 - dy / sheet.offsetHeight)).toFixed(3)})`;
+  };
+  const end = () => {
+    if (!dragging) { armed = false; return; }
+    armed = dragging = false;
+    setTimeout(() => setMoved(false), 0);
+    const far = dy > Math.min(160, sheet.offsetHeight * 0.3);
+    const fast = vel > 0.5 && dy > 24;
+    if (far || fast) {
+      sheet.style.transition = 'transform .2s ease-in';
+      sheet.style.transform = 'translateY(100%)';
+      backdrop.style.transition = 'background-color .2s'; backdrop.style.backgroundColor = 'rgba(40,34,36,0)';
+      setTimeout(close, 200);
+    } else {
+      sheet.style.transition = 'transform .2s ease-out';
+      sheet.style.transform = '';
+      backdrop.style.backgroundColor = '';
+    }
+  };
+  sheet.addEventListener('touchstart', (e) => { if (e.touches.length === 1) begin(e.touches[0].clientX, e.touches[0].clientY, e.target); else armed = false; }, { passive: true });
+  sheet.addEventListener('touchmove', (e) => { if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive: false });
+  sheet.addEventListener('touchend', end);
+  sheet.addEventListener('touchcancel', end);
+  // 電腦上：滑鼠按住橫槓拖
+  grab.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') return;
+    e.preventDefault();
+    begin(e.clientX, e.clientY, grab);
+    const mv = (ev) => move(ev.clientX, ev.clientY, ev);
+    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); end(); };
+    window.addEventListener('pointermove', mv);
+    window.addEventListener('pointerup', up);
+  });
 }
 
 export function confirmSheet({ title, message, ok = '確定', cancel = '取消', danger = false }) {

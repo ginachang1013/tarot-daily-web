@@ -184,6 +184,11 @@ async function makeBazi() {
     if (!out.length) return ['各月在這個底色上起伏不大，沒有特別順或特別費力的月份。'];
     return [`各月會在這個底色上起伏：${out.join('；')}。月份以節氣換月，大約從那個月的 4 到 8 號開始，點下面的長條可以看各月。`];
   };
+  /** 今年太歲：哪個月沖太歲、哪個月合太歲 */
+  const taisuiLine = (yearGz, ms) => {
+    const c = ms.find((p) => B.zhiRel(p.raw.gz[1], yearGz[1]) === 'chong'), he = ms.find((p) => B.zhiRel(p.raw.gz[1], yearGz[1]) === 'he');
+    return `今年的太歲是${yearGz[1]}。${c ? `${c.raw.gz}月（${c.range}）地支沖太歲，今年在推的事那個月容易被打亂，計畫要有備案` : ''}${he ? `；${he.raw.gz}月（${he.range}）六合太歲，比較好推進` : ''}。`;
+  };
   const judgeName = { fav: '喜', unfav: '忌', mid: '中和' };
   const items = (s) => s.items.map((it) => ({ label: it.label + (it.judge ? `（${judgeName[it.judge]}）` : ''), pts: it.pts }));
   return {
@@ -217,7 +222,7 @@ async function makeBazi() {
         title: `${y} ${yearGz}年`, sub: `${md(ms[0].start)} 立春起，到隔年 ${md(ms[11].end)} 前`,
         level: ys?.level, score: ys?.score,
         summary: ys ? summary(ys, '流年', { y, ms }) : null,
-        paras: ys ? [...paras(ys, '流年', { y }), ...monthSpread(ms)] : [`流年 ${yearGz}。設定生日後會顯示參考等級。`],
+        paras: ys ? [...paras(ys, '流年', { y }), ...monthSpread(ms), taisuiLine(yearGz, ms)] : [`流年 ${yearGz}。設定生日後會顯示參考等級。`],
         items: ys ? items(ys) : [], periods: ms, barLabel: (p) => String(p.start.getMonth() + 1),
       };
     },
@@ -353,7 +358,7 @@ async function makeAstro() {
       const shown = new Set();
       // 同一顆行星的宮位只在第一次出現時寫
       const out = [...fast.map((h) => { const w = shown.has(h.body + whereNow(h)) ? '' : whereNow(h); shown.add(h.body + whereNow(h)); return `${hitLabel(h)}：${hitSentence(h)}${w}`; }), ...slowNew.map((h) => `這個月開始，${hitLabel(h)}：${hitSentence(h)}`)];
-      if (!out.length) out.push('這個月快行星沒有碰到你的本命點，也沒有新的慢行星相位，比較平靜。');
+      if (!out.length) out.push('這個月太陽、水星、金星、火星沒有跟你本命的行星形成相位，也沒有新的慢行星相位，比較平靜。');
       if (moreFast > 0) out.push(`另外還有 ${moreFast} 組比較小的快行星相位，列在計分明細。`);
       out.push(...lunationParas(evs));
       if (slowOld.length) out.push(`從前幾個月延續的背景：${slowOld.map(hitLabel).join('、')}。這幾組影響比較長，解讀在流年。`);
@@ -363,7 +368,7 @@ async function makeAstro() {
       for (const h of slowNew) { if (!byBody.has(h.body)) byBody.set(h.body, []); if (!byBody.get(h.body).includes(h.point)) byBody.get(h.body).push(h.point); }
       const sn = byBody.size ? `另外${[...byBody].slice(0, 2).map(([b, pts]) => `${S.ZH[b]}開始影響你的${pts.slice(0, 2).map((x) => `「${t.points[x]}」`).join('和')}`).join('，')}，會持續好幾個月。` : '';
       const summary = `這個月整體${p.s.level.name}。${areaSplit(p.s.items) || '沒有特別強的相位。'}${sn}${rs.length ? rs.join('；') + '。' : ''}${t.sumAdvice[p.s.level.name]}`;
-      return { ...base, level: p.s.level, score: p.s.score, summary, paras: out, items: p.s.items.map((h) => ({ label: hitLabel(h), pts: h.pts })) };
+      return { ...base, note: natal?.cusps ? t.monthNote : t.monthNote.replace(/，括號是[^。]*。/, '。'), level: p.s.level, score: p.s.score, summary, paras: out, items: p.s.items.map((h) => ({ label: hitLabel(h), pts: h.pts })) };
     },
     dayMarks(y, mo) {
       const marks = new Map();
@@ -395,7 +400,7 @@ async function makeAstro() {
         const dir = (lv) => (!lv ? 0 : lv.dots >= 4 ? 1 : lv.dots <= 2 ? -1 : 0);
         const up = ps.filter((p) => dir(p.level) > 0).length, down = ps.filter((p) => dir(p.level) < 0).length;
         const g = dir(ys.level) > 0 && down > up ? 'goodYear' : dir(ys.level) < 0 && up > down ? 'badYear' : null;
-        ysum = `今年整體${ys.level.name}。${areaSplit(ys.items) || '慢行星沒有碰到你的本命點，大環境比較平穩。'}${g ? t.sumGap[g].text : ''}${g ? t.sumGap[g].advice : t.sumAdvice[ys.level.name]}`;
+        ysum = `今年整體${ys.level.name}。${areaSplit(ys.items) || '木星到冥王星這些慢行星，今年沒有跟你本命的行星形成相位，大環境比較平穩。'}${g ? t.sumGap[g].text : ''}${g ? t.sumGap[g].advice : t.sumAdvice[ys.level.name]}`;
       }
       return { title: `${y} 年`, sub: '以西曆月份計算', level: ys?.level, score: ys?.score, summary: ysum, paras, items: ys ? ys.items.map((h) => ({ label: hitLabel(h), pts: h.pts })) : [], periods: ps, barLabel: (p) => String(p.mo + 1) };
     },
@@ -470,7 +475,7 @@ async function makeZiwei() {
     const m = months(ly).find((x) => d >= x.start && d < x.end);
     return m ? wrap(m) : null;
   };
-  const chongLine = (x) => { const o = Z.opposite(x.idx); return t.chong.replace('{a}', bare(x.idx)).replace('{b}', bare(o)).replace('{area}', area(pname(o))); };
+  const chongLine = (x) => { const o = Z.opposite(x.idx); return t.chong.replace('{a}', bare(x.idx)).replace('{b}', bare(o)).replace('{area}的事', pname(o) === '命宮' ? '你自己的狀態和方向' : `${area(pname(o))}的事`); };
   const fillC = (s, idx) => s.replace('{p}', bare(idx)).replace('{area}', area(pname(idx)));
   const starsLine = (idx) => {
     const ms = Z.majorsOf(chart.palaces[idx]);

@@ -41,7 +41,7 @@ export function periodBody(sys, p, entries, { close = () => {} } = {}) {
   const repeat = [...counts.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]);
   return [
     h('div', { class: 'panel stack', style: { gap: '8px' } },
-      d.note ? h('div', { class: 'muted small', style: { lineHeight: 1.6 } }, d.note) : null,
+      d.note ? h('div', { class: 'muted small gloss-skip', style: { lineHeight: 1.6 } }, d.note) : null,
       d.level ? h('div', { class: 'row' }, dots(d.level), h('strong', {}, d.level.name), h('span', { class: 'muted small' }, `分數 ${signed(d.score)}`)) : null,
       d.summary ? summaryBox(d.summary) : null,
       d.view && sys.chart ? ziweiGrid(sys.chart, { decIdx: d.view.decIdx, flow: d.view }) : null,
