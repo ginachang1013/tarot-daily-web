@@ -718,7 +718,7 @@ async function editBirth(redraw) {
     } }, '儲存'),
     b.date ? h('button', { class: 'btn danger block', onclick: async () => {
       close();
-      if (await confirmSheet({ title: '刪除出生資料？', message: '刪除後只顯示干支和天象，不顯示參考等級。日記不受影響。', ok: '刪除', danger: true })) {
+      if (await confirmSheet({ title: '刪除出生資料？', message: '刪除後只顯示干支和天象，不顯示參考等級，也排不出紫微命盤。日記不受影響。', ok: '刪除', danger: true })) {
         await setBirth(null);
         resetSystems();
         redraw();
