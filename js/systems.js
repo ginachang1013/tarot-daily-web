@@ -100,16 +100,6 @@ async function makeBazi() {
       const yg = B.GROUP[B.tenGod(chart.dm, yearGz[0])];
       if (yg === g0) out.push(t.taisui.same.replaceAll('{g}', g0));
     }
-    if (kind === '流年' && y) {
-      const dy = B.dayunAt(chart, y);
-      if (dy) {
-        const first = y - dy.startYear < 5;
-        const god = first ? dy.stemGod : dy.branchGod;
-        const dj = B.judgeOf(chart, god);
-        const yj = s.score > 0.5 ? 'fav' : s.score < -0.5 ? 'unfav' : 'mid';
-        out.push(`大運：這一年在${dy.gz}大運（${dy.startYear}–${dy.endYear}）的${first ? '前五年，看天干' : '後五年，看地支'}${god}${tag(dj)}。${t.dayunCombo[`${dj}-${yj}`]}`);
-      }
-    }
     return out;
   }
   /** 開頭的總結：等級＋有利和要留意的兩三件事＋建議 */
@@ -133,7 +123,8 @@ async function makeBazi() {
       if (dy) {
         const god = y - dy.startYear < 5 ? dy.stemGod : dy.branchGod;
         const dj = B.judgeOf(chart, god);
-        if (dj !== 'mid') tail = `大運這幾年${dj === 'fav' ? '是助力' : '偏辛苦'}（${dy.gz}大運，偏重${god}）。`;
+        const half = y - dy.startYear < 5 ? '前五年' : '後五年';
+        tail = dj === 'mid' ? `這一年在${dy.gz}大運的${half}，偏重${god}，大運本身不算喜忌。` : `這一年在${dy.gz}大運的${half}，偏重${god}（${dj === 'fav' ? '喜用' : '忌神'}），大運這幾年${dj === 'fav' ? '是助力' : '偏辛苦'}。`;
       }
     }
     const head = `${kind === '流年' ? '今年' : '這個月'}整體${s.level.name}。`;
@@ -315,12 +306,11 @@ async function makeAstro() {
       out.push(...lunationParas(evs));
       if (slowOld.length) out.push(`從前幾個月延續的背景：${slowOld.map(hitLabel).join('、')}。這幾組影響比較長，解讀在流年。`);
       out.push(...retroParas(evs, p.y, p.mo));
-      const lun = natal?.cusps ? evs.filter((e) => e.kind === 'new').map((e) => `${md(e.date)} 新月在第 ${natal.house(S.lonOf(A, 'Moon', e.date))} 宮，適合在「${t.houses[natal.house(S.lonOf(A, 'Moon', e.date))]}」方面起頭。`).join('') : '';
       const rs = ['Mercury', 'Venus', 'Mars'].filter((b) => evs.some((e) => e.body === b) || S.skyAt(A, new Date(p.y, p.mo, 1)).retro.includes(b)).map((b) => t.retroShort[b]);
       const byBody = new Map();
       for (const h of slowNew) { if (!byBody.has(h.body)) byBody.set(h.body, []); if (!byBody.get(h.body).includes(h.point)) byBody.get(h.body).push(h.point); }
       const sn = byBody.size ? `另外${[...byBody].slice(0, 2).map(([b, pts]) => `${S.ZH[b]}開始影響你的${pts.slice(0, 2).map((x) => `「${t.points[x]}」`).join('和')}`).join('，')}，會持續好幾個月。` : '';
-      const summary = `這個月整體${p.s.level.name}。${areaSplit(p.s.items) || '沒有特別強的相位。'}${sn}${lun}${rs.length ? rs.join('；') + '。' : ''}${t.sumAdvice[p.s.level.name]}`;
+      const summary = `這個月整體${p.s.level.name}。${areaSplit(p.s.items) || '沒有特別強的相位。'}${sn}${rs.length ? rs.join('；') + '。' : ''}${t.sumAdvice[p.s.level.name]}`;
       return { ...base, level: p.s.level, score: p.s.score, summary, paras: out, items: p.s.items.map((h) => ({ label: hitLabel(h), pts: h.pts })) };
     },
     dayMarks(y, mo) {
