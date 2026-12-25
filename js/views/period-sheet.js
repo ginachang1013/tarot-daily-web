@@ -10,6 +10,11 @@ export function dots(level) {
   return h('span', { class: 'bz-dots', 'aria-label': level.name }, ...[1, 2, 3, 4, 5].map((i) => h('i', { class: i <= level.dots ? 'on' : '' })));
 }
 
+/** 開頭的總結段 */
+export function summaryBox(text) {
+  return h('div', { class: 'sum-box' }, h('div', { class: 'sum-label' }, '重點'), h('div', {}, text));
+}
+
 export function breakdown(items, score, level) {
   return h('div', { class: 'bz-items' },
     ...items.map((it) => h('div', { class: 'row small' },
@@ -37,6 +42,7 @@ export function periodBody(sys, p, entries, { close = () => {} } = {}) {
     h('div', { class: 'panel stack', style: { gap: '8px' } },
       d.note ? h('div', { class: 'muted small', style: { lineHeight: 1.6 } }, d.note) : null,
       d.level ? h('div', { class: 'row' }, dots(d.level), h('strong', {}, d.level.name), h('span', { class: 'muted small' }, `分數 ${signed(d.score)}`)) : null,
+      d.summary ? summaryBox(d.summary) : null,
       ...d.paras.map((t) => h('div', { class: 'small', style: { lineHeight: 1.7 } }, t)),
       !sys.hasChart ? h('button', { class: 'btn small', onclick: () => { close(); go('/fortune'); } }, '到「運勢」設定生日') : null,
       d.items.length ? h('details', { class: 'small' }, h('summary', { class: 'muted' }, '計分明細'), breakdown(d.items, d.score, d.level)) : null),

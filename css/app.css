@@ -394,3 +394,7 @@ details summary { cursor: pointer; }
 .gloss[open] { padding-bottom: 10px; }
 .el-比劫, .el-食傷, .el-財, .el-官殺, .el-印 { color: var(--ink); }
 .bg-比劫 { background: #C9C0C2; } .bg-食傷 { background: #CFA9AB; } .bg-財 { background: #CDBBAE; } .bg-官殺 { background: #8FB3B1; } .bg-印 { background: #A9C2BA; }
+
+/* 流年流月開頭的總結 */
+.sum-box { background: var(--primary-tint, #F1E2E0); border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.7; color: var(--ink); }
+.sum-box .sum-label { font-size: 12px; color: var(--primary); margin-bottom: 2px; letter-spacing: .1em; }

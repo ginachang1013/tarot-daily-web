@@ -8,7 +8,7 @@ import { getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSyst
 import { element, zhiElement, wangShuai, godWeights, GROUP, groupElement, judgeOf, dayunAt, HIDE, tenGod as tenGodRaw } from '../bazi.js';
 import { signName, degMin, HOUSE_SYSTEMS, SIGNS, signOf, ZH, natalSummary, orbText, ELEMENTS, MODES, elementOf } from '../astro.js';
 import { PLACES } from '../places.js';
-import { dots, yearBars, periodBody } from './period-sheet.js';
+import { dots, yearBars, periodBody, summaryBox } from './period-sheet.js';
 import { go, back } from '../nav.js';
 
 const SYS_KEY = 'tarot-fortune-sys';
@@ -103,6 +103,7 @@ async function overview(root) {
           h('div', { class: 'title center', style: { cursor: 'default' } }, yr.title, h('div', { class: 'muted small' }, yr.sub)),
           h('button', { class: 'arrow', 'aria-label': '下一年', onclick: () => { yearSel[id] = y + 1; draw(); } }, '›')),
         yr.level ? h('div', { class: 'row' }, dots(yr.level), h('strong', {}, yr.level.name), h('span', { class: 'muted small' }, id === 'bazi' ? '流年' : '今年慢行星')) : null,
+        yr.summary ? summaryBox(yr.summary) : null,
         ...yr.paras.map((x) => para(x)),
         yearBars(yr.periods, entries, yr.barLabel, (p) => go(monthPath(id, p))),
         muted(`點長條看那個月。往上加分、往下扣分${yr.periods.some((p) => p.score !== undefined) ? '' : '（設定生日後才有）'}；底下是月份和那段時間抽牌的則數。`)));
