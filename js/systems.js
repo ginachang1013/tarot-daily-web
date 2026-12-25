@@ -168,6 +168,33 @@ async function makeAstro() {
   };
   const hitText = (h) => `${hitLabel(h)}：${hitSentence(h)}${whereNow(h)}`;
   // 新月、滿月落在本命第幾宮
+  /** 慢行星一年的行程：幾月幾日換到哪一座、哪一宮（逆行退回也寫），接著是各宮的意思 */
+  const slowYearText = (sp) => {
+    const name = S.ZH[sp.body];
+    const sg = (i) => `${S.SIGNS[i]}座`;
+    const at = (o) => `${sg(o.sign)}${o.house ? `、第 ${o.house} 宮` : ''}`;
+    // 同一天換座又換宮的併成一句
+    const days = [];
+    for (const e of sp.events) {
+      const last = days[days.length - 1];
+      if (last && md(last.date) === md(e.date) && last.back === e.back) last.items.push(e);
+      else days.push({ date: e.date, back: e.back, items: [e] });
+    }
+    const been = new Set([`sign${sp.start.sign}`, `house${sp.start.house}`]);
+    const moves = days.map((d) => {
+      const what = d.items.map((e) => (e.kind === 'sign' ? sg(e.value) : `第 ${e.value} 宮`)).join('和');
+      const again = d.items.every((e) => been.has(e.kind + e.value));
+      d.items.forEach((e) => been.add(e.kind + e.value));
+      return `${md(d.date)}${d.back ? '逆行退回' : again ? '再次進入' : '進入'}${what}`;
+    });
+    const route = moves.length ? `${name}年初在${at(sp.start)}，${moves.join('，')}。` : `${name}全年在${at(sp.start)}。`;
+    if (!sp.hasHouses) return `${route}${t.slow[sp.body]}。`;
+    // 各宮的意思：依第一次進入的順序，回到同一宮不重複
+    const seen = [sp.start.house];
+    for (const e of sp.events) if (e.kind === 'house' && !seen.includes(e.value)) seen.push(e.value);
+    if (seen.length === 1) return `${route}${t.transitHouse[sp.body][seen[0]]}`;
+    return `${route}${seen.map((h) => `在第 ${h} 宮的期間，${t.transitHouse[sp.body][h]}`).join('')}`;
+  };
   const lunationParas = (evs) => {
     if (!natal?.cusps) return [];
     return evs.filter((e) => e.kind === 'new' || e.kind === 'full').map((e) => {
@@ -232,12 +259,7 @@ async function makeAstro() {
     year(y) {
       const ps = [...Array(12)].map((_, i) => period(y, i));
       const ys = natal ? S.yearScore(A, natal, y) : null;
-      const paras = S.slowPlanetsOfYear(A, natal, y, natal?.cusps ? ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'] : ['Jupiter', 'Saturn']).map((sp) => {
-        const where = sp.signs.join('→');
-        if (!sp.houses.length) return `${S.ZH[sp.body]}今年在${where}。${t.slow[sp.body]}。`;
-        const [h1, h2] = sp.houses;
-        return `${S.ZH[sp.body]}今年在${where}，走你的第 ${h1} 宮：${t.transitHouse[sp.body][h1]}${h2 ? `之後進第 ${h2} 宮：${t.transitHouse[sp.body][h2]}` : ''}`;
-      });
+      const paras = S.slowPlanetsOfYear(A, natal, y, natal?.cusps ? ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'] : ['Jupiter', 'Saturn']).map(slowYearText);
       if (ys) paras.push(...ys.items.slice(0, 6).map(hitText));
       else paras.push('設定生日後會顯示今年慢行星對你的參考等級。');
       return { title: `${y} 年`, sub: '以西曆月份計算', level: ys?.level, score: ys?.score, paras, items: ys ? ys.items.map((h) => ({ label: hitLabel(h), pts: h.pts })) : [], periods: ps, barLabel: (p) => String(p.mo + 1) };
@@ -254,6 +276,7 @@ async function makeAstro() {
       '快行星（太陽、水星、金星 ×0.5，火星 ×1）：當月剛好形成相位才算。慢行星（木星、土星 ×2，天王星、海王星、冥王星 ×1.5）：當月進到 2 度內就算。',
       '三分、六合加分；四分、對沖扣分；合相看行星：金星、木星加分，火星、土星、天王星、冥王星扣分，太陽、水星、海王星不加減。',
       '年度只看慢行星。等級門檻跟八字一樣。',
+      '流年裡換星座、換宮的日期：每天取樣、再用二分法找出跨過界線的時刻，以手機的時區顯示。跟一般星曆比可能差幾分鐘到幾小時，剛好在午夜前後時日期會差一天。',
     ],
   };
 }

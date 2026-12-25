@@ -289,12 +289,36 @@ export function skyAt(A, date) {
   return { sun: signName(dailyLon(A, 'Sun', d)), retro };
 }
 
-/** 慢行星（木星、土星）今年所在星座與（有宮位時）宮位 */
+/**
+ * 慢行星今年的行程：年初在哪一座、哪一宮，以及每一次換星座、換宮的時刻。
+ * 逆行退回前一座或前一宮也算一次（back: true），所以來回進出都會列出。
+ */
 export function slowPlanetsOfYear(A, natal, y, bodies = ['Jupiter', 'Saturn']) {
-  return bodies.map((b) => {
-    const a = dailyLon(A, b, new Date(y, 0, 1, 12)), z = dailyLon(A, b, new Date(y, 11, 31, 12));
-    const signs = [...new Set([signOf(a), signOf(z)])];
-    return { body: b, signs: signs.map((s) => SIGNS[s] + '座'), houses: natal?.cusps ? [...new Set([natal.house(a), natal.house(z)])] : [] };
+  const hasH = !!natal?.cusps;
+  const houseOf = (lon) => (hasH ? natal.house(lon) : null);
+  const step = (a, b) => ((b - a + 12) % 12); // 1 = 往前一格，11 = 退回一格
+  return bodies.map((body) => {
+    const t0 = new Date(y, 0, 1, 0, 0, 0), end = new Date(y + 1, 0, 1, 0, 0, 0);
+    let prevT = t0, prevLon = lonOf(A, body, t0);
+    const start = { sign: signOf(prevLon), house: houseOf(prevLon) };
+    const events = [];
+    for (let t = new Date(y, 0, 2, 0, 0, 0); t <= end; t = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1, 0, 0, 0)) {
+      const lon = lonOf(A, body, t);
+      // 同一天內可能同時換座又換宮：分開用二分法找時刻
+      const kinds = [];
+      if (signOf(lon) !== signOf(prevLon)) kinds.push(['sign', signOf]);
+      if (hasH && houseOf(lon) !== houseOf(prevLon)) kinds.push(['house', houseOf]);
+      for (const [kind, f] of kinds) {
+        const before = f(prevLon), after = f(lon);
+        let lo = prevT.getTime(), hi = t.getTime();
+        for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; if (f(lonOf(A, body, new Date(mid))) === before) lo = mid; else hi = mid; }
+        const at = new Date(hi);
+        if (at < end) events.push({ date: at, kind, value: after, back: step(before, after) === 11 });
+      }
+      prevT = t; prevLon = lon;
+    }
+    events.sort((a, b) => a.date - b.date);
+    return { body, start, events, hasHouses: hasH };
   });
 }
 

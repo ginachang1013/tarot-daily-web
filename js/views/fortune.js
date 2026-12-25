@@ -6,7 +6,7 @@ import { allEntries } from '../db.js';
 import { h, fill, openSheet, confirmSheet, toast, ymd } from '../util.js';
 import { getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSystem, setHouseSystem } from '../systems.js';
 import { element, zhiElement, wangShuai, godWeights, GROUP } from '../bazi.js';
-import { signName, degMin, HOUSE_SYSTEMS, SIGNS, signOf, ZH, natalSummary, orbText, ELEMENTS, MODES } from '../astro.js';
+import { signName, degMin, HOUSE_SYSTEMS, SIGNS, signOf, ZH, natalSummary, orbText, ELEMENTS, MODES, elementOf } from '../astro.js';
 import { PLACES } from '../places.js';
 import { dots, yearBars, periodBody } from './period-sheet.js';
 import { go, back } from '../nav.js';
@@ -219,7 +219,7 @@ function glossaryItems(c, t, { open = false } = {}) {
 function openGlossary(c, t) {
   openSheet((close) => h('div', { class: 'stack' },
     h('h3', { class: 'serif' }, '八字名詞'),
-    muted('點名詞展開說明，綠色字是你命盤的情況。'),
+    muted('點名詞展開說明，標色的字是你命盤的情況。'),
     h('div', { class: 'panel stack', style: { gap: '4px' } }, ...glossaryItems(c, t)),
     h('button', { class: 'btn block', onclick: close }, '關閉')), { full: true });
 }
@@ -270,6 +270,14 @@ function item(head, ...lines) {
   return h('div', { class: 'stack', style: { gap: '4px' } }, head, ...lines.filter(Boolean));
 }
 
+/** 一顆行星的落座和落宮寫成一段：星座說特質，宮位說用在哪裡、怎麼表現（依星座的元素） */
+function natalPlanetText(t, b) {
+  const sign = t.sign[b.key][SIGNS[signOf(b.lon)]];
+  if (!b.house) return sign;
+  const d = t.domain[b.house];
+  return `${sign}${t.frame[b.key].replace('{d}', d)}${t.houseEl[b.key][b.house][elementOf(b.lon)]}`;
+}
+
 function astroNatal(n, t, redraw) {
   const out = [];
   const pos = (lon) => `${signName(lon)} ${degMin(lon)}`;
@@ -293,9 +301,7 @@ function astroNatal(n, t, redraw) {
         b.house ? h('span', { class: 'muted small' }, `第 ${b.house} 宮`) : null,
         b.retro ? h('span', { class: 'badge' }, '逆行') : null);
       if (approx) return item(head, muted('沒有出生時間，月亮位置只是大概。'));
-      return item(head, muted(t.planetIntro[b.key]),
-        para(`落${signName(b.lon)}：${t.sign[b.key][SIGNS[signOf(b.lon)]]}`),
-        b.house ? para(`落第 ${b.house} 宮：${t.house[b.key][b.house]}`) : null);
+      return item(head, muted(t.planetIntro[b.key]), para(natalPlanetText(t, b)));
     })));
 
   // 元素與模式
@@ -351,7 +357,7 @@ function baziNatal(c, t) {
     cell('藏干', 'rowh'), ...c.pillars.map((p) => cell(p.hide.map((x) => h('div', {}, `${x.gan} ${x.god}`)), 'hide')));
 
   // 先介紹名詞，後面的段落直接用這些名詞
-  out.push(...block('先看懂名詞', muted('下面會用到這些名詞。點一下展開，綠色字是你命盤的情況；右上角「名詞」隨時可以再查。'), ...glossaryItems(c, t)));
+  out.push(...block('先看懂名詞', muted('下面會用到這些名詞。點一下展開，標色的字是你命盤的情況；右上角「名詞」隨時可以再查。'), ...glossaryItems(c, t)));
   out.push(...block('摘要', ...baziSummary(c, t).map((x) => para(x))));
   out.push(...block('命盤', table,
     !c.hasTime ? muted('沒有出生時間，所以沒有時柱；五行和十神都只看三柱。') : null,
