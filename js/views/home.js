@@ -29,7 +29,7 @@ export async function render(root) {
       h('h3', { class: 'serif' }, '日記上顯示的運勢'),
       ...LENSES.map(([k, name]) => h('button', { class: 'choice', onclick: () => { setLens(k); drawLensBtn(); close(); applyLens(); } },
         h('span', { class: 'ic' }, getLens() === k ? '✓' : ''),
-        h('span', {}, h('div', { class: 't' }, name), h('div', { class: 'd' }, { none: '只看日記', bazi: '節氣換月，月曆標出流月和交節的日子', astro: '西曆月份，月曆標出新月、滿月、太陽換座、逆行' }[k])))),
+        h('span', {}, h('div', { class: 't' }, name), h('div', { class: 'd' }, { none: '只看日記', bazi: '節氣換月，月曆標出流月和交節的日子', astro: '西曆月份，月曆標出新月、滿月、太陽換座、逆行', ziwei: '農曆換月，月曆標出每月初一和閏月' }[k])))),
       h('button', { class: 'btn block', onclick: () => { close(); go('/fortune'); } }, '出生資料與命盤 ›')));
   }
   const header = h('div', { class: 'topbar' },
