@@ -107,3 +107,33 @@ export function zwMonthList(periods, entries, onPick) {
       h('span', { class: 'm' }, p.short), h('span', { class: 'r' }, p.range), h('span', { class: 'b' }, p.badge || ''), h('span', { class: 'n' }, n ? `${n}則` : ''));
   }));
 }
+
+/** 通用長條：items 是 { score, m, n, aria, cur }，m、n 是底下兩行小字；樣子跟流月長條一樣 */
+export function scoreBars(items, onPick, { label = '參考分數' } = {}) {
+  const maxAbs = Math.max(3, ...items.map((p) => Math.abs(p.score || 0)));
+  return h('div', { class: 'bz-chart', 'aria-label': label, style: { gridTemplateColumns: `repeat(${items.length}, 1fr)` } }, ...items.map((p, i) => {
+    const sc = p.score || 0;
+    return h('button', { class: `col${p.cur ? ' cur' : ''}`, onclick: () => onPick(p, i), 'aria-label': p.aria },
+      h('div', { class: 'up' }, sc > 0 ? h('i', { class: 'pos', style: { height: `${(sc / maxAbs) * 100}%` } }) : null),
+      h('div', { class: 'down' }, sc < 0 ? h('i', { class: 'neg', style: { height: `${(-sc / maxAbs) * 100}%` } }) : null),
+      h('span', { class: 'm' }, p.m), h('span', { class: `n${p.nGray ? ' g' : ''}` }, p.n || ''));
+  }));
+}
+
+/** 八字一生總圖：每步大運兩根（前五年、後五年），底下一個大運干支跨兩欄 */
+export function lifeBars(rows, onPick) {
+  const maxAbs = Math.max(3, ...rows.flatMap((r) => [Math.abs(r.halves.front), Math.abs(r.halves.back)]));
+  const yNow = new Date().getFullYear();
+  const bar = (r, sc, lv, half) => {
+    const mid = r.startYear + 5;
+    const cur = r.current && (half === 0 ? yNow < mid : yNow >= mid);
+    return h('button', { class: `col${cur ? ' cur' : ''}`, style: { gridRow: '1' }, onclick: () => onPick(r),
+      'aria-label': `${r.title}${half ? '後' : '前'}五年（${half ? r.startYear + 5 : r.startYear}–${half ? r.endYear : r.startYear + 4}），${lv.name}${cur ? '，目前' : ''}` },
+      h('div', { class: 'up' }, sc > 0 ? h('i', { class: 'pos', style: { height: `${(sc / maxAbs) * 100}%` } }) : null),
+      h('div', { class: 'down' }, sc < 0 ? h('i', { class: 'neg', style: { height: `${(-sc / maxAbs) * 100}%` } }) : null));
+  };
+  return h('div', { class: 'life-chart', 'aria-label': '一生每步大運的前五年、後五年', style: { gridTemplateColumns: `repeat(${rows.length * 2}, 1fr)` } },
+    ...rows.flatMap((r) => [bar(r, r.halves.front, r.halves.frontLevel, 0), bar(r, r.halves.back, r.halves.backLevel, 1)]),
+    ...rows.map((r, i) => h('button', { class: `lab${r.current ? ' cur' : ''}`, style: { gridColumn: `${i * 2 + 1} / span 2`, gridRow: '2' }, onclick: () => onPick(r), 'aria-hidden': 'true', tabindex: '-1' },
+      h('span', {}, r.gz), h('span', { class: 'a' }, String(r.startAge)))));
+}

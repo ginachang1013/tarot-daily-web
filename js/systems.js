@@ -313,7 +313,8 @@ async function makeBazi() {
       const yNow = new Date().getFullYear();
       return chart.dayun.list.map((d, k) => {
         const j0 = B.judgeOf(chart, d.stemGod), j1 = B.judgeOf(chart, d.branchGod);
-        return { k, title: `${d.gz}大運`, gz: d.gz, years: `${d.startYear}–${d.endYear}`, ages: `虛歲 ${d.startAge}–${d.endAge}`, startYear: d.startYear, endYear: d.endYear,
+        const hv = B.dayunHalves(chart, d.gz);
+        return { k, title: `${d.gz}大運`, gz: d.gz, halves: hv, startAge: d.startAge, endAge: d.endAge, years: `${d.startYear}–${d.endYear}`, ages: `虛歲 ${d.startAge}–${d.endAge}`, startYear: d.startYear, endYear: d.endYear,
           tag: `天干${d.stemGod}${j0 === 'mid' ? '' : `（${TAG[j0]}）`}・地支${d.branchGod}${j1 === 'mid' ? '' : `（${TAG[j1]}）`}`, current: yNow >= d.startYear && yNow <= d.endYear };
       });
     },
@@ -362,7 +363,7 @@ async function makeBazi() {
       if (!(gender() === '男' || gender() === '女')) co.cats[0].by = C.byNoGender;
       if (yg) Object.assign(co.cats[0], { single: null, partner: null, by: C.youngBy });
       const years = [];
-      for (let y = d.startYear; y <= d.endYear; y++) { const gz = months(y)[0].yearGz; years.push({ y, gz, level: yearScore(gz).level }); }
+      for (let y = d.startYear; y <= d.endYear; y++) { const gz = months(y)[0].yearGz; const ys = yearScore(gz); years.push({ y, gz, score: ys.score, level: ys.level }); }
       const rel = B.relations(chart, d.gz).filter((r) => r.kind === 'chong' && (r.pos === 'day' || r.pos === 'month'));
       const gf = B.gejuFlowText(chart, d.gz, t.gejuFlow, '這十年');
       const summary = `${d.gz}大運（${d.startYear}–${d.endYear}，虛歲 ${d.startAge}–${d.endAge}）：${t.dySum[`${j0}-${j1}`]}${rel.length ? `大運地支沖你的${rel.map((r) => ZPOS[r.pos]).join('和')}，${rel.some((r) => r.pos === 'day') ? '感情和自己的狀態' : '工作環境'}容易有變動。` : ''}${gf.some((x) => x.includes('怕見')) ? `格局在這十年會受到考驗：格局是你做事的主要路線（${chart.gejuA.name}），受考驗代表原本的做法容易被打亂，要多留備案。` : gf.some((x) => x.includes('相神')) ? `格局在這十年比較能發揮：格局是你做事的主要路線（${chart.gejuA.name}），這十年照原本的路線走比較順。` : ''}`;
@@ -401,6 +402,7 @@ async function makeBazi() {
       '神煞（依《三命通會》口訣）：天乙貴人、文昌看日干；桃花、驛馬、華蓋看年支和日支。神煞只寫進解讀，不加減分數。',
       '天干五合、伏吟、沖太歲、大運只寫進解讀，不加減分數。流年「上半年看天干、下半年看地支」，大運「前五年看天干、後五年看地支」是常見的簡化說法。',
       '大運：lunar-javascript 依性別順排或逆排，起運年齡用節氣距離換算。沒填性別就不排大運。',
+      '大運的分數（一生總圖用）：傳統上大運天干管前五年、地支管後五年，所以每步大運分兩段算。前五年看天干是喜用（+2）還是忌神（−2）；後五年看地支本氣是喜用（+2）還是忌神（−2），再加上地支跟你命盤的沖、合、刑、害和三合、半合，分數跟流年同一套。兩段各自減掉你的命盤遇到全部 60 組干支的平均，中線就是你自己的平常。等級的分界跟流年、流月一樣。大運分數只畫在總圖上，不會加進流年、流月的分數。',
       '六類（感情、工作、財務、人際、健康、自我，跟日記的標籤同一組）：天干、地支的十神各歸一類（官殺→工作、財→財務、比劫→人際、印和食傷→自我），沖合刑害依柱位歸類（年柱→人際，月柱、時柱→工作，日柱→感情），神煞依意思歸類。感情看日支（夫妻宮）的沖合刑害伏吟、配偶星（女命看官殺、男命看財，沒填性別不看）、剋配偶星的字（女命看食傷、男命看比劫）、桃花和天干合日主。健康只寫作息、壓力和體力，看喜忌和身強弱，不寫疾病。流月只列有變化的類別，感情每個月都寫。',
       '每一步大運的解讀：天干看前五年、地支本氣看後五年，各自的十神對你是喜用、忌神或不算喜忌；再看大運干支跟本命四柱的沖、合、刑、害、三合、伏吟，對格局的影響，和大運地支帶的神煞。年齡分成青少年（中間歲數 18 以下）、成年早期（38 以下）、中年（58 以下）、晚年，寫法不同。大運不另外打分數，十年裡每一年的等級照流年規則算。',
       '格局（依《子平真詮》）：看月令（月支）藏干。本氣是比肩叫建祿格，是劫財時陽干叫月刃格、陰干叫月劫格；其他情況先看本氣有沒有透出在年、月、時干，透出就用本氣取格；本氣沒透而中氣或餘氣透出，用透出的那個取格；都沒透出，用本氣取格。有的流派不看透干、一律用本氣，網站採透干優先。',
@@ -660,7 +662,8 @@ async function makeAstro() {
       items.sort((a, b) => a.date - b.date);
       for (const it of items) { bag.add(it.cat, it.text); if (it.love) bag.love(it.love.s, it.love.p, it.house ? 3 : 2); }
       const co = catOut(bag, '這十年', true, String(y0));
-      return { title: '未來十年行運', sub: `${y0}–${y0 + 9}`, intro, planets, cats: co.cats };
+      const years = Array.from({ length: 10 }, (_, i) => { const ys = S.yearScore(A, natal, y0 + i); return { y: y0 + i, score: ys.score, level: ys.level }; });
+      return { title: '未來十年行運', sub: `${y0}–${y0 + 9}`, intro, planets, cats: co.cats, years };
     },
     year(y) {
       const ps = [...Array(12)].map((_, i) => period(y, i));
@@ -951,7 +954,8 @@ async function makeZiwei() {
       const years = [];
       for (let y = r.startYear; y <= r.endYear; y++) {
         const h = at(new Date(y, 6, 1)), yh = huaAt(h.yearly.gan);
-        years.push({ y, gz: h.yearly.gz, note: `流年命宮在${pn(pname(h.yearly.idx))}・忌 ${pname(g(yh, '忌').idx)}` });
+        const hl = g(yh, '祿'), hj = g(yh, '忌');
+        years.push({ y, gz: h.yearly.gz, flow: pn(pname(h.yearly.idx)), lu: { star: hl.star, pal: pn(pname(hl.idx)), cat: catOf(hl.idx) }, ji: { star: hj.star, pal: pn(pname(hj.idx)), cat: catOf(hj.idx) } });
       }
       const sp = sumParts(hs, r.idx);
       const summary = `這十年（${r.ages}，${r.years}）的大限命宮在本命${pn(p.name)}，重心在「${area(p.name)}」${sp.head}。${sp.rest}${t.advice['忌'][pname(dj.idx)].replace(/^今年/, '這十年')}`;

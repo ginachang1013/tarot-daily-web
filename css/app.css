@@ -443,3 +443,24 @@ details summary { cursor: pointer; }
 .cat-who { display: grid; grid-template-columns: 2.6em minmax(0, 1fr); gap: 6px; line-height: 1.7; }
 .cat-who .who { color: var(--teal); }
 .cat-flat { color: var(--ink2); border-top: 1px solid var(--divider); padding-top: 8px; }
+.bz-chart .col.cur .m { color: var(--teal); font-weight: 600; }
+.life-chart { display: grid; column-gap: 3px; row-gap: 2px; grid-template-rows: 120px auto; margin: 6px 0 0; }
+.life-chart .col { display: grid; grid-template-rows: 1fr 1fr; border: 0; background: none; padding: 0; cursor: pointer; }
+.life-chart .up { display: flex; align-items: flex-end; border-bottom: 1px solid var(--divider); }
+.life-chart .down { display: flex; align-items: flex-start; }
+.life-chart i { display: block; width: 100%; border-radius: 3px; }
+.life-chart i.pos { background: var(--teal); }
+.life-chart i.neg { background: var(--primary); opacity: 0.7; }
+.life-chart .col.cur { background: var(--teal-tint); border-radius: 3px; }
+.life-chart .lab { border: 0; background: none; padding: 2px 0 0; display: flex; flex-direction: column; align-items: center; font-size: 11px; color: var(--ink2); line-height: 1.25; cursor: pointer; border-top: 2px solid transparent; }
+.life-chart .lab .a { font-size: 10px; color: var(--ink2); font-weight: 400; }
+.bz-chart .n.g { color: var(--ink2); }
+.life-chart .lab.cur { color: var(--teal); font-weight: 600; border-top-color: var(--teal); }
+.zw-years { display: flex; flex-direction: column; }
+.zw-years button { display: grid; grid-template-columns: 5.2em 1fr 1fr; gap: 6px; align-items: start; border: 0; border-top: 1px solid var(--divider); background: none; padding: 8px 2px; text-align: left; font-size: 13px; color: var(--ink); cursor: pointer; }
+.zw-years button:first-child { border-top: 0; }
+.zw-years button.cur { background: var(--teal-tint); border-radius: 8px; }
+.zw-years .y small, .zw-years .c small { display: block; font-size: 11px; color: var(--ink2); }
+.zw-years .lu { color: var(--teal); }
+.zw-years .ji { color: var(--primary); }
+.zw-years .head { border: 0; font-size: 11px; color: var(--ink2); padding: 0 2px 2px; cursor: default; }

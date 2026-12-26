@@ -246,6 +246,26 @@ export function baseline(chart) {
   return sum / 60;
 }
 
+/** 大運分前五年、後五年各一個分數。天干管前五年、地支管後五年：
+ *  前五年 = 天干的喜忌（喜 +2、忌 −2）；後五年 = 地支本氣的喜忌（喜 +2、忌 −2，因為這五年由地支主導，權重跟天干一樣）
+ *  ＋地支跟命盤的沖合刑害、三合半合（跟流年同一套分數）。兩段各自減掉這張命盤遇到 60 甲子的平均，以自己的平常為中線。 */
+export function dayunHalves(chart, gz) {
+  const half = (g) => {
+    const s = scorePillar(chart, g);
+    const front = s.items.filter((i) => i.kind === 'stem').reduce((a, i) => a + i.pts, 0);
+    const back = s.items.filter((i) => i.kind !== 'stem').reduce((a, i) => a + (i.kind === 'branch' ? i.pts * 2 : i.pts), 0);
+    return { front, back, items: s.items };
+  };
+  if (!chart._dyBase) {
+    let f = 0, b = 0;
+    for (let i = 0; i < 60; i++) { const x = half(GANS[i % 10] + ZHIS[i % 12]); f += x.front; b += x.back; }
+    chart._dyBase = { front: f / 60, back: b / 60 };
+  }
+  const x = half(gz), r1 = (n) => Math.round(n * 10) / 10;
+  const front = r1(x.front - chart._dyBase.front), back = r1(x.back - chart._dyBase.back);
+  return { front, back, frontLevel: levelOf(front), backLevel: levelOf(back), items: x.items, base: { front: r1(chart._dyBase.front), back: r1(chart._dyBase.back) } };
+}
+
 export const LEVELS = [
   { min: 2.5, name: '有利', dots: 5 },
   { min: 1, name: '略有利', dots: 4 },
