@@ -6,7 +6,7 @@ import { displayDate, heading, cardNamesLine, thumbCard, isYearly, matchesSearch
 import { moonSVG, moonName, nightOf } from '../moon.js';
 import { go } from '../nav.js';
 import { LENSES, getLens, setLens, loadSystem } from '../systems.js';
-import { openPeriodSheet, yearBars, dots, summaryBox, zwMonthList } from './period-sheet.js';
+import { openPeriodSheet, yearBars, dots, summaryBox, zwMonthList, catBlocks } from './period-sheet.js';
 
 // 回到首頁時保留上次的狀態
 const ui = { mode: 'timeline', query: '', tag: null, cardID: null, calMonth: null, calYearView: false, selDay: null, calYear: null, lensYear: null };
@@ -127,6 +127,7 @@ export async function render(root) {
       yr.level ? h('div', { class: 'row' }, dots(yr.level), h('strong', {}, yr.level.name), h('span', { class: 'muted small' }, sys.id === 'bazi' ? '流年' : '今年慢行星')) : null,
       yr.summary && sys.noScore ? summaryBox(yr.summary) : null,
       ...yr.paras.map((t) => h('div', { class: 'small', style: { lineHeight: 1.7 } }, t)),
+      ...catBlocks(yr),
       sys.noScore ? zwMonthList(yr.periods, entries, (p) => openPeriodSheet(sys, p, entries)) : yearBars(yr.periods, entries, yr.barLabel, (p) => openPeriodSheet(sys, p, entries)),
       h('div', { class: 'muted small center' }, sys.noScore ? '農曆月份和西曆起訖，點一列看那個月；右邊是那段時間抽牌的則數。' : `長條：每段的參考分數，往上加分、往下扣分${yr.periods.some((p) => p.score !== undefined) ? '' : '（設定生日後才有）'}。底下是月份和那段抽牌的則數。`));
   }

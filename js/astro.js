@@ -421,3 +421,24 @@ export function slowDecade(A, natal, from, to, bodies = ['Jupiter', 'Saturn', 'U
   out.aspects.sort((a, b) => a.passes[0].date - b.passes[0].date);
   return out;
 }
+
+/** 行運行星和某個本命位置形成某角度、精準的日期（逆行會來回經過，可能有一到三次） */
+export function exactDates(A, body, targetLon, angle, from, to) {
+  const DAY = 86400000, STEP = 2 * DAY;
+  const offs = angle === 0 || angle === 180 ? [angle] : [angle, 360 - angle];
+  const out = [];
+  let t0 = from.getTime(), l0 = lonOf(A, body, from);
+  for (let t = t0 + STEP; t <= to.getTime() + STEP; t += STEP) {
+    const l1 = lonOf(A, body, new Date(t));
+    for (const o of offs) {
+      const x0 = wrap180(l0 - targetLon - o), x1 = wrap180(l1 - targetLon - o);
+      if (Math.sign(x0) === Math.sign(x1) || Math.abs(x0 - x1) > 20) continue;
+      let lo = t0, hi = t;
+      for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; if (Math.sign(wrap180(lonOf(A, body, new Date(mid)) - targetLon - o)) === Math.sign(x1)) hi = mid; else lo = mid; }
+      const at = new Date(hi);
+      if (at >= from && at < to) out.push({ date: at, retro: wrap180(l1 - l0) < 0 });
+    }
+    t0 = t; l0 = l1;
+  }
+  return out.sort((a, b) => a.date - b.date);
+}

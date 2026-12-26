@@ -28,6 +28,27 @@ const lastDay = (end) => new Date(end.getTime() - 86400000);
 const signed = (n) => (n > 0.04 ? '+' : n < -0.04 ? '−' : '±') + Math.round(Math.abs(n) * 10) / 10;
 export { signed, md };
 
+/** 六類：跟日記的標籤同一組。每一類收集句子，感情另外有單身、有伴兩句 */
+export const CATS = ['感情', '工作', '財務', '人際', '健康', '自我'];
+function catBag() {
+  const m = Object.fromEntries(CATS.map((c) => [c, { paras: [], single: null, partner: null, prio: 99 }]));
+  return {
+    add(c, x) { if (x && !m[c].paras.includes(x)) m[c].paras.push(x); },
+    love(sg, pt, prio = 50) { const L = m['感情']; if (sg && prio < L.prio) Object.assign(L, { single: sg, partner: pt, prio }); },
+    has: (c) => m[c].paras.length > 0,
+    /** all：六類都列（沒內容的寫 flat）；否則只列有內容的，感情一定列，其他寫進一句 flat */
+    out(by, flatOf, { all = true, monthFlat = null } = {}) {
+      const keep = all ? CATS : CATS.filter((c) => c === '感情' || m[c].paras.length);
+      const cats = keep.map((c) => ({ key: c, by: by[c], paras: m[c].paras.length ? m[c].paras : [flatOf(c)], single: m[c].single, partner: m[c].partner, flat: !m[c].paras.length }));
+      const rest = CATS.filter((c) => !keep.includes(c));
+      return { cats, flat: rest.length && monthFlat ? monthFlat.replace('{list}', rest.join('、')) : null };
+    },
+  };
+}
+/** 解讀物件轉成頁面用的欄位：paras 是開頭，cats 是六類，tail 放最後 */
+const asRead = (r, tail = []) => ({ paras: r.base, cats: r.cats, flat: r.flat, tail: [...(r.tail || []), ...tail] });
+const pickOf = (arr, key) => arr[[...String(key)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % arr.length];
+
 const textCache = {};
 async function texts(name) {
   if (!textCache[name]) textCache[name] = (await fetch(`data/${name}.json`)).json();
@@ -89,44 +110,114 @@ async function makeBazi() {
   const ZPOS = { year: '年支', month: '月支', day: '日支', time: '時支' };
   const GPOS = { year: '年干', month: '月干', day: '日主', time: '時干' };
   const after = (x) => x.slice(x.indexOf('：') + 1);
-  /** 一組干支（流年或流月）的解讀。kind = '流年' | '流月' */
+  const G2CAT = { 官殺: '工作', 財: '財務', 比劫: '人際', 印: '自我', 食傷: '自我' };
+  const POS2CAT = { year: '人際', month: '工作', day: '感情', time: '工作' };
+  const STAR2CAT = { 天乙貴人: '人際', 文昌: '自我', 桃花: '感情', 驛馬: '自我', 華蓋: '自我' };
+  const C = t.cat;
+  const WHEN = { 流年: '今年', 流月: '這個月', 大運: '這十年' };
+  const HALF = { 流年: ['上半年', '下半年'], 流月: ['這個月前半', '這個月後半'], 大運: ['前五年', '後五年'] };
+  const gender = () => chart.birth?.gender;
+  /** 感情：日支（夫妻宮）、配偶星、剋配偶星的字、桃花、天干合日主 */
+  function loveInto(bag, kind, gz, gods, rels) {
+    const when = WHEN[kind];
+    const gd = gender();
+    const day = chart.pillars[2];
+    for (const r of rels.filter((x) => x.pos === 'day')) {
+      const k = r.kind === 'ganhe' ? 'ganhe' : r.kind;
+      const T = C.day[k]; if (!T) continue;
+      const head = k === 'ganhe' ? `${gz[0]}合你的日主${chart.dm}。` : k === 'fuyin' ? '' : `${gz[1]}${{ chong: '沖', he: '六合', xing: r.name === '自刑' ? '自刑' : '刑', hai: '害' }[k]}你的日支${day.zhi}。`;
+      bag.add('感情', head + T.t);
+      bag.love(T.s, T.p, { chong: 1, fuyin: 2, xing: 4, hai: 5, he: 6, ganhe: 7 }[k]);
+    }
+    if (gd === '男' || gd === '女') {
+      const sg = gd === '女' ? '官殺' : '財', cg = gd === '女' ? '食傷' : '比劫';
+      const sp = gods.filter((x) => B.GROUP[x.god] === sg), cl = gods.filter((x) => B.GROUP[x.god] === cg);
+      if (sp.length) {
+        const x = sp[0], j = B.judgeOf(chart, x.god);
+        bag.add('感情', `${C.spouse[gd]}，${sp.map((y) => `${y.at}的${y.god}`).join('、')}就是配偶星。${C.spouseGod[x.god]}，${C.spouseJudge[j].t}`);
+        bag.love(C.spouseJudge[j].s, C.spouseJudge[j].p, 3);
+      }
+      if (cl.length) {
+        const src = cl.map((y) => `${y.at}的${y.god}`).join('、');
+        bag.add('感情', (sp.length ? C.clash[gd].both : (sp.length ? '' : `${C.spouse[gd]}，${when}沒有配偶星；`) + C.clash[gd].t).replace('{src}', src));
+        bag.love(C.clash[gd].s, C.clash[gd].p, 4);
+      }
+    }
+    if (B.shenshaOf(chart, gz[1]).includes('桃花')) { bag.add('感情', `${when}地支${gz[1]}${C.peach.t}`); bag.love(C.peach.s, C.peach.p, 3); }
+    if (!(gd === '男' || gd === '女') && bag.has('感情') && kind !== '流月') bag.add('感情', C.noGender);
+  }
+  const loveFlat = (kind, key) => ({ t: `${WHEN[kind]}${(gender() === '男' || gender() === '女') ? C.loveFlat.t : C.loveFlat.tNoGender}`.replace('感情照平常的步調', kind === '流月' ? '感情照今年的走向' : '感情照平常的步調'), s: pickOf(C.loveFlat.s, key), p: pickOf(C.loveFlat.p, key) });
+  /** 健康：只看作息、壓力和體力 */
+  function healthInto(bag, kind, gods, rels) {
+    const when = WHEN[kind];
+    const js = gods.map((x) => B.judgeOf(chart, x.god));
+    const key = gods.map((x) => x.ch).join('');
+    if (js[0] === 'unfav' && js[1] === 'unfav') bag.add('健康', `${when}${pickOf(C.health.bothUnfav, key)}`);
+    else if (js[0] === 'fav' && js[1] === 'fav') bag.add('健康', `${when}${pickOf(C.health.bothFav, key)}`);
+    else if (js[0] === 'unfav') bag.add('健康', C.health.stemUnfav.replace('{god}', gods[0].god).replace('{first}', HALF[kind][0]));
+    else if (js[1] === 'unfav') bag.add('健康', C.health.branchUnfav.replace('{god}', gods[1].god).replace('{second}', HALF[kind][1]));
+    if (chart.strength === 'weak' && !chart.special) {
+      const g = gods.find((x) => B.GROUP[x.god] === '官殺' && B.judgeOf(chart, x.god) === 'unfav');
+      if (g) bag.add('健康', C.health.pressure.replace('{god}', g.god));
+    }
+    const r = rels.find((x) => x.pos === 'day' && ['chong', 'xing', 'hai'].includes(x.kind));
+    if (r) bag.add('健康', C.health.day.replace('{rel}', { chong: '被沖', xing: '相刑', hai: '相害' }[r.kind]).replace('這段時間', { 流年: '這一年', 流月: '這個月', 大運: '這十年' }[kind]));
+  }
+  const flatOf = (kind) => (c) => (c === '感情' ? loveFlat(kind, '').t : c === '健康' ? `${WHEN[kind]}${C.health.flat}` : `${WHEN[kind]}${C.flat[c]}`);
+  /** 一組干支（流年或流月）的解讀：開頭的底色、六類、最後的補充。kind = '流年' | '流月' */
   function paras(s, kind, { yearGz, y } = {}) {
-    const out = [];
+    const base = [], tail = [];
+    const bag = catBag();
     const main = B.HIDE[s.zhi][0];
     const j0 = B.judgeOf(chart, s.stemGod), j1 = B.judgeOf(chart, s.branchGod);
     const g0 = B.GROUP[s.stemGod], g1 = B.GROUP[s.branchGod];
     const tag = (j) => (j === 'mid' ? '' : `（${TAG[j]}）`);
-    out.push(`${s.gz}${kind === '流年' ? '年' : '月'}：天干${s.gan}是${s.stemGod}${tag(j0)}，地支${s.zhi}的本氣${main}是${s.branchGod}${tag(j1)}。`);
+    const when = WHEN[kind];
+    base.push(`${s.gz}${kind === '流年' ? '年' : '月'}：天干${s.gan}是${s.stemGod}${tag(j0)}，地支${s.zhi}的本氣${main}是${s.branchGod}${tag(j1)}。`);
     const oc = (g, j) => t.outcome[g][j] || '';
-    out.push(t.come[g0]); // 對你好不好，下面的工作、錢、人際已經分開寫
-    if (g1 !== g0) out.push(`地支的${s.branchGod}：${t.come[g1]}${oc(g1, j1)}`);
     if (kind === '流年') {
-      out.push(`對你來說：${B.whyText(chart, g0, t)}`);
-      out.push(...B.gejuFlowText(chart, s.gz, t.gejuFlow, '今年'));
-      out.push(j0 === j1 ? `今年的底色：上下半年都${t.half[j0]}。` : `今年的底色：上半年看天干${s.stemGod}，${t.half[j0]}；下半年看地支${s.branchGod}，${t.half[j1]}。`);
+      base.push(`對你來說：${B.whyText(chart, g0, t)}`);
+      base.push(j0 === j1 ? `今年的底色：上下半年都${t.half[j0]}。` : `今年的底色：上半年看天干${s.stemGod}，${t.half[j0]}；下半年看地支${s.branchGod}，${t.half[j1]}。`);
     }
-    const a = t.areas[s.stemGod][j0];
-    for (const k of ['工作', '錢', '人際']) out.push(`${k}：${a[k]}`);
-    for (const r of B.relations(chart, s.gz)) {
-      if (r.kind === 'fuyin') out.push(`${kind}${t.fuyin[r.pos]}`);
-      if (r.kind === 'chong') out.push(`${s.zhi}沖你的${ZPOS[r.pos]}${r.p.zhi}：${t.chongPos[r.pos]}`);
-      if (r.kind === 'he') out.push(`${s.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}六合：${t.hePos[r.pos]}`);
-      if (r.kind === 'ganhe') out.push(`${s.gan}合你的${GPOS[r.pos]}${r.p.gan}：${after(t.ganHe[r.pos])}`);
-      if (r.kind === 'xing') out.push(`${s.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}${r.name === '自刑' ? '自刑' : `相刑（${r.name}）`}：${t.xingPos[r.pos]}`);
-      if (r.kind === 'hai') out.push(`${s.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}相害：${t.haiPos[r.pos]}`);
+    const gods = [{ god: s.stemGod, at: '天干', ch: s.gan }, { god: s.branchGod, at: '地支', ch: s.zhi }];
+    const rels = B.relations(chart, s.gz);
+    loveInto(bag, kind, s.gz, gods, rels);
+    // 天干、地支的十神各歸到它的那一類
+    bag.add(G2CAT[g0], `天干的${s.stemGod}：${t.come[g0]}${g1 === g0 ? oc(g1, j1) : ''}`);
+    if (g1 !== g0) bag.add(G2CAT[g1], `地支的${s.branchGod}：${t.come[g1]}${oc(g1, j1)}`);
+    if (kind === '流年') for (const x of B.gejuFlowText(chart, s.gz, t.gejuFlow, '今年')) bag.add('工作', x);
+    const trig = new Set([G2CAT[g0], G2CAT[g1]]);
+    for (const r of rels) {
+      if (r.pos === 'day') continue;
+      const c = r.kind === 'sanhe' || r.kind === 'banhe' ? G2CAT[r.group] : POS2CAT[r.pos];
+      trig.add(c);
+      if (r.kind === 'fuyin') bag.add(c, `${kind}${t.fuyin[r.pos]}`);
+      if (r.kind === 'chong') bag.add(c, `${s.zhi}沖你的${ZPOS[r.pos]}${r.p.zhi}：${t.chongPos[r.pos]}`);
+      if (r.kind === 'he') bag.add(c, `${s.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}六合：${t.hePos[r.pos]}`);
+      if (r.kind === 'ganhe') bag.add(c, `${s.gan}合你的${GPOS[r.pos]}${r.p.gan}：${after(t.ganHe[r.pos])}`);
+      if (r.kind === 'xing') bag.add(c, `${s.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}${r.name === '自刑' ? '自刑' : `相刑（${r.name}）`}：${t.xingPos[r.pos]}`);
+      if (r.kind === 'hai') bag.add(c, `${s.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}相害：${t.haiPos[r.pos]}`);
       if (r.kind === 'sanhe' || r.kind === 'banhe') {
         const j = B.judgeOf(chart, r.group === '比劫' ? '比肩' : ({ 食傷: '食神', 財: '正財', 官殺: '正官', 印: '正印' })[r.group]);
-        out.push(`${s.zhi}和你命盤的${r.ps.map((p) => p.zhi).join('、')}${r.kind === 'sanhe' ? '三合' : '半合'}${r.el}：${r.el}對你是${r.group}${tag(j)}，${t.heEffect[j].replace('{g}', r.group)}`);
+        bag.add(c, `${s.zhi}和你命盤的${r.ps.map((p) => p.zhi).join('、')}${r.kind === 'sanhe' ? '三合' : '半合'}${r.el}：${r.el}對你是${r.group}${tag(j)}，${t.heEffect[j].replace('{g}', r.group)}`);
       }
     }
-    for (const star of B.shenshaOf(chart, s.zhi)) out.push(`${kind === '流年' ? '今年' : '這個月'}地支${s.zhi}${t.starFlow[star]}`);
+    // 工作、錢、人際的生活面：流年都寫；流月只寫這個月有動到的那一類
+    const a = t.areas[s.stemGod][j0];
+    for (const [k, c] of [['工作', '工作'], ['錢', '財務'], ['人際', '人際']]) if (kind === '流年' || trig.has(c)) bag.add(c, `受${s.stemGod}影響，${a[k]}`);
+    for (const star of B.shenshaOf(chart, s.zhi)) if (star !== '桃花') bag.add(STAR2CAT[star], `${when}地支${s.zhi}${t.starFlow[star]}`);
+    healthInto(bag, kind, gods, rels);
     if (kind === '流月' && yearGz) {
       const rel = B.zhiRel(s.zhi, yearGz[1]);
-      if (rel) out.push(t.taisui[rel]);
+      if (rel) base.push(t.taisui[rel]);
       const yg = B.GROUP[B.tenGod(chart.dm, yearGz[0])];
-      if (yg === g0) out.push(t.taisui.same.replaceAll('{g}', g0));
+      if (yg === g0) base.push(t.taisui.same.replaceAll('{g}', g0));
     }
-    return out;
+    const lf = loveFlat(kind, s.gz);
+    if (!bag.has('感情')) bag.love(lf.s, lf.p, 90);
+    const o = bag.out(C.by, (c) => (c === '感情' ? lf.t : flatOf(kind)(c)), { all: kind !== '流月', monthFlat: C.monthFlat });
+    if (!(gender() === '男' || gender() === '女')) o.cats[0].by = C.byNoGender;
+    return { base, tail, ...o };
   }
   /** 開頭的總結：等級＋有利和要留意的兩三件事＋建議 */
   function summary(s, kind, { yearGz, y, ms } = {}) {
@@ -156,7 +247,8 @@ async function makeBazi() {
         const god = y - dy.startYear < 5 ? dy.stemGod : dy.branchGod;
         const dj = B.judgeOf(chart, god);
         const half = y - dy.startYear < 5 ? '前五年' : '後五年';
-        tail = dj === 'mid' ? `這一年在${dy.gz}大運的${half}，偏重${god}，大運本身不算喜忌。` : `這一年在${dy.gz}大運的${half}，偏重${god}（${dj === 'fav' ? '喜用' : '忌神'}），大運這幾年${dj === 'fav' ? '是助力' : '偏辛苦'}。`;
+        const dg = B.GROUP[god];
+        tail = `這一年在${dy.gz}大運的${half}，偏重${god}${dj === 'mid' ? '' : `（${dj === 'fav' ? '喜用' : '忌神'}）`}：${C.plain[dg].replace('{god}', god)}${C.plainJudge[dg][dj]}`;
       }
     }
     const head = `${kind === '流年' ? '今年' : '這個月'}整體${s.level.name}。`;
@@ -198,7 +290,7 @@ async function makeBazi() {
     detail(p) {
       const head = `${p.raw.yearGz}年・${md(p.start)} ${p.raw.jie} 起，到 ${md(p.end)} 前`;
       if (!p.s) return { title: p.title, sub: head, paras: [`流月干支 ${p.raw.gz}。設定生日後會顯示參考等級和解讀。`], items: [], events: [] };
-      return { title: p.title, sub: head, note: t.monthNote, level: p.s.level, score: p.s.score, summary: summary(p.s, '流月', { yearGz: p.raw.yearGz }), paras: paras(p.s, '流月', { yearGz: p.raw.yearGz }), items: items(p.s), events: [] };
+      return { title: p.title, sub: head, note: t.monthNote, level: p.s.level, score: p.s.score, summary: summary(p.s, '流月', { yearGz: p.raw.yearGz }), ...asRead(paras(p.s, '流月', { yearGz: p.raw.yearGz })), items: items(p.s), events: [] };
     },
     dayMarks(y, mo) {
       const marks = new Map();
@@ -235,33 +327,46 @@ async function makeBazi() {
       const tg = (j) => (j === 'mid' ? '' : `（${TAG[j]}）`);
       const fill = (x, o) => Object.entries(o).reduce((a, [k2, v]) => a.replaceAll(`{${k2}}`, v), x);
       const paras = [];
+      const bag = catBag();
       paras.push(`${t.dyTheme[g0][g1]}${t.dyStage[stage].replace(/^這一步落在/, `虛歲 ${d.startAge}–${d.endAge} 歲正是`)}`);
-      paras.push(`前五年（${d.startYear}–${d.startYear + 4}）看天干${d.gan}，是${d.stemGod}${tg(j0)}：${t.dyGroup[g0][stage]}${fill(t.dyJudge.front[j0], { g: g0 })}`);
-      if (g1 === g0) paras.push(fill(t.dySame, { zhi: d.zhi, bg: d.branchGod, g: g0 }) + (j1 !== j0 ? fill(t.dyJudge.back[j1], { g: d.branchGod }) : ''));
-      else paras.push(`後五年（${d.startYear + 5}–${d.endYear}）看地支${d.zhi}，本氣${B.HIDE[d.zhi][0]}是${d.branchGod}${tg(j1)}：${t.dyGroup[g1][stage]}${fill(t.dyJudge.back[j1], { g: g1 })}`);
+      bag.add(G2CAT[g0], `前五年（${d.startYear}–${d.startYear + 4}）看天干${d.gan}，是${d.stemGod}${tg(j0)}：${t.dyGroup[g0][stage]}${fill(t.dyJudge.front[j0], { g: g0 })}`);
+      if (g1 === g0) bag.add(G2CAT[g1], fill(t.dySame, { zhi: d.zhi, bg: d.branchGod, g: g0 }) + (j1 !== j0 ? fill(t.dyJudge.back[j1], { g: d.branchGod }) : ''));
+      else bag.add(G2CAT[g1], `後五年（${d.startYear + 5}–${d.endYear}）看地支${d.zhi}，本氣${B.HIDE[d.zhi][0]}是${d.branchGod}${tg(j1)}：${t.dyGroup[g1][stage]}${fill(t.dyJudge.back[j1], { g: g1 })}`);
       const Y = t.dyYoung, yg = stage === 'young';
       const yl = (kind, pos) => Y.rel[kind].replace('{area}', Y.area[pos]);
-      for (const r of B.relations(chart, d.gz)) {
-        if (r.kind === 'fuyin') paras.push(`這步大運${t.fuyin[r.pos].replace(/：/, '，這十年')}`);
-        if (r.kind === 'chong') paras.push(`大運地支${d.zhi}沖你的${ZPOS[r.pos]}${r.p.zhi}：${yg ? yl('chong', r.pos) : t.chongPos[r.pos]}`);
-        if (r.kind === 'he') paras.push(`大運地支${d.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}六合：${yg ? yl('he', r.pos) : t.hePos[r.pos]}`);
-        if (r.kind === 'ganhe') paras.push(`大運天干${d.gan}合你的${GPOS[r.pos]}${r.p.gan}：${yg ? yl('ganhe', r.pos) : after(t.ganHe[r.pos])}`);
-        if (r.kind === 'xing') paras.push(`大運地支${d.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}${r.name === '自刑' ? '自刑' : `相刑（${r.name}）`}：${yg ? yl('xing', r.pos) : t.xingPos[r.pos]}`);
-        if (r.kind === 'hai') paras.push(`大運地支${d.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}相害：${yg ? yl('hai', r.pos) : t.haiPos[r.pos]}`);
+      const gods = [{ god: d.stemGod, at: '天干', ch: d.gan }, { god: d.branchGod, at: '地支', ch: d.zhi }];
+      const rels = B.relations(chart, d.gz);
+      if (yg) bag.add('感情', C.young);
+      else loveInto(bag, '大運', d.gz, gods, rels);
+      for (const r of rels) {
+        if (r.pos === 'day' && !yg) continue;
+        const c = yg && r.pos === 'day' ? '自我' : r.kind === 'sanhe' || r.kind === 'banhe' ? G2CAT[r.group] : POS2CAT[r.pos];
+        if (r.kind === 'fuyin') bag.add(c, `這步大運${t.fuyin[r.pos].replace(/：/, '，這十年')}`);
+        if (r.kind === 'chong') bag.add(c, `大運地支${d.zhi}沖你的${ZPOS[r.pos]}${r.p.zhi}：${yg ? yl('chong', r.pos) : t.chongPos[r.pos]}`);
+        if (r.kind === 'he') bag.add(c, `大運地支${d.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}六合：${yg ? yl('he', r.pos) : t.hePos[r.pos]}`);
+        if (r.kind === 'ganhe') bag.add(c, `大運天干${d.gan}合你的${GPOS[r.pos]}${r.p.gan}：${yg ? yl('ganhe', r.pos) : after(t.ganHe[r.pos])}`);
+        if (r.kind === 'xing') bag.add(c, `大運地支${d.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}${r.name === '自刑' ? '自刑' : `相刑（${r.name}）`}：${yg ? yl('xing', r.pos) : t.xingPos[r.pos]}`);
+        if (r.kind === 'hai') bag.add(c, `大運地支${d.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}相害：${yg ? yl('hai', r.pos) : t.haiPos[r.pos]}`);
         if (r.kind === 'sanhe' || r.kind === 'banhe') {
           const j = B.judgeOf(chart, r.group === '比劫' ? '比肩' : ({ 食傷: '食神', 財: '正財', 官殺: '正官', 印: '正印' })[r.group]);
-          paras.push(`大運地支${d.zhi}和你命盤的${r.ps.map((p) => p.zhi).join('、')}${r.kind === 'sanhe' ? '三合' : '半合'}${r.el}：${r.el}對你是${r.group}${tg(j)}，${t.heEffect[j].replace('{g}', r.group)}`);
+          bag.add(c, `大運地支${d.zhi}和你命盤的${r.ps.map((p) => p.zhi).join('、')}${r.kind === 'sanhe' ? '三合' : '半合'}${r.el}：${r.el}對你是${r.group}${tg(j)}，${t.heEffect[j].replace('{g}', r.group)}`);
         }
       }
       const kid = (x) => (yg ? x.replace('工作和方向上的事', '學業和方向上的事').replace('工作環境或方向', '學校環境或方向') : x);
-      paras.push(...B.gejuFlowText(chart, d.gz, t.gejuFlow, '這十年').map(kid));
-      for (const star of B.shenshaOf(chart, d.zhi)) paras.push(`這十年地支${d.zhi}${yg ? `是你的${star}：${Y.star[star]}` : t.starFlow[star]}`);
+      for (const x of B.gejuFlowText(chart, d.gz, t.gejuFlow, '這十年')) bag.add(yg ? '自我' : '工作', kid(x));
+      for (const star of B.shenshaOf(chart, d.zhi)) if (yg || star !== '桃花') bag.add(yg ? (star === '天乙貴人' ? '人際' : '自我') : STAR2CAT[star], `這十年地支${d.zhi}${yg ? `是你的${star}：${Y.star[star]}` : t.starFlow[star]}`);
+      healthInto(bag, '大運', gods, rels);
+      const lf = loveFlat('大運', d.gz);
+      if (!bag.has('感情')) bag.love(lf.s, lf.p, 90);
+      const co = bag.out(C.by, (c) => (c === '感情' ? lf.t : flatOf('大運')(c)), { all: true });
+      if (!(gender() === '男' || gender() === '女')) co.cats[0].by = C.byNoGender;
+      if (yg) Object.assign(co.cats[0], { single: null, partner: null, by: C.youngBy });
       const years = [];
       for (let y = d.startYear; y <= d.endYear; y++) { const gz = months(y)[0].yearGz; years.push({ y, gz, level: yearScore(gz).level }); }
       const rel = B.relations(chart, d.gz).filter((r) => r.kind === 'chong' && (r.pos === 'day' || r.pos === 'month'));
       const gf = B.gejuFlowText(chart, d.gz, t.gejuFlow, '這十年');
-      const summary = `${d.gz}大運（${d.startYear}–${d.endYear}，虛歲 ${d.startAge}–${d.endAge}）：${t.dySum[`${j0}-${j1}`]}${rel.length ? `大運地支沖你的${rel.map((r) => ZPOS[r.pos]).join('和')}，${rel.some((r) => r.pos === 'day') ? '感情和自己的狀態' : '工作環境'}容易有變動。` : ''}${gf.some((x) => x.includes('怕見')) ? '格局在這十年會受到考驗。' : gf.some((x) => x.includes('相神')) ? '格局在這十年比較能發揮。' : ''}`;
-      return { title: `${d.gz}大運`, sub: `${d.startYear}–${d.endYear}・虛歲 ${d.startAge}–${d.endAge}`, summary, paras, years };
+      const summary = `${d.gz}大運（${d.startYear}–${d.endYear}，虛歲 ${d.startAge}–${d.endAge}）：${t.dySum[`${j0}-${j1}`]}${rel.length ? `大運地支沖你的${rel.map((r) => ZPOS[r.pos]).join('和')}，${rel.some((r) => r.pos === 'day') ? '感情和自己的狀態' : '工作環境'}容易有變動。` : ''}${gf.some((x) => x.includes('怕見')) ? `格局在這十年會受到考驗：格局是你做事的主要路線（${chart.gejuA.name}），受考驗代表原本的做法容易被打亂，要多留備案。` : gf.some((x) => x.includes('相神')) ? `格局在這十年比較能發揮：格局是你做事的主要路線（${chart.gejuA.name}），這十年照原本的路線走比較順。` : ''}`;
+      return { title: `${d.gz}大運`, sub: `${d.startYear}–${d.endYear}・虛歲 ${d.startAge}–${d.endAge}`, summary, paras, cats: co.cats, years };
     },
     year(y) {
       const ms = months(y).map(wrap);
@@ -271,7 +376,7 @@ async function makeBazi() {
         title: `${y} ${yearGz}年`, sub: `${md(ms[0].start)} 立春起，到隔年 ${md(ms[11].end)} 前`,
         level: ys?.level, score: ys?.score,
         summary: ys ? summary(ys, '流年', { y, ms }) : null,
-        paras: ys ? [...paras(ys, '流年', { y }), ...monthSpread(ms), taisuiLine(yearGz, ms)] : [`流年 ${yearGz}。設定生日後會顯示參考等級。`],
+        ...(ys ? asRead(paras(ys, '流年', { y }), [...monthSpread(ms), taisuiLine(yearGz, ms)]) : { paras: [`流年 ${yearGz}。設定生日後會顯示參考等級。`] }),
         items: ys ? items(ys) : [], periods: ms, barLabel: (p) => String(p.start.getMonth() + 1),
       };
     },
@@ -296,6 +401,7 @@ async function makeBazi() {
       '神煞（依《三命通會》口訣）：天乙貴人、文昌看日干；桃花、驛馬、華蓋看年支和日支。神煞只寫進解讀，不加減分數。',
       '天干五合、伏吟、沖太歲、大運只寫進解讀，不加減分數。流年「上半年看天干、下半年看地支」，大運「前五年看天干、後五年看地支」是常見的簡化說法。',
       '大運：lunar-javascript 依性別順排或逆排，起運年齡用節氣距離換算。沒填性別就不排大運。',
+      '六類（感情、工作、財務、人際、健康、自我，跟日記的標籤同一組）：天干、地支的十神各歸一類（官殺→工作、財→財務、比劫→人際、印和食傷→自我），沖合刑害依柱位歸類（年柱→人際，月柱、時柱→工作，日柱→感情），神煞依意思歸類。感情看日支（夫妻宮）的沖合刑害伏吟、配偶星（女命看官殺、男命看財，沒填性別不看）、剋配偶星的字（女命看食傷、男命看比劫）、桃花和天干合日主。健康只寫作息、壓力和體力，看喜忌和身強弱，不寫疾病。流月只列有變化的類別，感情每個月都寫。',
       '每一步大運的解讀：天干看前五年、地支本氣看後五年，各自的十神對你是喜用、忌神或不算喜忌；再看大運干支跟本命四柱的沖、合、刑、害、三合、伏吟，對格局的影響，和大運地支帶的神煞。年齡分成青少年（中間歲數 18 以下）、成年早期（38 以下）、中年（58 以下）、晚年，寫法不同。大運不另外打分數，十年裡每一年的等級照流年規則算。',
       '格局（依《子平真詮》）：看月令（月支）藏干。本氣是比肩叫建祿格，是劫財時陽干叫月刃格、陰干叫月劫格；其他情況先看本氣有沒有透出在年、月、時干，透出就用本氣取格；本氣沒透而中氣或餘氣透出，用透出的那個取格；都沒透出，用本氣取格。有的流派不看透干、一律用本氣，網站採透干優先。',
       '成格、破格、救應（依《子平真詮》）：正官、財、正印、食神是順用的格，要有相神護著；七殺、傷官、月刃、偏印是逆用的格，要有東西制它。例如正官格怕傷官、怕官殺混雜，財格怕比劫奪財，印格怕財壞印，食神格怕偏印奪食，七殺格要食神制或印化，傷官格見官要有印護著。破格的條件出現時，如果命盤裡有能制住它的字（救應），算破而有救。建祿、月刃、月劫格本身不取用，看命盤透出的官、財、殺、食傷當用神。月令被沖算格局受損，月支另有六合、三合可以解。看的範圍是天干和地支本氣，不含月支本身。',
@@ -358,12 +464,21 @@ async function makeAstro() {
       return `${md(d.date)}${d.back ? '逆行退回' : again ? '再次進入' : '進入'}${what}`;
     });
     const route = moves.length ? `${name}年初在${at(sp.start)}，${moves.join('，')}。` : `${name}全年在${at(sp.start)}。`;
-    if (!sp.hasHouses) return `${route}${t.slow[sp.body]}。`;
-    // 各宮的意思：依第一次進入的順序，回到同一宮不重複
-    const seen = [sp.start.house];
-    for (const e of sp.events) if (e.kind === 'house' && !seen.includes(e.value)) seen.push(e.value);
-    if (seen.length === 1) return `${route}${t.transitHouse[sp.body][seen[0]]}`;
-    return `${route}${seen.map((h) => `在第 ${h} 宮的期間，${t.transitHouse[sp.body][h]}`).join('')}`;
+    if (!sp.hasHouses) return { route: `${route}${t.slow[sp.body]}。`, houses: [] };
+    // 每一宮待的期間（逆行進出同一宮會有好幾段）
+    const segs = [];
+    let cur = { h: sp.start.house, from: null };
+    for (const e of sp.events) if (e.kind === 'house') { segs.push({ ...cur, to: e.date }); cur = { h: e.value, from: e.date }; }
+    segs.push({ ...cur, to: null });
+    const order = [];
+    for (const g of segs) if (!order.includes(g.h)) order.push(g.h);
+    const span = (g) => (!g.from && !g.to ? '全年' : !g.from ? `到 ${md(g.to)}` : !g.to ? `${md(g.from)} 起` : `${md(g.from)}–${md(g.to)}`);
+    const houses = order.map((h) => {
+      const sg = segs.filter((g) => g.h === h);
+      const when = sg.length === 1 && !sg[0].from && !sg[0].to ? `${name}全年在第 ${h} 宮` : `${name}在第 ${h} 宮（${sg.map(span).join('、')}）`;
+      return { h, text: `${when}：${t.transitHouse[sp.body][h]}` };
+    });
+    return { route, houses };
   };
   /** 開頭的總結：把相位依碰到的本命點分成順和有壓力兩邊，各挑最重的兩個生活面向 */
   const areaSplit = (hits) => {
@@ -390,6 +505,36 @@ async function makeAstro() {
     }
     return out;
   };
+  // ---- 六類 ----
+  const AC = t.cat;
+  const hasH = () => !!natal?.cusps;
+  // 先看碰到的本命點；碰到太陽、月亮、上升這種代表自己的點時，快行星的火星、水星依行星本身歸類
+  const catOfHit = (h) => (h.body === 'Venus' || h.point === 'Venus' ? '感情' : ['Sun', 'Moon', 'ASC'].includes(h.point) && !h.slow && h.body === 'Mars' ? '健康' : ['Sun', 'Moon', 'ASC'].includes(h.point) && !h.slow && h.body === 'Mercury' ? '人際' : AC.point[h.point]);
+  const ANG = { 合: 0, 六合: 60, 四分: 90, 三分: 120, 對沖: 180 };
+  // 慢行星今年跟本命點精準的日期
+  const yearDates = (h, y) => {
+    const pt = natal.points.find((x) => x.key === h.point);
+    const ds = pt ? S.exactDates(A, h.body, pt.lon, ANG[h.aspect], new Date(y, 0, 1), new Date(y + 1, 0, 1)) : [];
+    return ds.length ? `（${ds.map((d) => `${md(d.date)}${d.retro ? ' 逆行' : ''}`).join('、')}）` : '（今年都在容許度內）';
+  };
+  const tailOfHit = (h) => (h.slow ? AC.tail[h.body === 'Jupiter' ? 'soft' : h.body] || AC.tail.soft : AC.tail[h.nature === 'hard' ? 'hard' : 'soft']);
+  const loveFlat = (key) => ({ s: pickOf(AC.loveFlatS, key), p: pickOf(AC.loveFlatP, key) });
+  const venusRetro = (from, to) => {
+    // 這段時間裡金星逆行的期間（起點可能在更早）
+    const st = S.skyAt(A, from).retro.includes('Venus');
+    const evs = [];
+    for (let d = new Date(from.getFullYear(), from.getMonth(), 1); d < to; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) evs.push(...events(d.getFullYear(), d.getMonth()).filter((e) => e.body === 'Venus'));
+    const r = evs.find((e) => e.kind === 'retro'), dEnd = evs.find((e) => e.kind !== 'retro' && (!r || e.date > r.date));
+    if (!st && !r) return null;
+    return { from: st ? null : r.date, to: dEnd ? dEnd.date : null };
+  };
+  const catOut = (bag, when, all, key) => {
+    const lf = loveFlat(key);
+    if (!bag.has('感情')) bag.love(lf.s, lf.p, 90);
+    const by = hasH() ? AC.by : AC.byNoHouse, fl = hasH() ? AC.flat : AC.flatNoHouse;
+    return bag.out(by, (c) => fl[c].replace('{when}', when), { all, monthFlat: AC.monthFlat });
+  };
+  const retroLine = (r) => `金星${r.from ? `${md(r.from)} 起` : '這段時間'}逆行${r.to ? `，${md(r.to)} 恢復順行` : ''}：感情和花費容易反覆，適合重新想想自己真正喜歡什麼。`;
   return {
     id: 'astro', name: '星座', hasChart: !!natal, chart: natal, texts: t,
     periodsInMonth: (y, mo) => [period(y, mo)],
@@ -409,19 +554,45 @@ async function makeAstro() {
       const slowNew = p.s.items.filter((h) => h.slow && !prevKeys.has(hitKey(h)));
       const slowOld = p.s.items.filter((h) => h.slow && prevKeys.has(hitKey(h)));
       const shown = new Set();
+      let moreFastV = 0;
+      const bag = catBag();
+      const tail = [];
       // 同一顆行星的宮位只在第一次出現時寫
-      const out = [...fast.map((h) => { const w = shown.has(h.body + whereNow(h)) ? '' : whereNow(h); shown.add(h.body + whereNow(h)); return `${hitLabel(h)}：${hitSentence(h)}${w}`; }), ...slowNew.map((h) => `這個月開始，${hitLabel(h)}：${hitSentence(h)}`)];
-      if (!out.length) out.push('這個月太陽、水星、金星、火星沒有跟你本命的行星形成相位，也沒有新的慢行星相位，比較平靜。');
-      if (moreFast > 0) out.push(`另外還有 ${moreFast} 組比較小的快行星相位，列在計分明細。`);
-      out.push(...lunationParas(evs));
-      if (slowOld.length) out.push(`從前幾個月延續的背景：${slowOld.map(hitLabel).join('、')}。這幾組影響比較長，解讀在流年。`);
-      out.push(...retroParas(evs, p.y, p.mo));
+      for (const h of fast) {
+        const c = catOfHit(h);
+        if (c === '感情') continue;
+        const w = shown.has(h.body + whereNow(h)) ? '' : whereNow(h); shown.add(h.body + whereNow(h));
+        bag.add(c, `${hitLabel(h)}：${hitSentence(h)}${w}`);
+      }
+      const LOVE_RANK = { Mars: 0, Moon: 1, Sun: 2, ASC: 3, Venus: 1 };
+      const other = (x) => (x.body === 'Venus' ? x.point : x.body);
+      const extraV = allFast.filter((x) => !fast.includes(x) && (x.body === 'Venus' || x.point === 'Venus') && LOVE_RANK[other(x)] !== undefined).sort((a, b) => LOVE_RANK[other(a)] - LOVE_RANK[other(b)]).slice(0, 2).sort((a, b) => a.date - b.date);
+      moreFastV = extraV.length;
+      for (const h of [...fast.filter((x) => catOfHit(x) === '感情'), ...extraV].sort((a, b) => a.date - b.date)) {
+        bag.add('感情', `${hitLabel(h)}：${hitSentence(h)}${h.body === 'Venus' ? '' : whereNow(h)}`);
+        const tl = tailOfHit(h); bag.love(tl.s, tl.p, 2);
+      }
+      for (const h of slowNew) { const c = catOfHit(h); bag.add(c, `這個月開始，${hitLabel(h)}：${hitSentence(h)}`); if (c === '感情') { const tl = tailOfHit(h); bag.love(tl.s, tl.p, 1); } }
+      // 金星這個月大多在哪一宮（沒有宮位就看星座的元素）
+      const vMid = S.lonOf(A, 'Venus', new Date(p.y, p.mo, 15));
+      if (hasH()) { const V = AC.venusHouse[natal.house(vMid)]; bag.add('感情', `這個月${V.t}`); bag.love(V.s, V.p, 6); }
+      else { const V = AC.venusSign[S.elementOf(vMid)]; bag.add('感情', `這個月${V.t}`); bag.love(V.s, V.p, 6); }
+      const vr = venusRetro(p.start, p.end);
+      if (vr) { bag.add('感情', retroLine(vr)); bag.love(AC.tail.retro.s, AC.tail.retro.p, 0); }
+      for (const e of evs.filter((x) => (x.kind === 'new' || x.kind === 'full') && hasH())) {
+        const hs = natal.house(S.lonOf(A, 'Moon', e.date));
+        bag.add(AC.house[hs], `${md(e.date)} ${e.kind === 'new' ? '新月' : '滿月'}在你的第 ${hs} 宮：${t.lunation[e.kind][hs]}`);
+      }
+      if (moreFast - moreFastV > 0) tail.push(`另外還有 ${moreFast - moreFastV} 組比較小的快行星相位，列在計分明細。`);
+      if (slowOld.length) tail.push(`從前幾個月延續的背景：${slowOld.map(hitLabel).join('、')}。這幾組影響比較長，解讀在流年。`);
+      tail.push(...retroParas(evs, p.y, p.mo).filter((x) => !x.startsWith('金星')));
+      const co = catOut(bag, '這個月', false, p.id);
       const rs = ['Mercury', 'Venus', 'Mars'].filter((b) => evs.some((e) => e.body === b) || S.skyAt(A, new Date(p.y, p.mo, 1)).retro.includes(b)).map((b) => t.retroShort[b]);
       const byBody = new Map();
       for (const h of slowNew) { if (!byBody.has(h.body)) byBody.set(h.body, []); if (!byBody.get(h.body).includes(h.point)) byBody.get(h.body).push(h.point); }
       const sn = byBody.size ? `另外${[...byBody].slice(0, 2).map(([b, pts]) => `${S.ZH[b]}開始影響你的${pts.slice(0, 2).map((x) => `「${t.points[x]}」`).join('和')}`).join('，')}，會持續好幾個月。` : '';
       const summary = `這個月整體${p.s.level.name}。${areaSplit(p.s.items) || '沒有特別強的相位。'}${sn}${rs.length ? rs.join('；') + '。' : ''}${t.sumAdvice[p.s.level.name]}`;
-      return { ...base, note: natal?.cusps ? t.monthNote : t.monthNote.replace(/，括號是[^。]*。/, '。'), level: p.s.level, score: p.s.score, summary, paras: out, items: p.s.items.map((h) => ({ label: hitLabel(h), pts: h.pts })) };
+      return { ...base, note: natal?.cusps ? t.monthNote : t.monthNote.replace(/，括號是[^。]*。/, '。'), level: p.s.level, score: p.s.score, summary, paras: [], cats: co.cats, flat: co.flat, tail, items: p.s.items.map((h) => ({ label: hitLabel(h), pts: h.pts })) };
     },
     dayMarks(y, mo) {
       const marks = new Map();
@@ -448,7 +619,7 @@ async function makeAstro() {
       const D = t.decade;
       const dec = S.slowDecade(A, natal, new Date(y0, 0, 1), new Date(y0 + 10, 0, 1));
       const ymd2 = (d) => `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
-      const dom = (h) => `第 ${h} 宮（${t.houseDomain[h]}）`;
+      const dom = (h) => `第 ${h} 宮`;
       const intro = [D.intro, D.retro];
       if (!natal.cusps) intro.push(D.noHouse); else if (!natal.hasTime) intro.push(D.noMoon);
       const planets = dec.planets.map((sp) => {
@@ -465,24 +636,55 @@ async function makeAstro() {
         if (!sp.events.length) lines.push(`這十年都在${S.SIGNS[sp.start.sign]}座${sp.start.house ? `、${dom(sp.start.house)}` : ''}，這個領域是長期的背景。`);
         return { body: sp.body, name: S.ZH[sp.body], intro: D.planet[sp.body], lines };
       });
-      const years = [];
+      const bag = catBag();
+      const items = [];
       for (const a of dec.aspects) {
-        const y = a.passes[0].date.getFullYear();
-        let yb = years.find((x) => x.y === y); if (!yb) { yb = { y, items: [] }; years.push(yb); }
         const dates = a.passes.map((p, i) => `${i && p.date.getFullYear() === a.passes[i - 1].date.getFullYear() ? `${p.date.getMonth() + 1}/${p.date.getDate()}` : ymd2(p.date)}${p.retro ? '（逆行）' : ''}`).join('、');
         const cls = { 0: 'conj', 60: 'soft', 120: 'soft', 90: 'sq', 180: 'opp' }[a.angle];
         const text = a.cycle ? D.cycle[`${a.body}-${a.angle}`] : `${D.asp[a.body][cls]}${D.pt[a.body === 'Jupiter' || cls === 'soft' ? 'easy' : 'hard'][a.point]}`;
-        yb.items.push({ label: a.cycle ? `${S.ZH[a.body]}${a.aspect}本命${S.ZH[a.body]}` : `${S.ZH[a.body]}${a.aspect}本命${S.ZH[a.point]}`, dates, text, times: a.passes.length });
+        const label = a.cycle ? `${S.ZH[a.body]}${a.aspect}本命${S.ZH[a.body]}` : `${S.ZH[a.body]}${a.aspect}本命${S.ZH[a.point]}`;
+        items.push({ date: a.passes[0].date, cat: a.cycle ? '自我' : AC.point[a.point], text: `${label}（${dates}）：${text}`, love: !a.cycle && a.point === 'Venus' ? AC.tail[a.body === 'Jupiter' || cls === 'soft' ? 'soft' : a.body] : null });
       }
-      years.sort((a, b) => a.y - b.y);
-      return { title: '未來十年行運', sub: `${y0}–${y0 + 9}`, intro, planets, years };
+      // 慢行星經過各宮的期間
+      if (natal.cusps) for (const sp of dec.planets) {
+        const segs = []; let cur = { h: sp.start.house, from: new Date(y0, 0, 1) };
+        for (const e of sp.events) if (e.kind === 'house') { segs.push({ ...cur, to: e.date }); cur = { h: e.value, from: e.date }; }
+        segs.push({ ...cur, to: null });
+        const span = (g) => { const st = g.from.getFullYear() === y0 && g.from.getMonth() === 0 && g.from.getDate() === 1; return st && !g.to ? '這十年都在' : `${st ? `${y0} 年初` : ymd2(g.from)}${g.to ? `–${ymd2(g.to)}` : ' 起'}`; };
+        const hs = [...new Set(segs.map((g) => g.h))];
+        for (const h of hs) {
+          const sg = segs.filter((g) => g.h === h);
+          items.push({ date: sg[0].from, cat: AC.house[h], text: `${S.ZH[sp.body]}在第 ${h} 宮（${sg.map(span).join('、')}）：${t.transitHouse[sp.body][h]}`, love: h === 5 || h === 7 ? AC.tail[sp.body === 'Jupiter' ? 'soft' : sp.body] : null, house: true });
+        }
+      }
+      items.sort((a, b) => a.date - b.date);
+      for (const it of items) { bag.add(it.cat, it.text); if (it.love) bag.love(it.love.s, it.love.p, it.house ? 3 : 2); }
+      const co = catOut(bag, '這十年', true, String(y0));
+      return { title: '未來十年行運', sub: `${y0}–${y0 + 9}`, intro, planets, cats: co.cats };
     },
     year(y) {
       const ps = [...Array(12)].map((_, i) => period(y, i));
       const ys = natal ? S.yearScore(A, natal, y) : null;
-      const paras = S.slowPlanetsOfYear(A, natal, y, natal?.cusps ? ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'] : ['Jupiter', 'Saturn']).map(slowYearText);
-      if (ys) paras.push(...ys.items.slice(0, 6).map(hitText));
-      else paras.push('設定生日後會顯示今年慢行星對你的參考等級。');
+      const sps = S.slowPlanetsOfYear(A, natal, y, natal?.cusps ? ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'] : ['Jupiter', 'Saturn']).map((sp) => ({ sp, ...slowYearText(sp) }));
+      const paras = sps.map((x) => x.route);
+      let cats = null, flat = null;
+      if (ys) {
+        const bag = catBag();
+        for (const { sp, houses } of sps) for (const hh of houses) {
+          bag.add(AC.house[hh.h], hh.text);
+          if (hh.h === 5 || hh.h === 7) { const tl = AC.tail[sp.body === 'Jupiter' ? 'soft' : sp.body]; bag.love(tl.s, tl.p, 3); }
+        }
+        const per = {};
+        for (const h of [...ys.items].sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts))) {
+          const c = catOfHit(h); per[c] = (per[c] || 0) + 1;
+          if (per[c] > 3) continue;
+          bag.add(c, `${hitLabel(h)}${yearDates(h, y)}：${hitSentence(h)}`);
+          if (c === '感情') { const tl = tailOfHit(h); bag.love(tl.s, tl.p, 2); }
+        }
+        const vr = venusRetro(new Date(y, 0, 1), new Date(y + 1, 0, 1));
+        if (vr) { bag.add('感情', retroLine(vr)); bag.love(AC.tail.retro.s, AC.tail.retro.p, 1); }
+        ({ cats, flat } = catOut(bag, '今年', true, String(y)));
+      } else paras.push('設定生日後會顯示今年慢行星對你的參考等級。');
       let ysum = null;
       if (ys) {
         const dir = (lv) => (!lv ? 0 : lv.dots >= 4 ? 1 : lv.dots <= 2 ? -1 : 0);
@@ -490,7 +692,7 @@ async function makeAstro() {
         const g = dir(ys.level) > 0 && down > up ? 'goodYear' : dir(ys.level) < 0 && up > down ? 'badYear' : null;
         ysum = `今年整體${ys.level.name}。${areaSplit(ys.items) || '木星到冥王星這些慢行星，今年沒有跟你本命的行星形成相位，大環境比較平穩。'}${g ? t.sumGap[g].text : ''}${g ? t.sumGap[g].advice : t.sumAdvice[ys.level.name]}`;
       }
-      return { title: `${y} 年`, sub: '以西曆月份計算', level: ys?.level, score: ys?.score, summary: ysum, paras, items: ys ? ys.items.map((h) => ({ label: hitLabel(h), pts: h.pts })) : [], periods: ps, barLabel: (p) => String(p.mo + 1) };
+      return { title: `${y} 年`, sub: '以西曆月份計算', level: ys?.level, score: ys?.score, summary: ysum, paras, cats, flat, items: ys ? ys.items.map((h) => ({ label: hitLabel(h), pts: h.pts })) : [], periods: ps, barLabel: (p) => String(p.mo + 1) };
     },
     tag(date) {
       const sky = S.skyAt(A, date);
@@ -506,6 +708,7 @@ async function makeAstro() {
       '三分、六合加分；四分、對沖扣分；合相看行星：金星、木星加分，火星、土星、天王星、冥王星扣分，太陽、水星、海王星不加減。',
       '年度只看慢行星。等級門檻跟八字一樣。',
       '流年裡換星座、換宮的日期：每天取樣、再用二分法找出跨過界線的時刻，以手機的時區顯示。跟一般星曆比可能差幾分鐘到幾小時，剛好在午夜前後時日期會差一天。',
+      '六類：相位依碰到的本命點歸類（金星→感情、天頂→工作、水星→人際、火星→健康，太陽、月亮、上升→自我；金星的相位都算感情，快行星的火星、水星碰到太陽、月亮、上升時依行星本身歸類），宮位依宮歸類（第 5、7 宮→感情，第 10 宮→工作，第 2、8 宮→財務，第 3、11 宮→人際，第 6 宮→健康，第 1、4、9、12 宮→自我）。感情每個月另寫金星在第幾宮（沒有宮位時看金星星座的元素）和金星逆行。流月只列有變化的類別，感情每個月都寫。',
       '未來十年行運：木星、土星、天王星、海王星、冥王星，每兩天取樣、再用二分法找出換星座、換宮（含逆行退回）和相位精準的時刻。相位看本命點：木星看合、對沖；土星看合、四分、對沖；天王星、海王星、冥王星多看三分。另外列人生週期：木星回歸，土星回歸、四分和對沖自己，天王星四分和對沖自己，海王星、冥王星四分自己。同一組相位一年半內連續精準的幾次算同一組。不加減分數。',
     ],
   };
@@ -515,6 +718,10 @@ async function makeAstro() {
 
 /** 紫微流運四化：同一宮的四化合成一句，避免同一個主題講兩三次 */
 export function zwHuaParas(hs, layer, t, palaceName, areaOf, prefix = '') {
+  return zwHuaItems(hs, layer, t, palaceName, areaOf, prefix).map((x) => x.text);
+}
+/** 四化的句子，連同落在哪一宮（同一宮的併成一句） */
+export function zwHuaItems(hs, layer, t, palaceName, areaOf, prefix = '') {
   const order = [];
   const by = new Map();
   for (const x of hs) { if (!by.has(x.idx)) { by.set(x.idx, []); order.push(x.idx); } by.get(x.idx).push(x); }
@@ -522,11 +729,11 @@ export function zwHuaParas(hs, layer, t, palaceName, areaOf, prefix = '') {
   for (const idx of order) {
     const xs = by.get(idx), name = palaceName(idx);
     const palace = name.endsWith('宮') ? name : name + '宮';
-    if (xs.length === 1) { const x = xs[0]; out.push(`${prefix}${x.star}化${x.hua}，落在你的${palace}：${t.hua[layer][x.hua][name]}`); continue; }
+    if (xs.length === 1) { const x = xs[0]; out.push({ idx, text: `${prefix}${x.star}化${x.hua}，落在你的${palace}：${t.hua[layer][x.hua][name]}` }); continue; }
     const key = xs.map((x) => x.hua).join('');
     const mix = t.huaMix[key] || (key.includes('忌') ? t.huaMix['多忌'] : t.huaMix['祿權科']);
     const main = xs.find((x) => x.hua === '忌') || xs.find((x) => x.hua === '祿') || xs[0];
-    out.push(t.huaMixLine.replace('{labels}', xs.map((x) => `${prefix}${x.star}化${x.hua}`).join('、')).replace('{palace}', palace).replace('{area}', areaOf(name)).replace('{mix}', mix) + t.hua[layer][main.hua][name]);
+    out.push({ idx, text: t.huaMixLine.replace('{labels}', xs.map((x) => `${prefix}${x.star}化${x.hua}`).join('、')).replace('{palace}', palace).replace('{area}', areaOf(name)).replace('{mix}', mix) + t.hua[layer][main.hua][name] });
   }
   return out;
 }
@@ -575,6 +782,47 @@ async function makeZiwei() {
     return t.starsEmpty.replace('{opp}', bare(o)).replace('{stars}', list(om));
   };
   const g = (hs, k) => hs.find((x) => x.hua === k);
+  // ---- 六類 ----
+  const C = t.cat;
+  const nIdx = (name) => chart.palaces.findIndex((p) => p.name === name);
+  const flowOf = (base, name) => (base + nIdx(name) - chart.soul + 12) % 12;
+  const catOf = (i) => C.palCat[pname(i)];
+  const andJoin = (a) => (a.length > 1 ? `${a.slice(0, -1).join('、')}和${a[a.length - 1]}` : a[0] || '');
+  const starsPart = (idx) => { const p = chart.palaces[idx]; const ms = [...Z.majorsOf(p).map((x) => x.name), ...p.stars.filter((x) => Z.GOOD.includes(x.name) || Z.BAD.includes(x.name)).map((x) => x.name)]; return ms.length ? `，宮裡有${andJoin(ms)}` : ''; };
+  const shaOf = (idx) => chart.palaces[idx].stars.filter((x) => Z.BAD.includes(x.name)).map((x) => x.name);
+  /** 一層（大限、流年、流月）的六類。base 是這一層命宮的位置，hs 是這一層的四化 */
+  function zwCats({ layer, when, base, hs, combos = [], tag = (x) => x, flowLines = true, all = true }) {
+    const bag = catBag();
+    const PRI = { 忌: 0, 祿: 1, 權: 2, 科: 3 };
+    const loveIdx = [nIdx('夫妻'), nIdx('子女')];
+    // 感情：這一層的夫妻宮落在本命哪一宮
+    const Y = flowOf(base, '夫妻');
+    const L = C.love;
+    const sp = tag(starsPart(Y));
+    const fill = (x) => x.replaceAll('{when}', when).replaceAll('{layer}', layer);
+    bag.add('感情', Y === nIdx('夫妻') ? fill(L.same).replace('{stars}', sp) : fill(L.line).replace('{Y}', bare(Y)).replace('{stars}', sp).replace('{theme}', L.theme[pname(Y)].t));
+    const inY = hs.filter((x) => x.idx === Y).sort((a, b) => PRI[a.hua] - PRI[b.hua]);
+    if (inY.length && !loveIdx.includes(Y)) bag.add('感情', L.alsoHua.replace('{huaList}', inY.map((x) => `${layer}${x.star}化${x.hua}`).join('、')).replace('{huaText}', L.hua[inY[0].hua]));
+    for (const st of Z.majorsOf(chart.palaces[Y])) if (st.name === '貪狼' || st.name === '廉貞') bag.add('感情', L.peach.replace('{star}', st.name));
+    const inLove = hs.filter((x) => loveIdx.includes(x.idx)).sort((a, b) => PRI[a.hua] - PRI[b.hua]);
+    if (inLove.length) bag.love(L.tail[inLove[0].hua].s, L.tail[inLove[0].hua].p, 1);
+    if (inY.length) bag.love(L.tail[inY[0].hua].s, L.tail[inY[0].hua].p, 2);
+    bag.love(L.theme[pname(Y)].s, L.theme[pname(Y)].p, 5);
+    // 四化依落在哪一宮分類
+    for (const x of zwHuaItems(hs, layer === '流月' ? 'monthly' : layer === '大限' ? 'decadal' : 'yearly', t, pname, area, layer === '大限' ? '大限' : '')) bag.add(catOf(x.idx), tag(x.text));
+    const ji = g(hs, '忌'), o = Z.opposite(ji.idx);
+    if (loveIdx.includes(o)) bag.love(L.tail['忌'].s, L.tail['忌'].p, 2);
+    if (pname(o) === '福德') bag.add('健康', tag(C.chongFu.replace('{a}', bare(ji.idx)).replace('{area}', area(pname(ji.idx)))));
+    else bag.add(catOf(o), tag(chongLine(ji)));
+    for (const c of combos) bag.add(catOf(c.idx), tag(c.text));
+    if (flowLines) for (const [cat, name] of [['工作', '官祿'], ['財務', '財帛'], ['人際', '交友'], ['健康', '疾厄']]) {
+      const F = C.flow[cat], Yk = flowOf(base, name);
+      const sh = shaOf(Yk);
+      bag.add(cat, (Yk === nIdx(name) ? fill(F.same) : fill(F.line).replace('{Y}', bare(Yk)).replace('{area}', area(pname(Yk)))).replace('{stars}', tag(starsPart(Yk))) + (sh.length ? C.sha.replace('{list}', andJoin(sh)) : ''));
+    }
+    const by = Object.fromEntries(CATS.map((c) => [c, flowLines || c === '感情' ? C.by[c].replace('流{L}', layer) : C.by[c].replace(/，流\{L\}.*$/, '')]));
+    return bag.out(by, (c) => C.flat[c].replace('{when}', when), { all, monthFlat: C.monthFlat });
+  }
   /** 順、責任、留意三組 */
   const sumParts = (hs, focus) => {
     const ji = g(hs, '忌');
@@ -608,17 +856,17 @@ async function makeZiwei() {
     const hs = huaAt(h.yearly.gan);
     const paras = [t.flowPalace.yearly[pname(h.yearly.idx)]];
     const sl = starsLine(h.yearly.idx); if (sl) paras.push(sl);
-    paras.push(...zwHuaParas(hs, 'yearly', t, pname, area));
-    paras.push(chongLine(g(hs, '忌')));
     const nj = g(huaAt(chart.lunar.yearGan), '忌'), nl = g(huaAt(chart.lunar.yearGan), '祿');
     const yj = g(hs, '忌'), yl = g(hs, '祿');
-    if (yj.idx === nj.idx) paras.push(fillC(t.combo.yearDoubleJi, yj.idx));
-    if (yl.idx === nj.idx) paras.push(fillC(t.combo.yearLuOnJi, yl.idx));
-    if (yj.idx === nl.idx && yj.idx !== nj.idx) paras.push(fillC(t.combo.yearJiOnLu, yj.idx));
-    if (h.decadal && !h.decadal.childhood) { const dj = g(huaAt(h.decadal.gan), '忌'); if (dj.idx === yj.idx) paras.push(fillC(t.combo.decJi, yj.idx)); }
+    const combos = [];
+    if (yj.idx === nj.idx) combos.push({ idx: yj.idx, text: fillC(t.combo.yearDoubleJi, yj.idx) });
+    if (yl.idx === nj.idx) combos.push({ idx: yl.idx, text: fillC(t.combo.yearLuOnJi, yl.idx) });
+    if (yj.idx === nl.idx && yj.idx !== nj.idx) combos.push({ idx: yj.idx, text: fillC(t.combo.yearJiOnLu, yj.idx) });
+    if (h.decadal && !h.decadal.childhood) { const dj = g(huaAt(h.decadal.gan), '忌'); if (dj.idx === yj.idx) combos.push({ idx: yj.idx, text: fillC(t.combo.decJi, yj.idx) }); }
+    const cats = zwCats({ layer: '流年', when: '今年', base: h.yearly.idx, hs, combos });
     const sp = sumParts(hs, h.yearly.idx);
     const summary = `今年的流年命宮在本命${pn(pname(h.yearly.idx))}，重心在「${area(pname(h.yearly.idx))}」${sp.head}。${sp.rest}${decLine(h, ly)}${t.advice['忌'][pname(yj.idx)]}`;
-    return { ms, h, hs, paras, summary };
+    return { ms, h, hs, paras, ...cats, summary };
   }
   const flowView = (idx, label, short, hs, decIdx) => ({ idx, label, short, hua: hs, decIdx });
   return {
@@ -630,16 +878,16 @@ async function makeZiwei() {
       if (!chart) return { title: p.title, sub: head, note, paras: [t.noTime], items: [], events: [] };
       const h = p.h, hs = p.hua;
       const paras = [t.flowPalace.monthly[pname(h.monthly.idx)]];
-      paras.push(...zwHuaParas(hs, 'monthly', t, pname, area));
-      paras.push(chongLine(g(hs, '忌')));
       const yhs = huaAt(h.yearly.gan);
       const mj = g(hs, '忌'), ml = g(hs, '祿'), yj = g(yhs, '忌'), yl = g(yhs, '祿');
-      if (mj.idx === yj.idx) paras.push(fillC(t.combo.monthJiYearJi, mj.idx));
-      if (ml.idx === yj.idx) paras.push(fillC(t.combo.monthLuYearJi, ml.idx));
-      if (mj.idx === yl.idx) paras.push(fillC(t.combo.monthJiYearLu, mj.idx));
+      const combos = [];
+      if (mj.idx === yj.idx) combos.push({ idx: mj.idx, text: fillC(t.combo.monthJiYearJi, mj.idx) });
+      if (ml.idx === yj.idx) combos.push({ idx: ml.idx, text: fillC(t.combo.monthLuYearJi, ml.idx) });
+      if (mj.idx === yl.idx) combos.push({ idx: mj.idx, text: fillC(t.combo.monthJiYearLu, mj.idx) });
+      const cats = zwCats({ layer: '流月', when: '這個月', base: h.monthly.idx, hs, combos, flowLines: false, all: false });
       const sp = sumParts(hs, h.monthly.idx);
       const summary = `這個月（${h.monthly.gz}月）的流月命宮在本命${pn(pname(h.monthly.idx))}，重心在「${area(pname(h.monthly.idx))}」${sp.head}。${sp.rest}這個月適合${t.advice['祿'][pname(ml.idx)].replace(/。$/, '')}。`;
-      return { title: p.title, sub: head, note, summary, paras, items: [], events: [], view: flowView(h.monthly.idx, '月', '月', hs, h.decadal && !h.decadal.childhood ? h.decadal.idx : -1) };
+      return { title: p.title, sub: head, note, summary, paras, cats: cats.cats, flat: cats.flat, items: [], events: [], view: flowView(h.monthly.idx, '月', '月', hs, h.decadal && !h.decadal.childhood ? h.decadal.idx : -1) };
     },
     dayMarks(y, mo) {
       const marks = new Map();
@@ -685,13 +933,13 @@ async function makeZiwei() {
         const i = chart.palaces.findIndex((pp) => pp.name === nm || pp.name === nm + '宮'); const dn = decName(i);
         return dn === chart.palaces[i].name ? m0 : `${m0}（大限的${pn(dn)}）`;
       });
-      paras.push(...zwHuaParas(hs, 'decadal', t, pname, area, '大限').map(tagDec));
-      paras.push(tagDec(chongLine(g(hs, '忌'))));
       const nh = huaAt(chart.lunar.yearGan);
       const dj = g(hs, '忌'), dl = g(hs, '祿'), nj = g(nh, '忌'), nl = g(nh, '祿');
-      if (dj.idx === nj.idx) paras.push(tagDec(fillC(t.combo.decDoubleJi, dj.idx)));
-      if (dl.idx === nj.idx) paras.push(tagDec(fillC(t.combo.decLuOnJi, dl.idx)));
-      if (dj.idx === nl.idx && dj.idx !== nj.idx) paras.push(tagDec(fillC(t.combo.decJiOnLu, dj.idx)));
+      const combos = [];
+      if (dj.idx === nj.idx) combos.push({ idx: dj.idx, text: fillC(t.combo.decDoubleJi, dj.idx) });
+      if (dl.idx === nj.idx) combos.push({ idx: dl.idx, text: fillC(t.combo.decLuOnJi, dl.idx) });
+      if (dj.idx === nl.idx && dj.idx !== nj.idx) combos.push({ idx: dj.idx, text: fillC(t.combo.decJiOnLu, dj.idx) });
+      const co = zwCats({ layer: '大限', when: '這十年', base: r.idx, hs, combos, tag: tagDec });
       // 大限命宮的三方四正
       const sf = Z.sanfang(r.idx), GOOD = [], BAD = [];
       for (const i of sf) for (const st of chart.palaces[i].stars) { if (Z.GOOD.includes(st.name)) GOOD.push(st.name); if (Z.BAD.includes(st.name)) BAD.push(st.name); }
@@ -707,14 +955,14 @@ async function makeZiwei() {
       }
       const sp = sumParts(hs, r.idx);
       const summary = `這十年（${r.ages}，${r.years}）的大限命宮在本命${pn(p.name)}，重心在「${area(p.name)}」${sp.head}。${sp.rest}${t.advice['忌'][pname(dj.idx)].replace(/^今年/, '這十年')}`;
-      return { title: r.title, sub: `${r.years}・${r.ages}・${p.gan}${p.zhi}`, summary, paras, years, view: flowView(r.idx, '限', '限', hs, r.idx) };
+      return { title: r.title, sub: `${r.years}・${r.ages}・${p.gan}${p.zhi}`, summary, paras, cats: co.cats, years, view: flowView(r.idx, '限', '限', hs, r.idx) };
     },
     year(y) {
       const ms = months(y).map(wrap);
       const head = { title: `${y} ${ms[0].raw.yearGz}年`, sub: `農曆正月初一（${md(ms[0].start)}）起，到隔年正月初一（${md(ms[11].end)}）前`, periods: ms, barLabel: (p) => p.short };
       if (!chart) return { ...head, paras: [t.noTime], items: [] };
       const d = yearData(y);
-      return { ...head, summary: d.summary, paras: d.paras, items: [], view: flowView(d.h.yearly.idx, '年', '年', d.hs, d.h.decadal && !d.h.decadal.childhood ? d.h.decadal.idx : -1) };
+      return { ...head, summary: d.summary, paras: d.paras, cats: d.cats, flat: d.flat, items: [], view: flowView(d.h.yearly.idx, '年', '年', d.hs, d.h.decadal && !d.h.decadal.childhood ? d.h.decadal.idx : -1) };
     },
     tag(date) {
       const p = periodAt(date);
@@ -729,6 +977,7 @@ async function makeZiwei() {
       '大限：陽男陰女從命宮順時針走，陰男陽女逆時針走，起運歲數等於五行局數，每宮十年（虛歲）。沒填性別就不排大限。大限四化用大限宮位的天干起。',
       '流年：以正月初一換年，流年命宮在當年地支的宮位，流年四化用當年天干起。虛歲以正月初一加一歲。',
       '流月：以農曆月為一段，月份照西曆日期標出起訖。流月命宮用斗君起：從流年命宮逆數到出生月，再順數到出生時辰，是正月的宮位，之後每月順推一宮；有的流派直接用月支，網站用斗君。流月四化用當月天干（五虎遁）起。',
+      '六類：十二宮分成感情（夫妻、子女）、工作（官祿、父母）、財務（財帛、田宅）、人際（交友、兄弟）、健康（疾厄；化忌沖福德也算）、自我（命宮、遷移、福德），四化依落點歸類。大限、流年、流月各以自己的命宮起十二宮：感情看這一層的夫妻宮落在本命哪一宮、宮裡的星和四化；大限、流年另寫這一層的官祿、財帛、交友、疾厄宮。流月只列有變化的類別，感情每個月都寫。',
       '每一段大限的解讀：大限命宮落在本命哪一宮、宮內主星（空宮借對宮）、大限四化落點和化忌沖對宮、大限四化疊上生年四化（忌上加忌、祿入生年忌宮、忌入生年祿宮），再看大限命宮的三方四正有幾顆六吉星、六煞星和大限祿權科忌，助力和阻力相減判斷整體。十年裡每一年列出流年命宮和流年化忌的宮位。',
       '紫微斗數不打分數：每年、每個月都有三個吉化和一個化忌，算總分會天生偏正，而且紫微本來就分宮看，所以只寫四化落在哪一宮，沒有等級。',
     ],

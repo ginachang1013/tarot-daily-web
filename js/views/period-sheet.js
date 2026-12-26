@@ -16,6 +16,22 @@ export function summaryBox(text) {
   return h('div', { class: 'sum-box' }, h('div', { class: 'sum-label' }, '重點'), h('div', {}, text));
 }
 
+/** 六類：感情、工作、財務、人際、健康、自我。感情另有單身、有伴兩行；沒列出的類別寫在 flat，最後是 tail */
+export function catBlocks(d, { small = true } = {}) {
+  if (!d.cats) return [];
+  const cls = small ? 'small' : '';
+  const line = (x) => h('div', { class: cls, style: { lineHeight: 1.7 } }, x);
+  return [
+    ...d.cats.map((c) => h('div', { class: 'cat-block' },
+      h('div', { class: 'cat-head' }, h('span', { class: 'cat-name' }, c.key), c.by ? h('span', { class: 'cat-by gloss-skip' }, c.by) : null),
+      ...c.paras.map(line),
+      c.single ? h('div', { class: `cat-who ${cls}` }, h('span', { class: 'who' }, '單身'), h('span', {}, c.single)) : null,
+      c.partner ? h('div', { class: `cat-who ${cls}` }, h('span', { class: 'who' }, '有伴'), h('span', {}, c.partner)) : null)),
+    d.flat ? h('div', { class: 'cat-flat small' }, d.flat) : null,
+    ...(d.tail || []).length ? [h('div', { class: 'cat-block' }, ...d.tail.map(line))] : [],
+  ];
+}
+
 export function breakdown(items, score, level) {
   return h('div', { class: 'bz-items' },
     ...items.map((it) => h('div', { class: 'row small' },
@@ -47,6 +63,7 @@ export function periodBody(sys, p, entries, { close = () => {} } = {}) {
       d.view && sys.chart ? h('div', { class: 'gloss-skip' }, ziweiGrid(sys.chart, { decIdx: d.view.decIdx, flow: d.view })) : null,
       d.view && sys.chart ? h('div', { class: 'muted small', style: { lineHeight: 1.6 } }, `淡綠底是這個${d.view.label === '月' ? '月' : '年'}的流${d.view.label}命宮，框起來的「${d.view.short}祿」「${d.view.short}忌」是流${d.view.label}四化；淡紅底是本命命宮${d.view.decIdx >= 0 ? '，綠框是現在的大限' : ''}。`) : null,
       ...d.paras.map((t) => h('div', { class: 'small', style: { lineHeight: 1.7 } }, t)),
+      ...catBlocks(d),
       !sys.hasChart ? h('button', { class: 'btn small', onclick: () => { close(); go('/fortune'); } }, '到「運勢」設定生日') : null,
       d.items.length ? h('details', { class: 'small' }, h('summary', { class: 'muted' }, '計分明細'), breakdown(d.items, d.score, d.level)) : null),
     d.events.length ? h('div', { class: 'panel small', style: { lineHeight: 1.8 } }, h('div', { class: 'muted' }, '這段時間的天象'), ...d.events.map((t) => h('div', {}, t))) : null,

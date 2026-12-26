@@ -434,3 +434,12 @@ details summary { cursor: pointer; }
 .linkbtn { align-self: flex-start; background: none; border: 0; padding: 2px 0; color: var(--teal); cursor: pointer; font-family: inherit; font-size: 14px; }
 .flash { animation: flash 1.8s ease-out; border-radius: 6px; }
 @keyframes flash { 0%, 40% { background: var(--teal-tint); box-shadow: 0 0 0 4px var(--teal-tint); } 100% { background: transparent; box-shadow: 0 0 0 4px transparent; } }
+
+/* 運勢六類 */
+.cat-block { border-top: 1px solid var(--divider); padding-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.cat-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.cat-name { color: var(--primary); font-size: 15px; }
+.cat-by { color: var(--ink2); font-size: 12px; }
+.cat-who { display: grid; grid-template-columns: 2.6em minmax(0, 1fr); gap: 6px; line-height: 1.7; }
+.cat-who .who { color: var(--teal); }
+.cat-flat { color: var(--ink2); border-top: 1px solid var(--divider); padding-top: 8px; }
