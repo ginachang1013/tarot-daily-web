@@ -111,7 +111,7 @@ export function zwMonthList(periods, entries, onPick) {
 /** 通用長條：items 是 { score, m, n, aria, cur }，m、n 是底下兩行小字；樣子跟流月長條一樣 */
 export function scoreBars(items, onPick, { label = '參考分數' } = {}) {
   const maxAbs = Math.max(3, ...items.map((p) => Math.abs(p.score || 0)));
-  return h('div', { class: 'bz-chart', 'aria-label': label, style: { gridTemplateColumns: `repeat(${items.length}, 1fr)` } }, ...items.map((p, i) => {
+  return h('div', { class: `bz-chart${items.some((p) => p.n) ? '' : ' one'}`, 'aria-label': label, style: { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` } }, ...items.map((p, i) => {
     const sc = p.score || 0;
     return h('button', { class: `col${p.cur ? ' cur' : ''}`, onclick: () => onPick(p, i), 'aria-label': p.aria },
       h('div', { class: 'up' }, sc > 0 ? h('i', { class: 'pos', style: { height: `${(sc / maxAbs) * 100}%` } }) : null),

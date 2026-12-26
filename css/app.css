@@ -464,3 +464,7 @@ details summary { cursor: pointer; }
 .zw-years .lu { color: var(--teal); }
 .zw-years .ji { color: var(--primary); }
 .zw-years .head { border: 0; font-size: 11px; color: var(--ink2); padding: 0 2px 2px; cursor: default; }
+.bz-chart.one { height: 124px; }
+.bz-chart.one .col { grid-template-rows: 1fr 1fr 16px; }
+.bz-chart .m, .bz-chart .n { white-space: nowrap; }
+.zw-years.dec button { grid-template-columns: 6.4em 1fr 1fr; }

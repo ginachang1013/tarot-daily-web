@@ -477,7 +477,7 @@ async function makeAstro() {
     const span = (g) => (!g.from && !g.to ? '全年' : !g.from ? `到 ${md(g.to)}` : !g.to ? `${md(g.from)} 起` : `${md(g.from)}–${md(g.to)}`);
     const houses = order.map((h) => {
       const sg = segs.filter((g) => g.h === h);
-      const when = sg.length === 1 && !sg[0].from && !sg[0].to ? `${name}全年在第 ${h} 宮` : `${name}在第 ${h} 宮（${sg.map(span).join('、')}）`;
+      const when = sg.length === 1 && !sg[0].from && !sg[0].to ? `${name}全年在第 ${h} 宮` : `${name}在第 ${h} 宮，${sg.map(span).join('、')}`;
       return { h, text: `${when}：${t.transitHouse[sp.body][h]}` };
     });
     return { route, houses };
@@ -517,7 +517,7 @@ async function makeAstro() {
   const yearDates = (h, y) => {
     const pt = natal.points.find((x) => x.key === h.point);
     const ds = pt ? S.exactDates(A, h.body, pt.lon, ANG[h.aspect], new Date(y, 0, 1), new Date(y + 1, 0, 1)) : [];
-    return ds.length ? `（${ds.map((d) => `${md(d.date)}${d.retro ? ' 逆行' : ''}`).join('、')}）` : '（今年都在容許度內）';
+    return ds.length ? `，${ds.map((d) => `${md(d.date)}${d.retro ? ' 逆行' : ''}`).join('、')}` : '，今年都在容許度內';
   };
   const tailOfHit = (h) => (h.slow ? AC.tail[h.body === 'Jupiter' ? 'soft' : h.body] || AC.tail.soft : AC.tail[h.nature === 'hard' ? 'hard' : 'soft']);
   const loveFlat = (key) => ({ s: pickOf(AC.loveFlatS, key), p: pickOf(AC.loveFlatP, key) });
@@ -645,18 +645,18 @@ async function makeAstro() {
         const cls = { 0: 'conj', 60: 'soft', 120: 'soft', 90: 'sq', 180: 'opp' }[a.angle];
         const text = a.cycle ? D.cycle[`${a.body}-${a.angle}`] : `${D.asp[a.body][cls]}${D.pt[a.body === 'Jupiter' || cls === 'soft' ? 'easy' : 'hard'][a.point]}`;
         const label = a.cycle ? `${S.ZH[a.body]}${a.aspect}本命${S.ZH[a.body]}` : `${S.ZH[a.body]}${a.aspect}本命${S.ZH[a.point]}`;
-        items.push({ date: a.passes[0].date, cat: a.cycle ? '自我' : AC.point[a.point], text: `${label}（${dates}）：${text}`, love: !a.cycle && a.point === 'Venus' ? AC.tail[a.body === 'Jupiter' || cls === 'soft' ? 'soft' : a.body] : null });
+        items.push({ date: a.passes[0].date, cat: a.cycle ? '自我' : AC.point[a.point], text: `${label}，${dates}：${text}`, love: !a.cycle && a.point === 'Venus' ? AC.tail[a.body === 'Jupiter' || cls === 'soft' ? 'soft' : a.body] : null });
       }
       // 慢行星經過各宮的期間
       if (natal.cusps) for (const sp of dec.planets) {
         const segs = []; let cur = { h: sp.start.house, from: new Date(y0, 0, 1) };
         for (const e of sp.events) if (e.kind === 'house') { segs.push({ ...cur, to: e.date }); cur = { h: e.value, from: e.date }; }
         segs.push({ ...cur, to: null });
-        const span = (g) => { const st = g.from.getFullYear() === y0 && g.from.getMonth() === 0 && g.from.getDate() === 1; return st && !g.to ? '這十年都在' : `${st ? `${y0} 年初` : ymd2(g.from)}${g.to ? `–${ymd2(g.to)}` : ' 起'}`; };
+        const span = (g) => { const st = g.from.getFullYear() === y0 && g.from.getMonth() === 0 && g.from.getDate() === 1; return st && !g.to ? '整個十年' : `${st ? `${y0} 年初` : ymd2(g.from)}${g.to ? `–${ymd2(g.to)}` : ' 起'}`; };
         const hs = [...new Set(segs.map((g) => g.h))];
         for (const h of hs) {
           const sg = segs.filter((g) => g.h === h);
-          items.push({ date: sg[0].from, cat: AC.house[h], text: `${S.ZH[sp.body]}在第 ${h} 宮（${sg.map(span).join('、')}）：${t.transitHouse[sp.body][h]}`, love: h === 5 || h === 7 ? AC.tail[sp.body === 'Jupiter' ? 'soft' : sp.body] : null, house: true });
+          items.push({ date: sg[0].from, cat: AC.house[h], text: `${S.ZH[sp.body]}在第 ${h} 宮，${sg.map(span).join('、')}：${t.transitHouse[sp.body][h]}`, love: h === 5 || h === 7 ? AC.tail[sp.body === 'Jupiter' ? 'soft' : sp.body] : null, house: true });
         }
       }
       items.sort((a, b) => a.date - b.date);
@@ -919,8 +919,9 @@ async function makeZiwei() {
       const y0 = chart.lunar.year;
       const h0 = at(new Date());
       return chart.palaces.filter((p) => p.decadal).sort((a, b) => a.decadal.from - b.decadal.from).slice(0, 10).map((p, k) => {
-        const hs = huaAt(p.gan);
-        return { k, idx: p.idx, title: `${pn(p.name)}大限`, gz: p.gan + p.zhi, years: `${y0 + p.decadal.from - 1}–${y0 + p.decadal.to - 1}`, ages: `${p.decadal.from}–${p.decadal.to} 歲`, startYear: y0 + p.decadal.from - 1, endYear: y0 + p.decadal.to - 1,
+        const hs = huaAt(p.gan), hl = g(hs, '祿'), hj = g(hs, '忌');
+        const cell = (x) => ({ star: x.star, pal: pn(pname(x.idx)), cat: catOf(x.idx) });
+        return { k, idx: p.idx, title: `${pn(p.name)}大限`, lu: cell(hl), ji: cell(hj), gz: p.gan + p.zhi, years: `${y0 + p.decadal.from - 1}–${y0 + p.decadal.to - 1}`, ages: `${p.decadal.from}–${p.decadal.to} 歲`, startYear: y0 + p.decadal.from - 1, endYear: y0 + p.decadal.to - 1,
           tag: badgeOf(hs), current: !!(h0.decadal && !h0.decadal.childhood && h0.decadal.idx === p.idx) };
       });
     },
