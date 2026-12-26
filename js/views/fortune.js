@@ -447,7 +447,7 @@ function openYear(id, y) { yearSel[id] = y; localStorage.setItem(SYS_KEY, id); p
 function zwYears(years, yNow, onPick) {
   const cell = (k, x) => h('span', { class: `c ${k === '祿' ? 'lu' : 'ji'}` }, `${k} ${x.cat}`, h('small', {}, `${x.star}・${x.pal}`));
   return h('div', { class: 'zw-years' },
-    h('div', { class: 'head', style: { display: 'grid', gridTemplateColumns: '5.2em 1fr 1fr', gap: '6px' } }, h('span', {}, '年份'), h('span', {}, '化祿（順）'), h('span', {}, '化忌（要留意）')),
+    h('div', { class: 'head' }, h('span', {}, '年份'), h('span', {}, '化祿（順）'), h('span', {}, '化忌（要留意）')),
     ...years.map((yr) => h('button', { class: yr.y === yNow ? 'cur' : '', onclick: () => onPick(yr), 'aria-label': `${yr.y} ${yr.gz}年，化祿在${yr.lu.pal}（${yr.lu.cat}），化忌在${yr.ji.pal}（${yr.ji.cat}）` },
       h('span', { class: 'y' }, `${yr.y}`, h('small', {}, `${yr.gz}${yr.y === yNow ? '・今年' : ''}`)), cell('祿', yr.lu), cell('忌', yr.ji))));
 }
@@ -456,7 +456,7 @@ function zwYears(years, yNow, onPick) {
 function zwDecadeTable(rows, onPick) {
   const cell = (k, x) => h('span', { class: `c ${k === '祿' ? 'lu' : 'ji'}` }, `${k} ${x.cat}`, h('small', {}, `${x.star}・${x.pal}`));
   return h('div', { class: 'zw-years dec' },
-    h('div', { class: 'head', style: { display: 'grid', gridTemplateColumns: '6.4em 1fr 1fr', gap: '6px' } }, h('span', {}, '大限'), h('span', {}, '化祿（順）'), h('span', {}, '化忌（要留意）')),
+    h('div', { class: 'head' }, h('span', {}, '大限'), h('span', {}, '化祿（順）'), h('span', {}, '化忌（要留意）')),
     ...rows.map((r) => h('button', { class: r.current ? 'cur' : '', onclick: () => onPick(r), 'aria-label': `${r.title}，${r.ages}，${r.years}${r.current ? '，目前' : ''}，化祿在${r.lu.pal}（${r.lu.cat}），化忌在${r.ji.pal}（${r.ji.cat}）` },
       h('span', { class: 'y' }, r.title.replace('大限', ''), h('small', {}, `${r.ages}${r.current ? '・目前' : ''}`), h('small', {}, r.years)), cell('祿', r.lu), cell('忌', r.ji))));
 }
