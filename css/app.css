@@ -468,3 +468,4 @@ details summary { cursor: pointer; }
 .bz-chart.one .col { grid-template-rows: 1fr 1fr 16px; }
 .bz-chart .m, .bz-chart .n { white-space: nowrap; }
 .zw-years.dec button, .zw-years.dec .head { grid-template-columns: 84px 1fr 1fr; }
+.tl summary { color: var(--primary); font-size: 13px; padding: 2px 0; }

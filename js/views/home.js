@@ -125,11 +125,13 @@ export async function render(root) {
         h('div', { class: 'title center' }, yr.title, h('div', { class: 'muted small' }, `${sys.name}・${yr.sub}`)),
         h('button', { class: 'arrow', 'aria-label': '下一年', onclick: () => { ui.lensYear = y + 1; draw(); } }, '›')),
       yr.level ? h('div', { class: 'row' }, dots(yr.level), h('strong', {}, yr.level.name), h('span', { class: 'muted small' }, sys.id === 'bazi' ? '流年' : '今年慢行星')) : null,
+      ...(sys.noScore ? [] : [yearBars(yr.periods, entries, yr.barLabel, (p) => openPeriodSheet(sys, p, entries)),
+        h('div', { class: 'muted small center' }, `長條：每段的參考分數，往上加分、往下扣分${yr.periods.some((p) => p.score !== undefined) ? '' : '（設定生日後才有）'}。底下是月份和那段抽牌的則數。`)]),
       yr.summary && sys.noScore ? summaryBox(yr.summary) : null,
       ...yr.paras.map((t) => h('div', { class: 'small', style: { lineHeight: 1.7 } }, t)),
       ...catBlocks(yr),
-      sys.noScore ? zwMonthList(yr.periods, entries, (p) => openPeriodSheet(sys, p, entries)) : yearBars(yr.periods, entries, yr.barLabel, (p) => openPeriodSheet(sys, p, entries)),
-      h('div', { class: 'muted small center' }, sys.noScore ? '農曆月份和西曆起訖，點一列看那個月；右邊是那段時間抽牌的則數。' : `長條：每段的參考分數，往上加分、往下扣分${yr.periods.some((p) => p.score !== undefined) ? '' : '（設定生日後才有）'}。底下是月份和那段抽牌的則數。`));
+      ...(sys.noScore ? [zwMonthList(yr.periods, entries, (p) => openPeriodSheet(sys, p, entries)),
+        h('div', { class: 'muted small center' }, '農曆月份和西曆起訖，點一列看那個月；右邊是那段時間抽牌的則數。')] : []));
   }
 
   function drawYearly(list) {

@@ -275,7 +275,7 @@ async function makeBazi() {
     if (good.length) out.push(`比較順的是 ${good.join('、')} 月`);
     if (bad.length) out.push(`比較費力的是 ${bad.join('、')} 月`);
     if (!out.length) return ['各月在這個底色上起伏不大，沒有特別順或特別費力的月份。'];
-    return [`各月會在這個底色上起伏：${out.join('；')}。月份以節氣換月，大約從那個月的 4 到 8 號開始，點下面的長條可以看各月。`];
+    return [`各月會在這個底色上起伏：${out.join('；')}。月份以節氣換月，大約從那個月的 4 到 8 號開始，點上面的長條可以看各月。`];
   };
   /** 今年太歲：哪個月沖太歲、哪個月合太歲 */
   const taisuiLine = (yearGz, ms) => {
