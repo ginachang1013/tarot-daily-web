@@ -461,7 +461,7 @@ async function makeAstro() {
       const what = d.items.map((e) => (e.kind === 'sign' ? sg(e.value) : `第 ${e.value} 宮`)).join('和');
       const again = d.items.every((e) => been.has(e.kind + e.value));
       d.items.forEach((e) => been.add(e.kind + e.value));
-      return `${md(d.date)}${d.back ? '逆行退回' : again ? '再次進入' : '進入'}${what}`;
+      return `${md(d.date)} ${d.back ? '逆行退回' : again ? '再次進入' : '進入'}${what}`;
     });
     const route = moves.length ? `${name}年初在${at(sp.start)}，${moves.join('，')}。` : `${name}全年在${at(sp.start)}。`;
     if (!sp.hasHouses) return { route: `${route}${t.slow[sp.body]}。`, houses: [] };
@@ -534,7 +534,7 @@ async function makeAstro() {
     const by = hasH() ? AC.by : AC.byNoHouse, fl = hasH() ? AC.flat : AC.flatNoHouse;
     return bag.out(by, (c) => fl[c].replace('{when}', when), { all, monthFlat: AC.monthFlat });
   };
-  const retroLine = (r) => `金星${r.from ? `${md(r.from)} 起` : '這段時間'}逆行${r.to ? `，${md(r.to)} 恢復順行` : ''}：感情和花費容易反覆，適合重新想想自己真正喜歡什麼。`;
+  const retroLine = (r) => `金星${r.from ? ` ${md(r.from)} 起` : '這段時間'}逆行${r.to ? `，${md(r.to)} 恢復順行` : ''}：感情和花費容易反覆，適合重新想想自己真正喜歡什麼。`;
   return {
     id: 'astro', name: '星座', hasChart: !!natal, chart: natal, texts: t,
     periodsInMonth: (y, mo) => [period(y, mo)],
@@ -639,7 +639,7 @@ async function makeAstro() {
       const bag = catBag();
       const items = [];
       for (const a of dec.aspects) {
-        const dates = a.passes.map((p, i) => `${i && p.date.getFullYear() === a.passes[i - 1].date.getFullYear() ? `${p.date.getMonth() + 1}/${p.date.getDate()}` : ymd2(p.date)}${p.retro ? '（逆行）' : ''}`).join('、');
+        const dates = a.passes.map((p, i) => `${i && p.date.getFullYear() === a.passes[i - 1].date.getFullYear() ? `${p.date.getMonth() + 1}/${p.date.getDate()}` : ymd2(p.date)}${p.retro ? ' 逆行' : ''}`).join('、');
         const cls = { 0: 'conj', 60: 'soft', 120: 'soft', 90: 'sq', 180: 'opp' }[a.angle];
         const text = a.cycle ? D.cycle[`${a.body}-${a.angle}`] : `${D.asp[a.body][cls]}${D.pt[a.body === 'Jupiter' || cls === 'soft' ? 'easy' : 'hard'][a.point]}`;
         const label = a.cycle ? `${S.ZH[a.body]}${a.aspect}本命${S.ZH[a.body]}` : `${S.ZH[a.body]}${a.aspect}本命${S.ZH[a.point]}`;

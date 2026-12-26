@@ -578,13 +578,15 @@ function baziNatalCats(c, t) {
     const hide = c.pillars.filter((p) => GROUP[tenGodOf(c, HIDE[p.zhi][0])] === grp);
     if (tou.length) return { k: 'tou', gods: [...new Set(tou.map((p) => p.ganGod))].join('、'), pos: tou.map((p) => POSN[p.key]).join('、') };
     if (hide.length) return { k: 'hide', gods: [...new Set(hide.map((p) => tenGodOf(c, HIDE[p.zhi][0])))].join('、') };
+    const faint = c.pillars.flatMap((p) => HIDE[p.zhi].slice(1)).filter((g) => GROUP[tenGodOf(c, g)] === grp);
+    if (faint.length) return { k: 'faint', gods: [...new Set(faint.map((g) => tenGodOf(c, g)))].join('、') };
     return { k: 'none' };
   };
   const jOf = (grp) => (c.fav.includes(grp) ? 'fav' : c.unfav.includes(grp) ? 'unfav' : 'mid');
   const line = (grp) => {
     const st = stateOf(grp);
     const head = T.state[st.k].replace('{gods}', st.gods || '').replace('{pos}', st.pos || '').replace('{grp}', grp);
-    return `${head}：${T.grp[grp][st.k]}${st.k === 'none' ? '。' : T.judge[jOf(grp)].replace('{grp}', grp)}`;
+    return `${head}：${T.grp[grp][st.k]}${st.k === 'none' || st.k === 'faint' ? '。' : T.judge[jOf(grp)].replace('{grp}', grp)}`;
   };
   const cats = Object.fromEntries(['感情', '工作', '財務', '人際', '健康', '自我'].map((k) => [k, { key: k, by: T.by[k], paras: [] }]));
   // 感情
@@ -593,7 +595,7 @@ function baziNatalCats(c, t) {
   if (gd === '男' || gd === '女') {
     const sg = gd === '女' ? '官殺' : '財';
     const st = stateOf(sg);
-    L.paras.push(T.spouseState[st.k].replace('{spouse}', T.spouse[gd]).replace('{where}', st.pos || '').replace('{gods}', st.gods || '') + (st.k === 'none' ? '' : T.spouseJudge[jOf(sg)]));
+    L.paras.push(T.spouseState[st.k].replace('{spouse}', T.spouse[gd]).replace('{where}', st.pos || '').replace('{gods}', st.gods || '') + (st.k === 'none' || st.k === 'faint' ? '' : T.spouseJudge[jOf(sg)]));
     Object.assign(L, { single: T.spouseTail[st.k].s, partner: T.spouseTail[st.k].p });
   } else Object.assign(L, { by: T.byNoGender, single: T.noGenderTail.s, partner: T.noGenderTail.p });
   if (c.hasTime || c.pillars[2]) { const d = c.pillars[2]; L.paras.push(T.day.replace('{zhi}', d.zhi).replace('{main}', HIDE[d.zhi][0]).replace('{god}', tenGodOf(c, HIDE[d.zhi][0]))); }
