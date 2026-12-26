@@ -31,6 +31,7 @@ const muted = (t) => h('div', { class: 'muted small', style: { lineHeight: 1.6 }
 export const _gloss = { baziGlossary: (c, t) => baziGlossary(c, t), zwGlossary: (c, t) => zwGlossary(c, t) };
 export async function render(root, params, path) {
   if (path.startsWith('/fortune/natal/')) return natalPage(root, params[0]);
+  if (path.startsWith('/fortune/decade/')) return decadePage(root, params[0], Number(params[1]));
   if (path.startsWith('/fortune/month/')) return monthPage(root, params[0], params[1]);
   return overview(root);
 }
@@ -101,6 +102,8 @@ async function overview(root) {
           h('button', { class: 'item', onclick: () => go(`/fortune/natal/${id}`) },
             h('span', {}, ({ astro: '看本命解讀（行星落座、落宮、相位）', bazi: '看本命解讀（喜忌、格局、四柱、大運）', ziwei: '看本命解讀（十二宮、生年四化、大限）' })[id]), h('span', { class: 'chev' }, '›'))));
     }
+
+    if (sys.chart) parts.push(...decadeSection(id, sys, t, draw));
 
     // 2 流年
     const thisYear = yearOf(id, sys, now);
@@ -207,6 +210,39 @@ function tiaohouLine(c) {
   const v = c.dist.find((d) => d.el === need[0])?.v || 0;
   return `你生在${mz}月，季節${need[1]}，傳統上要${need[0]}來調候；你的命盤${need[0]}有 ${Math.round(v * 10) / 10} 份，已經夠了，不用另外補。`;
 }
+const POS_NAME = { year: '年干', month: '月干', time: '時干' };
+const fillT = (x, o) => Object.entries(o).reduce((a, [k, v]) => a.replaceAll(`{${k}}`, v), x);
+/** 格局段落：取格、順逆、成敗、跟喜用的關係 */
+function gejuParas(c, t) {
+  const G = c.gejuA, F = t.gejuFull, mz = c.pillars[1].zhi;
+  const out = [];
+  if (c.special) out.push(`你的命盤符合${c.geju}的條件，喜忌跟著${c.geju}走，不另外看調候（見上面「${c.geju}和喜用忌神」）。`);
+  out.push(fillT(F.how[G.how], { mz, hide: G.hide.join('、'), gan: G.base.gan, gan0: G.hide[0], god: G.base.god, pos: G.base.at ? POS_NAME[G.base.at.key] : '', name: G.name, luTail: F.luTail[G.base.god] || '' })
+);
+  if (!c.special) out.push(`${G.name}的特質：${t.geju[G.name]}`);
+  const lst = (a) => a.join('、');
+  if (G.base.god === '劫財') out.push(fillT(F.ren, { name: G.name }));
+  else if (G.kind === 'lu') out.push(G.use ? fillT(F.luUse.some, { use: G.use, po: G.po.length ? lst(G.po) : '把它剋掉的十神' }) : F.luUse.none);
+  else out.push(fillT(F.kind[G.kind], { god: G.base.god, xiang: lst(G.xiang), po: lst(G.po) + (G.base.god === '正官' ? '和刑沖' : '') }));
+  const okT = G.ok.map((x) => F.okExpl[x] || x), badT = G.bad.map((x) => F.badExpl[x] || x);
+  let st = '';
+  if (okT.length) st += `你的命盤${okT.join('；')}。`;
+  if (G.status === 'po') st += `不過${badT.join('；')}。${F.status.po}`;
+  else if (G.status === 'save') st += `不過${G.save.map(([b]) => F.badExpl[b] || b).join('；')}。${fillT(F.status.save, { rescue: G.save.map(([, r]) => r).join('，') })}`;
+  else st += okT.length ? F.status.cheng : F.status.plain;
+  out.push(st);
+  // 格局要的十神跟喜用的關係
+  const grp = (x) => (GROUP[x] || x);
+  const xs = [...new Set(G.xiang)];
+  const fv = xs.filter((x) => c.fav.includes(grp(x))), uf = xs.filter((x) => c.unfav.includes(grp(x)));
+  if (!c.special && c.fav.length) {
+    const k = fv.length && uf.length ? 'mixed' : uf.length ? 'unfav' : fv.length === xs.length ? 'fav' : fv.length ? 'mixed' : 'mid';
+    out.push(fillT(F.fav[k], { x: lst(xs), f: lst(fv), u: lst(uf) }));
+  }
+  if (c.special) out.push(fillT(F.special, { geju: c.geju }));
+  const ch = congHuaLine(c); if (ch) out.push(ch);
+  return out;
+}
 /** 不是從格、化格時，說明為什麼 */
 function congHuaLine(c) {
   if (c.special?.kind === 'hua') return '化格的條件優先，符合化格就不再看從格，也不照身強身弱看喜忌。';
@@ -233,6 +269,9 @@ function baziGlossary(c, t) {
     fav: c.fav.length ? `你的喜用是${c.fav.join('、')}${c.unfav.length ? `，忌神是${c.unfav.join('、')}` : '，沒有特別的忌神'}。` : '你的命盤是中和，不分喜忌。',
     daybranch: `你的日支（夫妻宮）是${c.pillars[2].zhi}。`,
     geju: c.special ? `你的命盤符合${c.geju}的條件。` : `你的月令${c.pillars[1].zhi}本氣是${HIDE[c.pillars[1].zhi][0]}，對日主是${c.gejuGod}，所以是${c.geju}。`,
+    tougan: (() => { const ga = c.gejuA, mz = c.pillars[1].zhi; const tou = ga.how === 'tou0' || ga.how === 'touOther'; return `你的月令${mz}藏${HIDE[mz].join('、')}，${tou ? `${ga.base.gan}透出在${POS_NAME[ga.base.at] || '天干'}，用它取格` : ga.how === 'lu' ? `本氣${HIDE[mz][0]}跟日主同五行，直接取${ga.name}` : '沒有透出天干，用本氣取格'}，所以是${ga.name}${c.special ? `；不過整張命盤符合${c.geju}的條件，喜忌照${c.geju}看` : ''}。`; })(),
+    chengpo: `你的${c.gejuA.name}${({ cheng: '成格', save: '破格但有救應', po: '破格', plain: '沒有明顯的成格或破格條件' })[c.gejuA.status]}${(() => { const ga = c.gejuA; const r = ga.status === 'po' ? ga.bad : ga.status === 'save' ? ga.save.map((x) => `${x[0]}，有${x[1]}救`) : ga.status === 'cheng' ? ga.ok : []; return r.length ? `：${r.join('；')}` : ''; })()}。`,
+    xiangshen: `你的${c.gejuA.name}是${({ shun: '順用', ni: '逆用', lu: '建祿、月刃類' })[c.gejuA.kind]}的格${c.gejuA.xiang?.length ? `，相神是${c.gejuA.xiang.join('、')}` : ''}。`,
     cong: c.special && c.special.kind !== 'hua' ? `你的命盤是${c.geju}。` : '你的命盤不是從格，喜忌照身強身弱看。',
     hua: c.special?.kind === 'hua' ? `你的命盤是${c.geju}。` : '你的命盤不是化格。',
     sanhe: (() => { const r = natalRelations(c).filter((x) => x.kind === 'sanhe' || x.kind === 'banhe'); return r.length ? `你的命盤有${r.map((x) => `${x.ps.map((p) => p.zhi).join('')}${x.kind === 'sanhe' ? '三合' : '半合'}${x.el}`).join('、')}。` : '你的命盤四柱之間沒有三合或半合。'; })(),
@@ -317,6 +356,84 @@ function rulesSheet(sys, t) {
     t.source ? muted(t.source) : null,
     sys.noScore ? null : muted(`等級：${LEVEL_TABLE.map((l) => l.min === -Infinity ? `${l.name}（−2.5 以下）` : `${l.name}（${String(l.min).replace('-', '−')} 以上）`).join('、')}。這是固定規則算出來的參考，不是準確預測。`),
     h('button', { class: 'btn block', onclick: close }, '關閉')), { full: true });
+}
+
+// ---------------- 十年：八字大運、紫微大限、星座十年行運 ----------------
+const DEC_NAME = { bazi: '大運', ziwei: '大限', astro: '十年行運' };
+function decadeSection(id, sys, t, redraw) {
+  const c = sys.chart, ft = sys.texts;
+  const out = [secTitle(DEC_NAME[id], id === 'astro' ? '未來十年' : '一生每十年')];
+  if (id === 'astro') {
+    const y0 = new Date().getFullYear();
+    out.push(h('div', { class: 'list' }, h('button', { class: 'item', onclick: () => go('/fortune/decade/astro/0') },
+      h('div', {}, h('div', {}, `未來十年行運（${y0}–${y0 + 9}）`), h('div', { class: 'muted small' }, '慢行星走到哪一宮、跟本命的重要相位')), h('span', { class: 'chev' }, '›'))));
+    return out;
+  }
+  const rows = sys.decades();
+  const intro = id === 'bazi' ? ft.dyIntro : ft.decIntro;
+  if (!rows) {
+    out.push(h('div', { class: 'panel stack' }, muted(intro), para(id === 'bazi' ? ft.dyNone : ft.noGender), h('button', { class: 'btn primary block', onclick: () => editBirth(redraw) }, '填性別')));
+    return out;
+  }
+  const head = [];
+  if (id === 'bazi') {
+    head.push(para(`你的大運${c.dayun.forward ? '順排' : '逆排'}，${c.dayun.list[0].startYear} 年（虛歲 ${c.dayun.list[0].startAge}）起運，每十年在 ${c.dayun.startMonth}/${c.dayun.startDay} 前後換運。`));
+    if (c.dayun.list[0].startAge > 1) head.push(muted(ft.dyBefore.replace('{y}', c.dayun.list[0].startYear).replace('{a}', c.dayun.list[0].startAge).replace('{gz}', c.pillars[1].gan + c.pillars[1].zhi)));
+  } else head.push(para(`你是${c.yinyang}，大限${c.forward ? '順時針' : '逆時針'}走，${c.ju} 歲起限，每宮十年（虛歲）。`));
+  out.push(h('div', { class: 'panel stack', style: { gap: '8px' } }, muted(intro), ...head,
+    h('div', { class: 'list', style: { margin: 0 } }, ...rows.map((r) => h('button', { class: 'item', style: r.current ? { background: 'var(--teal-tint)' } : null, onclick: () => go(`/fortune/decade/${id}/${r.k}`) },
+      h('div', {}, h('div', { style: r.current ? { color: 'var(--teal)' } : null }, `${r.title}`, r.current ? h('span', { class: 'badge', style: { marginLeft: '6px' } }, '目前') : null),
+        h('div', { class: 'muted small' }, `${r.years}・${r.ages}`), h('div', { class: 'muted small' }, r.tag)),
+      h('span', { class: 'spacer' }), h('span', { class: 'chev' }, '›'))))));
+  return out;
+}
+
+async function decadePage(root, id, k) {
+  const page = h('div', {}, h('p', { class: 'center muted' }, '計算中…'));
+  let glossFn = null;
+  const nav = navbar(DEC_NAME[id], id !== 'astro' ? { label: '名詞', onclick: () => glossFn && glossFn() } : null);
+  root.append(nav, page);
+  let sys, t;
+  try { [{ sys }, t] = await Promise.all([loadAll(id), natalTexts(id)]); } catch (err) { failed(page); return; }
+  if (!sys.chart) { fill(page, h('div', { class: 'empty' }, '還沒有出生資料。')); return; }
+  if (id !== 'astro') glossFn = () => (id === 'ziwei' ? openZwGlossary(sys.chart, t) : openGlossary(sys.chart, t));
+  if (id === 'astro') { fill(page, ...astroDecade(sys.decade())); return; }
+  const rows = sys.decades();
+  if (!rows || !rows[k]) { fill(page, h('div', { class: 'empty' }, '找不到這一段。')); return; }
+  const d = sys.decade(k);
+  nav.querySelector('.title').textContent = `${NAME[id]}・${d.title}`;
+  const yearRow = (yr) => h('button', { class: 'item', onclick: () => { yearSel[id] = yr.y; localStorage.setItem(SYS_KEY, id); pendingJump = /^流年/; go('/fortune'); } },
+    h('div', {}, h('div', {}, `${yr.y} ${yr.gz}年`), yr.note ? h('div', { class: 'muted small' }, yr.note) : null),
+    h('span', { class: 'spacer' }), yr.level ? h('span', { class: 'row small' }, dots(yr.level), yr.level.name) : null, h('span', { class: 'chev' }, '›'));
+  fill(page,
+    h('div', { class: 'cal-head' },
+      h('button', { class: 'arrow', 'aria-label': '上一步', disabled: k <= 0 || null, onclick: () => k > 0 && go(`/fortune/decade/${id}/${k - 1}`, { replace: true }) }, '‹'),
+      h('div', { class: 'title center', style: { cursor: 'default' } }, d.title, h('div', { class: 'muted small' }, d.sub)),
+      h('button', { class: 'arrow', 'aria-label': '下一步', disabled: k >= rows.length - 1 || null, onclick: () => k < rows.length - 1 && go(`/fortune/decade/${id}/${k + 1}`, { replace: true }) }, '›')),
+    h('div', { class: 'panel stack', style: { gap: '10px' } },
+      rows[k].current ? h('span', { class: 'badge', style: { alignSelf: 'flex-start' } }, '目前這一段') : null,
+      summaryBox(d.summary),
+      d.view ? h('div', { class: 'gloss-skip' }, ziweiGrid(sys.chart, { decIdx: d.view.decIdx, flow: d.view })) : null,
+      d.view ? h('div', { class: 'muted small gloss-skip' }, '淡綠底是這一段的大限命宮，框起來的「限祿」「限忌」是大限四化；淡紅底是本命命宮。') : null,
+      ...d.paras.map((x) => para(x))),
+    h('div', { class: 'section-title', style: { color: 'var(--primary)', fontSize: '15px' } }, '這十年的流年'),
+    h('div', { class: 'list' }, ...d.years.map(yearRow)),
+    muted('點年份看那一年的流年解讀。'),
+    h('div', { style: { height: '24px' } }));
+}
+
+function astroDecade(d) {
+  const out = [h('div', { class: 'cal-head' }, h('span', {}), h('div', { class: 'title center', style: { cursor: 'default' } }, d.title, h('div', { class: 'muted small' }, d.sub)), h('span', {}))];
+  out.push(h('div', { class: 'panel stack', style: { gap: '8px' } }, ...d.intro.map((x, i) => (i ? muted(x) : para(x)))));
+  out.push(...block('慢行星走到哪裡', ...d.planets.flatMap((p, i) => [i ? h('div', { style: { borderTop: '1px solid var(--divider)' } }) : null,
+    item(h('strong', {}, p.name), muted(p.intro), ...p.lines.map((x) => para(x)))])));
+  out.push(...block('跟本命的重要相位', d.years.length ? null : para('這十年慢行星沒有跟你本命的行星形成精準相位。'),
+    ...d.years.flatMap((yb, i) => [i ? h('div', { style: { borderTop: '1px solid var(--divider)' } }) : null,
+      h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('strong', {}, `${yb.y} 年`),
+        h('button', { class: 'linkbtn', onclick: () => { yearSel.astro = yb.y; localStorage.setItem(SYS_KEY, 'astro'); pendingJump = /^流年/; go('/fortune'); } }, `看 ${yb.y} 流年 ›`)),
+      ...yb.items.map((it) => para(`${it.label}（${it.dates}）：${it.text}`))])));
+  out.push(h('div', { style: { height: '24px' } }));
+  return out;
 }
 
 // ---------------- 本命解讀 ----------------
@@ -497,11 +614,7 @@ function baziNatal(c, t, sys) {
     (() => { const f = nextFuyin(c, y0); return f ? para(`下一次流年伏吟在 ${f.y} 年：${f.gz}年的干支跟你的${f.p.name}一樣，${pt.fuyin[f.p.key].replace(/^.*?：/, '')}`) : null; })(),
     muted('在運勢分頁的流年可以切換年份看完整解讀。')));
 
-  out.push(...block(`格局：${c.geju}`,
-    c.special ? para(`你的命盤符合${c.geju}的條件，喜忌跟著${c.geju}走（見上面「${c.geju}和喜用忌神」）。如果不看${c.special.kind === 'hua' ? '化格' : '從格'}，月令${mz}的本氣${HIDE[mz][0]}對日主是${c.gejuGod}：${t.geju[c.gejuGod === '比肩' ? '建祿格' : c.gejuGod === '劫財' ? '月刃格' : c.gejuGod + '格']}`)
-      : para(`月令${mz}的本氣是${HIDE[mz][0]}，對你的日主${c.dm}是${c.gejuGod}，所以是${c.geju}。${t.geju[c.geju]}`),
-    congHuaLine(c) ? para(congHuaLine(c)) : null,
-    c.special ? null : muted(t.gejuNote)));
+  out.push(...block(`格局：${c.geju}`, ...gejuParas(c, t).map((x) => (typeof x === 'string' ? para(x) : x)), muted(t.gejuNote)));
 
   const total = c.dist.reduce((s, d) => s + d.v, 0);
   const elLines = [...c.dist.filter((d) => d.v / total >= 0.3).map((d) => t.element[d.el].high), ...c.dist.filter((d) => d.v / total <= 0.07).map((d) => t.element[d.el].low)];
@@ -560,19 +673,15 @@ function baziNatal(c, t, sys) {
     muted(t.star.intro),
     ...(stars.length ? [...new Set(stars.map((x) => x.k))].map((k) => { const ps = stars.filter((x) => x.k === k).map((x) => x.p); return para(`${k}在${ps.map((p) => `${p.name}（${p.zhi}）`).join('、')}：${t.star[k]}${ps.map((p) => t.star.pos[p.key]).join('；')}。`); }) : [para(t.star.none)])));
 
-  // 大運
+  // 大運：一生每一步在運勢分頁的「大運」，這裡只寫現在這一步
   if (c.dayun) {
     const yNow = new Date().getFullYear();
+    const k = c.dayun.list.findIndex((d) => yNow >= d.startYear && yNow <= d.endYear);
+    const d = c.dayun.list[k];
     out.push(...block('大運',
-      muted(t.dayunIntro),
-      para(`你的大運${c.dayun.forward ? '順排' : '逆排'}（從月柱${c.dayun.forward ? '往後' : '往前'}推），每十年在 ${c.dayun.startMonth}/${c.dayun.startDay} 前後換運。`),
-      ...c.dayun.list.slice(0, 9).map((d) => {
-        const now = yNow >= d.startYear && yNow <= d.endYear;
-        const g0 = GROUP[d.stemGod], g1 = GROUP[d.branchGod];
-        return item(h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, head(`${d.startYear}–${d.endYear} ${d.gz}`), h('span', { class: 'muted small' }, `虛歲 ${d.startAge}–${d.endAge}`), now ? h('span', { class: 'badge' }, '目前') : null),
-          para(`前五年看天干${d.stemGod}${tagJ(c, d.stemGod)}，後五年看地支${d.branchGod}${tagJ(c, d.branchGod)}。`),
-          now ? para((() => { const first = yNow - d.startYear < 5; const god = first ? d.stemGod : d.branchGod; return `現在在${first ? '前' : '後'}五年（${first ? d.startYear : d.startYear + 5}–${first ? d.startYear + 4 : d.endYear}），偏重${god}${tagJ(c, god)}：這幾年${pt.come[GROUP[god]].replace(/。$/, '')}${pt.outcome[GROUP[god]][judgeOf(c, god)] ? '，' + pt.outcome[GROUP[god]][judgeOf(c, god)].replace(/^[，、]/, '') : '。'}`; })()) : null);
-      }),
+      d ? para(`現在走${d.gz}大運（${d.startYear}–${d.endYear}，虛歲 ${d.startAge}–${d.endAge}），天干${d.stemGod}${tagJ(c, d.stemGod)}、地支${d.branchGod}${tagJ(c, d.branchGod)}。`) : para(`${c.dayun.list[0].startYear} 年起運，現在還沒進入第一步大運。`),
+      h('div', { class: 'list', style: { margin: 0 } }, h('button', { class: 'item', onclick: () => go(d ? `/fortune/decade/bazi/${k}` : '/fortune/decade/bazi/0') }, h('span', {}, '看這一步大運的完整解讀'), h('span', { class: 'chev' }, '›')),
+        h('button', { class: 'item', onclick: () => { localStorage.setItem(SYS_KEY, 'bazi'); pendingJump = /^大運$/; go('/fortune'); } }, h('span', {}, '看一生每一步大運'), h('span', { class: 'chev' }, '›'))),
       !c.hasTime ? muted(t.dayunNoTime) : null));
   } else {
     out.push(...block('大運', para(t.dayunNone)));
@@ -760,26 +869,18 @@ function ziweiNatal(c, t, sys) {
   if (!c.gender) out.push(...block('大限', para(ft.noGender), zwChildhood(c, t)));
   else {
     const list = c.palaces.filter((p) => p.decadal).sort((a, b) => a.decadal.from - b.decadal.from);
-    const y0 = c.lunar.year;
     const cur = [];
     if (h0?.decadal?.childhood) cur.push(para(ft.childhood.replace('{ju}', c.ju)));
     else if (dec) {
       const dp = c.palaces[dec.idx];
       cur.push(h('strong', {}, `現在：${dec.from}–${dec.to} 歲，大限命宮在本命${pn(dp.name)}（${dp.gan}${dp.zhi}）`));
       cur.push(para(ft.flowPalace.decadal[dp.name].replace(/^這十年的大限命宮(在本命.{2,3}|跟本命命宮重疊)，/, '')));
-      const dh = Z.huaPlaces(c, dec.gan);
-      for (const x of zwHuaParas(dh, 'decadal', ft, (i) => c.palaces[i].name, (n) => t.palace[n].area, '大限')) cur.push(para(x));
-      cur.push(para(zwChong(c, t, ft, dh.find((x) => x.hua === '忌').idx)));
     }
-    out.push(...block('大限', ...cur,
-      h('div', { class: 'stack', style: { gap: '2px', borderTop: cur.length ? '1px solid var(--divider)' : null, paddingTop: cur.length ? '8px' : null } },
-        muted(`${c.yinyang}，大限${c.forward ? '順時針' : '逆時針'}走，每宮十年（虛歲）。`),
-        zwChildhood(c, t),
-        ...list.slice(0, 10).map((p) => h('div', { class: 'row small', style: { gap: '6px', flexWrap: 'wrap' } },
-          h('span', { style: { minWidth: '5.5em' } }, `${p.decadal.from}–${p.decadal.to} 歲`),
-          h('span', { class: 'muted' }, `${y0 + p.decadal.from - 1}–${y0 + p.decadal.to - 1}`),
-          h('span', {}, `${pn(p.name)}・${p.gan}${p.zhi}`),
-          dec && dec.idx === p.idx ? h('span', { class: 'badge' }, '目前') : null)))));
+    const k = dec ? list.findIndex((p) => p.idx === dec.idx) : -1;
+    out.push(...block('大限', ...cur, zwChildhood(c, t),
+      h('div', { class: 'list', style: { margin: 0 } },
+        k >= 0 ? h('button', { class: 'item', onclick: () => go(`/fortune/decade/ziwei/${k}`) }, h('span', {}, '看這一段大限的完整解讀'), h('span', { class: 'chev' }, '›')) : null,
+        h('button', { class: 'item', onclick: () => { localStorage.setItem(SYS_KEY, 'ziwei'); pendingJump = /^大限$/; go('/fortune'); } }, h('span', {}, '看一生每一段大限'), h('span', { class: 'chev' }, '›')))));
   }
   out.push(h('div', { style: { height: '24px' } }));
   return out;

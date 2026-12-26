@@ -123,9 +123,6 @@ export function natalChart(lib, birth) {
   const strength = ratio >= 0.55 ? 'strong' : ratio <= 0.45 ? 'weak' : 'balanced';
   const pick = decideFav({ pillars, dm, dist, ratio, strength });
   const { fav, unfav, special, tiaohou } = pick;
-  // 格局：月令本氣的十神（簡化版，不看透干）
-  const mGod = tenGod(dm, HIDE[pillars[1].zhi][0]);
-  const geju = special ? special.name : mGod === '比肩' ? '建祿格' : mGod === '劫財' ? '月刃格' : mGod + '格';
   // 大運：要性別才能決定順逆
   let dayun = null;
   if (birth.gender === '男' || birth.gender === '女') {
@@ -139,7 +136,12 @@ export function natalChart(lib, birth) {
       }),
     };
   }
-  return { birth, hasTime, pillars, dm, dmElement: element(dm), dist: dist.map((v, i) => ({ el: EL[i], v: Math.round(v * 10) / 10 })), ratio, strength, fav, unfav, special, tiaohou, notes, geju, gejuGod: mGod, dayun };
+  const chart = { birth, hasTime, pillars, dm, dmElement: element(dm), dist: dist.map((v, i) => ({ el: EL[i], v: Math.round(v * 10) / 10 })), ratio, strength, fav, unfav, special, tiaohou, notes, dayun };
+  // 格局：月令藏干透干取格，再看成格、破格和救應
+  chart.gejuA = gejuAnalysis(chart);
+  chart.geju = special ? special.name : chart.gejuA.name;
+  chart.gejuGod = chart.gejuA.base.god;
+  return chart;
 }
 
 const GROUPS = ['比劫', '食傷', '財', '官殺', '印'];
@@ -396,3 +398,129 @@ export const shenshaOf = (chart, zhi) => Object.entries(shenshaZhi(chart)).filte
 export const zhiRel = (a, b) => (pairIn(CHONG, a, b) ? 'chong' : pairIn(HE6, a, b) ? 'he' : null);
 /** 某一年所在的大運 */
 export const dayunAt = (chart, y) => chart.dayun?.list.find((d) => y >= d.startYear && y <= d.endYear) || null;
+
+// ---------------- 格局（子平真詮的取格與成敗） ----------------
+const YANG = '甲丙戊庚壬';
+const GEJU_NAME = (dm, god) => (god === '比肩' ? '建祿格' : god === '劫財' ? (YANG.includes(dm) ? '月刃格' : '月劫格') : god + '格');
+/** 格局的相神（幫忙成格的）和忌見的（會破格的），依十神 */
+const GEJU_RULE = {
+  正官: { xiang: ['財', '印'], kind: 'shun' },
+  正財: { xiang: ['正官', '食傷'], kind: 'shun' }, 偏財: { xiang: ['正官', '食傷'], kind: 'shun' },
+  正印: { xiang: ['官殺', '食傷'], kind: 'shun' }, 偏印: { xiang: ['官殺', '食傷'], kind: 'shun' },
+  食神: { xiang: ['財', '七殺'], kind: 'shun' },
+  傷官: { xiang: ['財', '印'], kind: 'ni' },
+  七殺: { xiang: ['食神', '印'], kind: 'ni' },
+  劫財: { xiang: ['官殺'], kind: 'lu' }, 比肩: { xiang: ['正官', '財', '七殺', '食傷'], kind: 'lu' },
+};
+/**
+ * 格局分析：取格（月令藏干透干）、順用逆用、成格、破格和救應。
+ * 只看天干透出和地支本氣，不看合化後的變化；結果只寫進解讀，不影響喜忌和分數。
+ */
+export function gejuAnalysis(c) {
+  const dm = c.dm, mp = c.pillars[1], mz = mp.zhi, hide = HIDE[mz];
+  const stems = c.pillars.filter((p) => p.key !== 'day').map((p) => ({ gan: p.gan, god: tenGod(dm, p.gan), p }));
+  const touOf = (g) => stems.find((s) => s.gan === g);
+  // 取格
+  const g0 = tenGod(dm, hide[0]);
+  let base, how;
+  if (GROUP[g0] === '比劫') { base = { gan: hide[0], god: g0 }; how = 'lu'; }
+  else if (touOf(hide[0])) { base = { gan: hide[0], god: g0, at: touOf(hide[0]).p }; how = 'tou0'; }
+  else {
+    const o = hide.slice(1).find((g) => touOf(g) && GROUP[tenGod(dm, g)] !== '比劫');
+    if (o) { base = { gan: o, god: tenGod(dm, o), at: touOf(o).p }; how = 'touOther'; }
+    else { base = { gan: hide[0], god: g0 }; how = 'notou'; }
+  }
+  const name = GEJU_NAME(dm, base.god);
+  // 命盤裡見到的十神：天干透出，或地支本氣（月令本身就是格，不另算）
+  const seen = new Set([...stems.map((s) => s.god), ...c.pillars.filter((p) => p.key !== 'month').map((p) => tenGod(dm, HIDE[p.zhi][0]))]);
+  const tou = new Set(stems.map((s) => s.god));
+  const has = (x) => (GROUP[x] ? seen.has(x) : [...seen].some((g) => GROUP[g] === x));
+  const touHas = (x) => (GROUP[x] ? tou.has(x) : [...tou].some((g) => GROUP[g] === x));
+  const ok = [], bad = [], save = [];
+  const brk = (why, rescue) => { if (rescue) save.push([why, rescue]); else bad.push(why); };
+  const strong = c.strength === 'strong', weak = c.strength === 'weak';
+  let use = null; // 祿刃格另外取的用神
+  switch (base.god) {
+    case '正官':
+      if (has('財')) ok.push('官有財生'); if (has('印')) ok.push('官有印護');
+      if (touHas('傷官')) brk('傷官見官', has('印') ? '有印制住傷官' : null);
+      if (touHas('七殺')) brk('官殺混雜', touHas('食神') ? '有食神制殺、留官' : null);
+      break;
+    case '正財': case '偏財':
+      if (has('正官')) ok.push('財旺生官'); if (has('食傷') && !weak) ok.push('食傷生財，身也擔得起');
+      if (touHas('比劫')) brk('比劫奪財', has('官殺') ? '有官殺制住比劫' : has('食傷') ? '有食傷把比劫的力量轉成財' : null);
+      if (touHas('七殺') && !touHas('正官')) brk('財生七殺', touHas('食神') ? '有食神制殺' : has('印') ? '有印化殺' : null);
+      break;
+    case '正印': case '偏印':
+      if (has('官殺')) ok.push('官殺生印'); if (strong && has('食傷')) ok.push('印重身強，食傷吐秀');
+      if (touHas('財')) brk('貪財壞印', has('比劫') ? '有比劫護印' : null);
+      break;
+    case '食神':
+      if (has('財')) ok.push('食神生財'); if (has('七殺')) ok.push('食神制殺');
+      if (touHas('偏印')) brk('梟神奪食', has('財') ? '有財制住偏印' : null);
+      break;
+    case '傷官':
+      if (has('財')) ok.push('傷官生財'); if (has('印') && !strong) ok.push('傷官佩印'); if (has('七殺') && strong) ok.push('傷官駕殺');
+      if (touHas('正官')) brk('傷官見官', has('印') ? '有印制傷護官' : has('財') ? '有財把傷官的力量轉向' : null);
+      break;
+    case '七殺':
+      if (has('食神') || has('傷官')) ok.push('殺有食傷制'); if (has('印')) ok.push('殺印相生');
+      if (!has('食傷') && !has('印')) brk('七殺無制', null);
+      else if (touHas('財') && !touHas('食神') && !has('印')) brk('財生七殺', null);
+      break;
+    case '劫財':
+      if (has('官殺')) ok.push(YANG.includes(dm) ? '刃有官殺制' : '月劫透官殺'); else brk(YANG.includes(dm) ? '刃無官殺制' : '月劫無官殺', null);
+      if (touHas('傷官') && touHas('正官')) brk('傷官見官', has('印') ? '有印制傷' : null);
+      break;
+    case '比肩': {
+      use = ['正官', '偏財', '正財', '七殺', '食神', '傷官'].find((g) => tou.has(g)) || null;
+      if (!use) brk('天干沒有透出財、官、殺、食傷可用', null);
+      else if (use === '正官') { ok.push('祿格透官'); if (touHas('傷官')) brk('傷官見官', has('印') ? '有印制傷' : null); }
+      else if (GROUP[use] === '財') { ok.push(has('食傷') || has('正官') ? '祿格透財，有食傷或官相配' : '祿格透財'); if (touHas('劫財')) brk('比劫奪財', has('官殺') ? '有官殺制劫' : null); }
+      else if (use === '七殺') { if (has('食傷') || has('印')) ok.push('祿格透殺，有制有化'); else brk('七殺無制', null); }
+      else ok.push('祿格透食傷，才華有出口');
+      break;
+    }
+    default: break;
+  }
+  // 月令被沖
+  const rel = natalRelations(c);
+  if (rel.some((r) => r.kind === 'chong' && (r.a.key === 'month' || r.b.key === 'month'))) {
+    const he = rel.some((r) => (r.kind === 'he' && (r.a.key === 'month' || r.b.key === 'month')) || ((r.kind === 'sanhe' || r.kind === 'banhe') && r.ps.some((p) => p.key === 'month')));
+    brk('月令被沖', he ? '月令同時有合，沖的力量被化解一部分' : null);
+  }
+  const status = bad.length ? 'po' : save.length ? 'save' : ok.length ? 'cheng' : 'plain';
+  const rule = GEJU_RULE[base.god];
+  const xiang = rule.kind === 'lu' && use ? [use] : rule.xiang;
+  const PO = { 正官: ['傷官', '七殺'], 正財: ['比劫', '七殺'], 偏財: ['比劫', '七殺'], 正印: ['財'], 偏印: ['財'], 食神: ['偏印'], 傷官: ['正官'], 七殺: ['財'], 劫財: ['食傷'], 比肩: !use ? [] : use === '正官' ? ['傷官'] : GROUP[use] === '財' ? ['比劫'] : use === '七殺' ? ['財'] : ['偏印'] }[base.god];
+  const RES = { 正官: { 傷官: ['印'], 七殺: ['食神'] }, 正財: { 比劫: ['官殺', '食傷'], 七殺: ['食神', '印'] }, 正印: { 財: ['比劫'] }, 食神: { 偏印: ['財'] }, 傷官: { 正官: ['印', '財'] }, 七殺: { 財: ['食傷', '印'] }, 劫財: { 食傷: ['印'] }, 比肩: { 傷官: ['印'], 比劫: ['官殺'], 財: ['食傷', '印'], 偏印: ['財'] } };
+  RES.偏財 = RES.正財; RES.偏印 = RES.正印;
+  return { name, base, how, hide, kind: rule.kind, use, xiang, po: PO, rescueFor: RES[base.god], ok, bad, save, status, has, touHas };
+}
+/** 流年、大運對格局的影響，寫成句子。who = 今年／這十年 */
+export function gejuFlowText(c, gz, T, who) {
+  if (c.special) return [];
+  const ga = c.gejuA, out = [];
+  const half = who === '這十年' ? { 天干: '（前五年）', 地支: '（後五年）' } : { 天干: '（上半年）', 地支: '（下半年）' };
+  const src = (f) => f.items.map((x) => `${x.at}${x.ch}的${x.god}${f.items.length > 1 ? half[x.at] : ''}`).join('、') + (f.items.length === 1 ? half[f.items[0].at] : '');
+  for (const f of gejuFlow(c, ga, gz)) {
+    if (f.kind === 'po') {
+      const res = [...new Set(f.gods.flatMap((g) => (ga.rescueFor?.[g] || ga.rescueFor?.[GROUP[g]] || [])))].filter((x) => ga.has(x));
+      out.push(fillT(T.po, { gods: src(f), geju: ga.name, who }) + (res.length ? fillT(T.rescueYes, { s: res.join('、') }) : fillT(T.rescueNo, { who })));
+    }
+    if (f.kind === 'xiang') out.push(fillT(T.xiang, { gods: src(f), geju: ga.name, who }));
+    if (f.kind === 'chong') out.push(fillT(T.chong, { z: gz[1], mz: c.pillars[1].zhi, who }));
+  }
+  return out;
+}
+export function gejuFlow(c, ga, gz) {
+  const g = [tenGod(c.dm, gz[0]), tenGod(c.dm, HIDE[gz[1]][0])];
+  const inList = (list, god) => list.some((x) => x === god || GROUP[god] === x);
+  const out = [];
+  const it = g.map((god, i) => ({ god, at: i ? '地支' : '天干', ch: gz[i] }));
+  const po = it.filter((x) => inList(ga.po, x.god)), xs = it.filter((x) => inList(ga.xiang, x.god) && !inList(ga.po, x.god));
+  if (po.length) out.push({ kind: 'po', gods: [...new Set(po.map((x) => x.god))], items: po });
+  if (xs.length) out.push({ kind: 'xiang', gods: [...new Set(xs.map((x) => x.god))], items: xs });
+  if (pairIn(CHONG, gz[1], c.pillars[1].zhi)) out.push({ kind: 'chong' });
+  return out;
+}

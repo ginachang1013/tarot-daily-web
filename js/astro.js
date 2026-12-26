@@ -356,3 +356,68 @@ export function natalSummary(n) {
 
 /** 容許度，例如 2°10′ */
 export const orbText = (o) => { const m = Math.round(o * 60); return `${Math.floor(m / 60)}°${String(m % 60).padStart(2, '0')}′`; };
+
+/**
+ * 未來一段時間（通常十年）的慢行星：每一次換星座、換宮（逆行退回也算），
+ * 以及跟本命點形成精準相位的日期（逆行會來回經過，同一組相位常有一到三次）。
+ * 每兩天取樣，再用二分法找出跨過界線或精準點的時刻。
+ */
+const DECADE_ASPECTS = { Jupiter: [0, 180], Saturn: [0, 90, 180], Uranus: [0, 90, 120, 180], Neptune: [0, 90, 120, 180], Pluto: [0, 90, 120, 180] };
+// 人生週期：行運行星回到或對上自己出生時的位置
+const CYCLE_ASPECTS = { Jupiter: [0], Saturn: [0, 90, 180], Uranus: [90, 180], Neptune: [90], Pluto: [90] };
+const ASP_NAME = { 0: '合', 60: '六合', 90: '四分', 120: '三分', 180: '對沖' };
+export function slowDecade(A, natal, from, to, bodies = ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto']) {
+  const hasH = !!natal?.cusps;
+  const houseOf = (lon) => (hasH ? natal.house(lon) : null);
+  const step = (a, b) => ((b - a + 12) % 12);
+  const DAY = 86400000, STEP = 2 * DAY;
+  const bisect = (t0, t1, f) => { let lo = t0, hi = t1; for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (f(mid)) hi = mid; else lo = mid; } return new Date(hi); };
+  const out = { planets: [], aspects: [] };
+  for (const body of bodies) {
+    const ts = [], ls = [];
+    for (let t = from.getTime(); t <= to.getTime() + STEP; t += STEP) { ts.push(t); ls.push(lonOf(A, body, new Date(t))); }
+    const start = { sign: signOf(ls[0]), house: houseOf(ls[0]) };
+    const events = [];
+    for (let i = 1; i < ts.length; i++) {
+      for (const [kind, f] of [['sign', signOf], ['house', houseOf]]) {
+        if (kind === 'house' && !hasH) continue;
+        const before = f(ls[i - 1]), after = f(ls[i]);
+        if (before === after) continue;
+        const at = bisect(ts[i - 1], ts[i], (m) => f(lonOf(A, body, new Date(m))) !== before);
+        if (at >= from && at < to) events.push({ date: at, kind, value: after, back: step(before, after) === 11 });
+      }
+    }
+    events.sort((a, b) => a.date - b.date);
+    out.planets.push({ body, start, events });
+    // 相位：本命點，以及這顆行星自己出生時的位置（人生週期）
+    const targets = [...(natal?.points || []).map((p) => ({ key: p.key, lon: p.lon, angles: DECADE_ASPECTS[body] }))];
+    const self = natal?.bodies?.find((b) => b.key === body);
+    if (self) targets.push({ key: body, lon: self.lon, angles: CYCLE_ASPECTS[body], cycle: true });
+    for (const tg of targets) {
+      for (const a of tg.angles) {
+        const offs = a === 0 || a === 180 ? [a] : [a, 360 - a];
+        const passes = [];
+        for (const o of offs) {
+          const off = (l) => wrap180(l - tg.lon - o);
+          for (let i = 1; i < ts.length; i++) {
+            const x0 = off(ls[i - 1]), x1 = off(ls[i]);
+            if (Math.sign(x0) === Math.sign(x1) || Math.abs(x0 - x1) > 20) continue;
+            const at = bisect(ts[i - 1], ts[i], (m) => Math.sign(off(lonOf(A, body, new Date(m)))) === Math.sign(x1));
+            if (at < from || at >= to) continue;
+            const retro = wrap180(ls[i] - ls[i - 1]) < 0;
+            passes.push({ date: at, retro });
+          }
+        }
+        passes.sort((p, q) => p.date - q.date);
+        // 一年半內連續的幾次精準算同一組
+        let grp = null;
+        for (const p of passes) {
+          if (grp && p.date - grp.passes[grp.passes.length - 1].date < 550 * DAY) grp.passes.push(p);
+          else { grp = { body, point: tg.key, angle: a, aspect: ASP_NAME[a], cycle: !!tg.cycle, passes: [p] }; out.aspects.push(grp); }
+        }
+      }
+    }
+  }
+  out.aspects.sort((a, b) => a.passes[0].date - b.passes[0].date);
+  return out;
+}
