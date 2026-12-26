@@ -127,7 +127,7 @@ export function lifeBars(rows, onPick) {
   const bar = (r, sc, lv, half) => {
     const mid = r.startYear + 5;
     const cur = r.current && (half === 0 ? yNow < mid : yNow >= mid);
-    return h('button', { class: `col${cur ? ' cur' : ''}`, style: { gridRow: '1' }, onclick: () => onPick(r),
+    return h('button', { class: `col${cur ? ' cur' : ''}`, style: { gridRow: '1', marginRight: half ? '3px' : '0', marginLeft: half ? '0' : '3px' }, onclick: () => onPick(r),
       'aria-label': `${r.title}${half ? '後' : '前'}五年（${half ? r.startYear + 5 : r.startYear}–${half ? r.endYear : r.startYear + 4}），${lv.name}${cur ? '，目前' : ''}` },
       h('div', { class: 'up' }, sc > 0 ? h('i', { class: 'pos', style: { height: `${(sc / maxAbs) * 100}%` } }) : null),
       h('div', { class: 'down' }, sc < 0 ? h('i', { class: 'neg', style: { height: `${(-sc / maxAbs) * 100}%` } }) : null));
