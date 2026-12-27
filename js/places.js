@@ -46,7 +46,20 @@ export function birthMoment(birth, hh, mm) {
   const zone = zoneOf(birth.place);
   const o = zone ? offsetAtLocal(TZDATA[zone], wall) : { off: tz * 60, dst: 0 };
   const shift = zone ? Math.max(o.dst >= 60 ? o.dst : 0, o.off - tz * 60, 0) : 0;
-  return { utc: new Date(wall - o.off * 60000), std: parts(wall - shift * 60000), shift, dst: o.dst >= 60 };
+  const utc = new Date(wall - o.off * 60000), std = parts(wall - shift * 60000);
+  // 真太陽時：以出生地看到太陽的位置定的時間 = 世界時 + 經度 × 4 分鐘 + 均時差
+  const sunMs = birth.time && birth.place ? Math.floor((utc.getTime() + birth.place.lon * 240000 + equationOfTime(utc) * 60000) / 60000) * 60000 : null;
+  const sun = sunMs === null ? null : parts(sunMs);
+  // clock：排日柱、時柱和紫微時辰用的時間
+  return { utc, std, shift, dst: o.dst >= 60, sun, sunDiff: sun && Math.round((sunMs - (wall - shift * 60000)) / 60000), clock: birth.trueSolar && sun ? sun : std };
+}
+/** 均時差（分鐘）：太陽實際過中天和平均太陽時的差，一年之中在 −14 到 +16 分之間。低精度公式，誤差不到半分鐘 */
+export function equationOfTime(utc) {
+  const n = utc.getTime() / 86400000 - 10957.5, D = Math.PI / 180;
+  const g = (357.529 + 0.98560028 * n) * D, q = 280.459 + 0.98564736 * n;
+  const L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * D, e = 23.439 * D;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)) / D;
+  return ((((q - ra + 180) % 360) + 360) % 360 - 180) * 4;
 }
 
 const p2 = (n) => String(n).padStart(2, '0');
@@ -55,8 +68,18 @@ export function clockNote(birth) {
   if (!birth.time) return null;
   if (birth.place) {
     const { shift, std, dst } = birthMoment(birth);
-    return shift ? `${dst ? '出生時當地的時鐘撥快了' : '出生時當地用的時間比現在的標準時區快'} ${shift % 60 ? `${shift} 分鐘` : `${shift / 60} 小時`}${dst ? '（日光節約時間）' : ''}，命盤用 ${std.m}/${std.d} ${p2(std.hh)}:${p2(std.mi)} 的標準時間排。` : null;
+    return shift ? `${dst ? '出生時當地的時鐘撥快了' : '出生時當地用的時間比現在的標準時區快'} ${shift % 60 ? `${shift} 分鐘` : `${shift / 60} 小時`}${dst ? '（日光節約時間）' : ''}，${birth.trueSolar ? `換回標準時間是 ${std.m}/${std.d} ${p2(std.hh)}:${p2(std.mi)}。` : `命盤用 ${std.m}/${std.d} ${p2(std.hh)}:${p2(std.mi)} 的標準時間排。`}` : null;
   }
   const tw = birthMoment({ ...birth, place: PLACES[0] });
   return tw.shift ? '台灣在你出生那段時間把時鐘撥快了 1 小時。如果你在台灣出生，選了出生地就會用標準時間排盤。' : null;
+}
+const shichen = (t) => `${'子丑寅卯辰巳午未申酉戌亥'[Math.floor((t.hh + 1) / 2) % 12]}時`;
+/** 八字、紫微的時辰用真太陽時排時的說明；沒打開但時辰（或日期）會不同時提醒 */
+export function sunNote(birth) {
+  if (!birth.time || !birth.place) return null;
+  const { std, sun, sunDiff } = birthMoment(birth);
+  const a = shichen(std), b = shichen(sun), differ = a !== b || std.d !== sun.d;
+  const at = (t) => `${t.m}/${t.d} ${p2(t.hh)}:${p2(t.mi)}（${shichen(t)}）`;
+  if (birth.trueSolar) return `時辰照真太陽時排：你的出生地那天的真太陽時${sunDiff ? `比標準時間${sunDiff > 0 ? '快' : '慢'} ${Math.abs(sunDiff)} 分鐘` : '跟標準時間一樣'}，是 ${at(sun)}${differ ? `；照標準時間則是 ${at(std)}` : ''}。`;
+  return differ ? `你的出生時間靠近時辰交界：照標準時間是${a}，照真太陽時是 ${at(sun)}。這裡照標準時間排；想看真太陽時的排法，可以在出生資料裡打開。` : null;
 }

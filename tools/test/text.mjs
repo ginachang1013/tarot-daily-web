@@ -18,7 +18,9 @@ function scan(where, lines) {
 }
 const lines = (o) => [o.summary, ...(o.paras || []), ...(o.cats || []).flatMap((c) => [...c.paras, c.single, c.partner]), o.flat, ...(o.tail || []), ...(o.events || [])];
 const leafs = (el, out = []) => { for (const e of el.walk()) { const own = e.childNodes.filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim(); if (own) out.push(own); } return out; };
-const variants = [(b) => b, (b) => ({ ...b, gender: '' }), (b) => ({ ...b, time: '', place: null }), (b) => ({ ...b, place: null }), (b) => b, (b) => b];
+const variants = [(b) => b, (b) => ({ ...b, gender: '' }), (b) => ({ ...b, time: '', place: null }), (b) => ({ ...b, place: null }), (b) => ({ ...b, trueSolar: true }),
+  // 亥、巳月有用到調候的虛構生日
+  (b) => ({ ...b, ...[['1968-11-17', '09:16'], ['1995-05-23', '04:02'], ['1987-05-26', '17:12']].map(([date, time]) => ({ date, time }))[seed % 3] })];
 for (let i = 0; i < N; i++) {
   const b = variants[i % variants.length](randBirth(r, 1946, 2015)), tag = `${b.date} ${b.time || '無時'} ${b.gender || '無性別'}${b.place ? '' : ' 無地點'}`;
   for (const id of ['bazi', 'astro', 'ziwei']) {
@@ -44,6 +46,14 @@ for (let i = 0; i < N; i++) {
       if (/沒有配偶星/.test(work) && (B.HIDE[d.gz[1]].some((g) => B.GROUP[B.tenGod(s.chart.dm, g)] === sg) || B.relations(s.chart, d.gz).some((z) => z.group === sg))) add('配偶星漏看藏干', `${tag} ${d.title}`);
       x.years.forEach((y) => { if (y.level.name !== s.year(y.y).level.name) add('大運頁和流年頁等級不同', `${tag} ${y.y}`); });
     }
+    // 換大運：每一步剛好有一個流年、一個流月寫到日期，流年那句的等級要跟大運頁一樣
+    if (id === 'bazi' && s.decades()) for (const d of s.decades().slice(0, 9)) {
+      const hit = [d.startYear - 1, d.startYear].map((y) => s.year(y)).filter((Y) => (Y.tail || []).some((x) => x.includes(`${d.gz}大運`) && /前後(換大運|起運)/.test(x)));
+      const line = hit[0]?.tail.find((x) => /前後(換大運|起運)/.test(x)) || '';
+      const mon = hit[0]?.periods.filter((p) => (s.detail(p).tail || []).some((x) => /前後(換大運|起運)/.test(x))) || [];
+      if (hit.length !== 1 || mon.length !== 1 || !line.includes(d.halves.frontLevel.name)) add('換運日期', `${tag} ${d.title} 流年 ${hit.length}、流月 ${mon.length}`);
+      for (const Y of hit) scan(`換運 ${tag} ${d.title}`, lines(Y));
+    }
     if (id === 'ziwei' && s.decades()) for (const d of s.decades()) scan(`大限 ${tag} ${d.title}`, lines(s.decade(d.k)));
     if (id === 'astro') { const d = s.decade(); scan(`星座十年 ${tag}`, [...lines(d), ...d.intro, ...d.planets.flatMap((p) => [p.intro, ...p.lines.map((l) => p.name + l)])]); }
     // 整頁：本命頁和總覽
@@ -56,6 +66,6 @@ for (let i = 0; i < N; i++) {
     for (const x of s.rules) if (HOLE.test(x)) add('缺字或標點', x.slice(0, 50));
   }
 }
-for (const k of ['缺字或標點', '不該預測', '同頁重複', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '頁面沒有內容'])
+for (const k of ['缺字或標點', '不該預測', '同頁重複', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '換運日期', '頁面沒有內容'])
   check(`${k}（第 ${seed} 組，${pages} 頁）`, !issues[k], issues[k] ? `${issues[k].length} 個，例如 ${[...new Set(issues[k])].slice(0, 4).join('；')}` : '');
 done();

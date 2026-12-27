@@ -1,7 +1,7 @@
 // 八字流月：用 lunar-javascript（6tail，MIT）排四柱、算流年流月干支，
 // 再用固定的參考規則（十神喜忌＋地支沖合）給分。規則是簡化版的扶抑法，不是準確預測。
 
-import { birthMoment, at8, clockNote } from './places.js';
+import { birthMoment, at8, clockNote, sunNote } from './places.js';
 
 export const GANS = '甲乙丙丁戊己庚辛壬癸';
 export const ZHIS = '子丑寅卯辰巳午未申酉戌亥';
@@ -83,9 +83,9 @@ const split = (gz) => ({ gan: gz[0], zhi: gz[1] });
 export function natalChart(lib, birth) {
   const hasTime = !!birth.time;
   const ecOf = (p) => lib.Solar.fromYmdHms(p.y, p.m, p.d, p.hh, p.mi, 0).getLunar().getEightChar();
-  // 年柱、月柱看節氣：節氣資料是東八區時間，所以用出生的實際時刻換成東八區來比；日柱、時柱看當地標準時間
+  // 年柱、月柱看節氣：節氣資料是東八區時間，所以用出生的實際時刻換成東八區來比；日柱、時柱看當地標準時間（選了真太陽時就用真太陽時）
   const born = birthMoment(birth);
-  const ecT = ecOf(at8(born.utc)), ec = ecOf(born.std);
+  const ecT = ecOf(at8(born.utc)), ec = ecOf(born.clock);
   const pillars = [
     { key: 'year', name: '年柱', ...split(ecT.getYear()) },
     { key: 'month', name: '月柱', ...split(ecT.getMonth()) },
@@ -99,11 +99,10 @@ export function natalChart(lib, birth) {
     if (a.getMonth() !== b.getMonth() || a.getYear() !== b.getYear()) {
       notes.push(`出生當天剛好交節氣，月柱${a.getYear() !== b.getYear() ? '和年柱' : ''}要看出生時間：這裡用中午排成「${ecT.getMonth()}月」。知道時間的話補上會比較準。`);
     }
-  } else if (born.std.hh === 23) {
+  } else if (born.clock.hh === 23) {
     notes.push('23 點後出生：各派對日柱要不要算到隔天看法不同，這裡日柱算當天。');
   }
-  const cn = clockNote(birth);
-  if (cn) notes.push(cn);
+  notes.push(...[clockNote(birth), sunNote(birth)].filter(Boolean));
   const dm = pillars[2].gan;
   for (const p of pillars) {
     p.ganGod = p.key === 'day' ? '日主' : tenGod(dm, p.gan);
@@ -166,6 +165,7 @@ const huaOf = (a, b) => HUA[a + b] ?? HUA[b + a];
  *    月令是比劫或印，幫身比例 75% 以上（天干透食傷時要 80%），天干沒有財和官殺，地支的官殺不到 0.3 → 從強，喜印比劫，忌財官殺。
  * 3. 一般命盤用扶抑（身強身弱）；中和的命盤用格局：喜相神、忌破格的十神。最後看調候（《窮通寶鑑》）：
  *    生在子、丑月（大雪到立春）命盤偏寒需要火，生在午、未月（芒種到立秋）偏熱需要水；命盤裡這個五行不到 1 份時，它所屬的十神算喜用。
+ *    亥月剛入冬、巳月剛入夏，只有金水（或木火）佔六成以上、明顯偏寒（或偏熱）時才看；原本是忌神的改成不算喜忌，原本不算喜忌的改成喜用。
  */
 function decideFav({ pillars, dm, dist, ratio, strength, geju }) {
   const dmEl = ganEl(dm);
@@ -213,13 +213,26 @@ function decideFav({ pillars, dm, dist, ratio, strength, geju }) {
   else [fav, unfav] = strength === 'strong' ? [['食傷', '財', '官殺'], ['比劫', '印']] : [['印', '比劫'], ['食傷', '財', '官殺']];
   let tiaohou = null;
   const mz = pillars[1].zhi;
-  const need = '子丑'.includes(mz) ? 1 : '午未'.includes(mz) ? 4 : null; // 火 or 水
+  const cl = climateOf(mz, dist), need = cl?.on ? cl.need : null; // 火 or 水
   if (need !== null && dist[need] < 1) {
     const g = groupOfEl(dm, need);
-    tiaohou = { el: EL[need], group: g, season: need === 1 ? 'cold' : 'hot', agree: fav.includes(g) };
-    if (!fav.includes(g)) { fav = [...fav, g]; unfav = unfav.filter((x) => x !== g); }
+    tiaohou = { el: EL[need], group: g, season: need === 1 ? 'cold' : 'hot', when: cl.when, agree: fav.includes(g), soft: cl.edge && unfav.includes(g) };
+    // 亥、巳月調候的需要沒那麼急：原本是忌神的只改成不算喜忌，不直接變喜用
+    if (tiaohou.soft) unfav = unfav.filter((x) => x !== g);
+    else if (!fav.includes(g)) { fav = [...fav, g]; unfav = unfav.filter((x) => x !== g); }
   }
   return { fav, unfav, special: null, tiaohou };
+}
+/** 出生月份的冷熱。子丑月冷、午未月熱，一律看調候；亥月、巳月只在命盤裡冷（金水）或熱（木火）的五行佔 CLIMATE_AT 以上時才看 */
+const CLIMATE_AT = 0.6;
+export function climateOf(mz, dist) {
+  const cold = '亥子丑'.includes(mz), hot = '巳午未'.includes(mz);
+  if (!cold && !hot) return null;
+  const need = cold ? 1 : 4, edge = '亥巳'.includes(mz);
+  const share = (cold ? dist[3] + dist[4] : dist[0] + dist[1]) / dist.reduce((a, v) => a + v, 0);
+  const pct = Math.floor(share * 100 + 1e-9), side = cold ? '金和水' : '木和火';
+  const on = !edge || share >= CLIMATE_AT;
+  return { need, el: EL[need], edge, on, pct, side, when: edge ? `剛入${cold ? '冬' : '夏'}，${side}又佔了 ${pct}%` : cold ? '正值冬天' : '正值盛夏' };
 }
 /** 中和的命盤照格局定喜忌：相神那一組是喜用，會破格的那一組是忌神；格局本身那一組不算喜忌 */
 function gejuFav(ga) {
@@ -418,6 +431,7 @@ export function whyText(c, g, t) {
   if (sp) {
     return fillT(t.special[sp.kind][j], { g, gel, el: sp.el || '', top: sp.top || '', rel: gel === sp.el ? `就是化出來的${sp.el}` : `會生${sp.el}` });
   }
+  if (c.tiaohou?.soft && g === c.tiaohou.group) return `${g}屬${gel}，照${c.strength === 'balanced' ? '格局' : '身強身弱'}看是忌神，但也是調候需要的五行，兩邊抵銷，不算喜忌。`;
   if (c.tiaohou && g === c.tiaohou.group && !c.tiaohou.agree) return `${g}屬${gel}，是調候需要的五行，所以算喜用。`;
   if (c.strength === 'balanced') return fillT(t.whyGeju[j === 'unfav' && g === '比劫' ? 'bijie' : j] || t.why.balanced[g], { g, geju: c.gejuA.name }) ;
   return t.why[c.strength][g];
@@ -437,13 +451,13 @@ export function favIntro(c, t) {
   if (c.strength === 'balanced') {
     const f = c.fav.filter((g) => !th || th.agree || g !== th.group);
     out.push(fillT(t.favSummary.balanced, { geju: c.gejuA.name, fav: f.join('、') || '（沒有特別的）', unfav: c.unfav.length ? `；忌${c.unfav.join('、')}` : '' }));
-    if (th) out.push(fillT(th.agree ? t.tiao.agree : t.tiao[th.season], { mz, g: th.group, el: th.el, feel: SEASON_FEEL[th.season] }));
+    if (th) out.push(fillT(th.agree ? t.tiao.agree : t.tiao[th.soft ? 'soft' : th.season], { mz, when: th.when, g: th.group, el: th.el, feel: SEASON_FEEL[th.season] }));
   } else if (th && !th.agree) {
     const STR = { strong: '身強', weak: '身弱' }[c.strength];
     const base = c.strength === 'strong' ? [['食傷', '財', '官殺'], ['比劫', '印']] : [['印', '比劫'], ['食傷', '財', '官殺']];
     out.push(fillT(t.tiao.mixed, { str: STR, fav: base[0].join('、'), unfav: base[1].filter((x) => x !== th.group).join('、') }));
   } else out.push(t.favSummary[c.strength]);
-  if (th && c.strength !== 'balanced') out.push(fillT(th.agree ? t.tiao.agree : t.tiao[th.season], { mz, g: th.group, el: th.el, feel: SEASON_FEEL[th.season] }));
+  if (th && c.strength !== 'balanced') out.push(fillT(th.agree ? t.tiao.agree : t.tiao[th.soft ? 'soft' : th.season], { mz, when: th.when, g: th.group, el: th.el, feel: SEASON_FEEL[th.season] }));
   return out;
 }
 /** 命盤靠近身強身弱界線時的說明 */

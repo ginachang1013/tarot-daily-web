@@ -1,5 +1,5 @@
 // 離線快取。這個檔案由 tools/make-sw.py 產生，不要直接改。
-const VERSION = 'efa6431e7d';
+const VERSION = '0c007ab841';
 const CACHE = 'tarot-diary-' + VERSION;
 const FILES = [
   './',

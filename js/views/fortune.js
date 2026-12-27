@@ -5,7 +5,7 @@
 import { allEntries } from '../db.js';
 import { h, fill, openSheet, confirmSheet, toast, ymd } from '../util.js';
 import { getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSystem, setHouseSystem, zwHuaParas } from '../systems.js';
-import { element, zhiElement, wangShuai, godWeights, GROUP, groupElement, judgeOf, dayunAt, HIDE, whyText, favIntro, edgeText, natalRelations, shenshaZhi, tenGod as tenGodRaw } from '../bazi.js';
+import { climateOf, element, zhiElement, wangShuai, godWeights, GROUP, groupElement, judgeOf, dayunAt, HIDE, whyText, favIntro, edgeText, natalRelations, shenshaZhi, tenGod as tenGodRaw } from '../bazi.js';
 import { signName, degMin, HOUSE_SYSTEMS, SIGNS, signOf, ZH, natalSummary, orbText, ELEMENTS, MODES, elementOf } from '../astro.js';
 import { PLACES } from '../places.js';
 import { dots, yearBars, periodBody, summaryBox, zwMonthList, catBlocks, scoreBars, lifeBars } from './period-sheet.js';
@@ -149,7 +149,7 @@ function secTitle(t, sub) {
 
 function birthRow(birth, redraw) {
   if (!birth?.date) return null;
-  const text = '出生 ' + birth.date.replaceAll('-', '/') + (birth.time ? ' ' + birth.time : '・時間不詳') + (birth.time && birth.place ? '・' + birth.place.name : '') + (birth.gender ? '・' + birth.gender : '');
+  const text = '出生 ' + birth.date.replaceAll('-', '/') + (birth.time ? ' ' + birth.time : '・時間不詳') + (birth.time && birth.place ? '・' + birth.place.name : '') + (birth.gender ? '・' + birth.gender : '') + (birth.trueSolar && birth.time && birth.place ? '・真太陽時' : '');
   return h('div', { class: 'list', style: { marginTop: '10px' } },
     h('button', { class: 'item', onclick: () => editBirth(redraw) },
       h('span', { class: 'muted small' }, text), h('span', { class: 'spacer' }), h('span', { class: 'small', style: { color: 'var(--primary)' } }, '修改'), h('span', { class: 'chev' }, '›')));
@@ -208,8 +208,9 @@ function nextFuyin(c, from) {
 function tiaohouLine(c) {
   if (c.special || c.tiaohou) return null;
   const mz = c.pillars[1].zhi;
-  const need = '子丑'.includes(mz) ? ['火', '偏寒'] : '午未'.includes(mz) ? ['水', '偏熱'] : null;
-  if (!need) return `你生在${mz}月，季節不算太冷或太熱，不需要特別調候。`;
+  const cl = climateOf(mz, c.dist.map((d) => d.v)), need = cl && [cl.el, cl.need === 1 ? '偏寒' : '偏熱'];
+  if (!cl) return `你生在${mz}月，季節不算太冷或太熱，不需要特別調候。`;
+  if (!cl.on) return `你生在${mz}月，剛入${cl.need === 1 ? '冬' : '夏'}，命盤裡${cl.side}佔 ${cl.pct}%，沒有到六成，不算明顯${need[1]}，不需要特別調候。`;
   const v = c.dist.find((d) => d.el === need[0])?.v || 0;
   return `你生在${mz}月，季節${need[1]}，傳統上要${need[0]}來調候；你的命盤${need[0]}有 ${Math.round(v * 10) / 10} 份，已經夠了，不用另外補。`;
 }
@@ -283,7 +284,7 @@ function baziGlossary(c, t) {
     sanhe: (() => { const r = natalRelations(c).filter((x) => x.kind === 'sanhe' || x.kind === 'banhe'); return r.length ? `你的命盤有${r.map((x) => `${x.ps.map((p) => p.zhi).join('')}${x.kind === 'sanhe' ? '三合' : '半合'}${x.el}`).join('、')}。` : '你的命盤四柱之間沒有三合或半合。'; })(),
     xinghai: (() => { const r = natalRelations(c).filter((x) => x.kind === 'xing' || x.kind === 'hai'); return r.length ? `你的命盤有${r.map((x) => `${x.a.zhi}${x.b.zhi}${x.kind === 'xing' ? '相刑' : '相害'}`).join('、')}。` : '你的命盤四柱之間沒有刑、害。'; })(),
     shensha: (() => { const st = Object.entries(shenshaZhi(c)).map(([k, zs]) => [k, c.pillars.filter((p) => zs.includes(p.zhi)).map((p) => p.name)]).filter(([, ps]) => ps.length); return st.length ? `你的命盤有${st.map(([k, ps]) => `${k}（${ps.join('、')}）`).join('、')}。` : '你的命盤沒有這幾顆常見神煞。'; })(),
-    tiaohou: c.tiaohou ? `你生在${mz}月，命盤裡${c.tiaohou.el}不到一份，需要${c.tiaohou.el}調候，屬${c.tiaohou.el}的${c.tiaohou.group}算喜用。` : c.special ? `你的命盤是${c.geju}，喜忌跟著格局走，不另外看調候。` : `你生在${mz}月，不用特別調候。`,
+    tiaohou: c.tiaohou ? `你生在${mz}月，命盤裡${c.tiaohou.el}不到一份，需要${c.tiaohou.el}調候，屬${c.tiaohou.el}的${c.tiaohou.group}${c.tiaohou.soft ? '不算忌神，但也不算喜用' : '算喜用'}。` : c.special ? `你的命盤是${c.geju}，喜忌跟著格局走，不另外看調候。` : `你生在${mz}月，不用特別調候。`,
     dayun: c.dayun ? `你的大運${c.dayun.forward ? '順排' : '逆排'}，每十年在 ${c.dayun.startMonth}/${c.dayun.startDay} 前後換運。` : '你還沒填性別，所以沒有排大運。',
     chonghe: (() => { const r = natalRelations(c).filter((x) => x.kind === 'chong' || x.kind === 'he'); return r.length ? `你的命盤有${r.map((x) => `${x.a.zhi}${x.b.zhi}${x.kind === 'chong' ? '相沖' : '六合'}`).join('、')}。` : '你的命盤四柱之間沒有相沖或六合；流年、流月的地支跟你的四柱沖合時，會寫在那一年、那個月裡。'; })(),
     fuyin: (() => { const f = nextFuyin(c, new Date().getFullYear()); return f ? `你的下一次流年伏吟在 ${f.y} 年（${f.gz}，跟你的${f.p.name}一樣）。` : null; })(),
@@ -1074,7 +1075,11 @@ async function editBirth(redraw) {
     if (i >= 0) place.value = String(i);
     else { place.value = 'custom'; lat.value = b.place.lat; lon.value = b.place.lon; tz.value = b.place.tz; }
   }
+  const solar = h('input', { type: 'checkbox' });
+  solar.checked = !!b.trueSolar;
+  const solarRow = h('label', { class: 'row small' }, solar, '用真太陽時排時辰（八字、紫微）');
   const sync = () => {
+    solar.disabled = unknown.checked || place.value === ''; solarRow.style.opacity = solar.disabled ? '0.5' : '';
     time.disabled = unknown.checked; place.disabled = unknown.checked;
     if (unknown.checked) time.value = '';
     custom.classList.toggle('hidden', place.value !== 'custom' || unknown.checked);
@@ -1088,6 +1093,8 @@ async function editBirth(redraw) {
     h('div', { class: 'field' }, h('label', {}, '出生時間（選填，照出生證明上的時間填）'), time),
     h('label', { class: 'row small' }, unknown, '不知道出生時間'),
     h('div', { class: 'field' }, h('label', {}, '出生地（選填，用來算上升、宮位和日光節約時間）'), place, custom),
+    solarRow,
+    h('p', { class: 'muted small', style: { margin: 0 } }, '真太陽時照出生地看到太陽的位置定時間，要填出生時間和出生地才能換算。各派看法不同，不確定就不用勾。'),
     h('div', { class: 'field' }, h('label', {}, '性別（選填，八字排大運、紫微排大限用）'), gender),
     h('p', { class: 'muted small', style: { margin: 0 } }, '八字：沒有時間只排年月日三柱；大運要填性別才排。星座：沒有時間月亮只是大概；沒有地點算不出上升和宮位。紫微：要有出生時間才能排盤，大限要填性別。生日只存在這支手機，不會上傳，也不會放進匯出的備份檔。'),
     h('button', { class: 'btn primary block', onclick: async () => {
@@ -1100,7 +1107,7 @@ async function editBirth(redraw) {
         if (!lat.value || !lon.value || !tz.value || Math.abs(a) > 90 || Math.abs(o) > 180 || Math.abs(z) > 14) { toast('請填正確的緯度、經度和時區'); return; }
         pl = { name: `${a}, ${o}`, lat: a, lon: o, tz: z };
       } else if (!unknown.checked && place.value !== '') pl = { ...PLACES[Number(place.value)] };
-      await setBirth({ date: date.value, time: unknown.checked ? '' : time.value, place: pl, gender: gender.value });
+      await setBirth({ date: date.value, time: unknown.checked ? '' : time.value, place: pl, gender: gender.value, trueSolar: solar.checked && !solar.disabled });
       resetSystems();
       close();
       redraw();

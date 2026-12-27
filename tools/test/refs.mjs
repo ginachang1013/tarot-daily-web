@@ -10,6 +10,17 @@ for (const [date, time, city, gender, p, off, shift] of R.bazi) {
   if (got !== p || m.shift !== shift || (Date.parse(`${date}T${time}:00Z`) - m.utc) / 6e4 !== off) bad.push(`${date} ${time} ${city} ${got} 應為 ${p}`);
 }
 check(`四柱和時差（${R.bazi.length} 個生日，${R.bazi.filter((x) => x[6]).length} 個碰到日光節約）`, !bad.length, bad.slice(0, 3).join('；'));
+// 真太陽時：跟 astronomy-engine 算的太陽時角比；沒打開時排盤不變，打開後時柱要跟真太陽時的時辰一樣
+let md = 0; bad = [];
+for (const [date, time, city, gender] of R.bazi) {
+  const b = { date, time, gender, place: { ...place(city) } }, m = P.birthMoment(b);
+  const ha = A.HourAngle(A.Body.Sun, A.MakeTime(m.utc), new A.Observer(b.place.lat, b.place.lon, 0));
+  const d = ((((ha + 12) * 60 - (m.sun.hh * 60 + m.sun.mi + 0.5)) % 1440) + 2160) % 1440 - 720; md = Math.max(md, Math.abs(d));
+  const c = B.natalChart(lib, { ...b, trueSolar: true }), z = Z.natalChart(lib, { ...b, trueSolar: true }), h = '子丑寅卯辰巳午未申酉戌亥'[Math.floor((m.sun.hh + 1) / 2) % 12];
+  const plain = B.natalChart(lib, b);
+  if (c.pillars[3].zhi !== h || z.hourZhi !== h || c.pillars[0].gan !== plain.pillars[0].gan || c.pillars[1].zhi !== plain.pillars[1].zhi) bad.push(`${date} ${time} ${city}`);
+}
+check('真太陽時', md < 1 && !bad.length, `最多差 ${md.toFixed(1)} 分鐘${bad.length ? '；' + bad.slice(0, 3).join('；') : ''}`);
 const w = (x) => ((x + 540) % 360) - 180;
 let mp = 0, mc = 0, rb = 0;
 for (const [date, time, city, bodies, cusps] of R.sky) {

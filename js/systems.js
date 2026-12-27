@@ -92,6 +92,17 @@ async function makeBazi() {
     const front = y - d.startYear < 5, hv = B.dayunHalves(chart, d.gz);
     return { d, front, half: front ? '前五年' : '後五年', score: front ? hv.front : hv.back, level: front ? hv.frontLevel : hv.backLevel };
   };
+  /** 換大運（或起運）的日子落在哪個八字年：立春前換的還算前一年。大運的年份照西曆標，所以那一年的等級用換之前的大運 */
+  const switches = new Map();
+  if (chart?.dayun) chart.dayun.list.forEach((d, i, list) => {
+    const date = new Date(d.startYear, chart.dayun.startMonth - 1, chart.dayun.startDay, 12);
+    const late = date < months(d.startYear)[0].start;
+    switches.set(late ? d.startYear - 1 : d.startYear, { d, old: list[i - 1] || null, date, late });
+  });
+  const switchLine = (w, when) => {
+    const T = t.dayunSwitch, fill = (x) => x.replace('{d}', `${when}${md(w.date)}`).replaceAll('{gz}', w.d.gz).replaceAll('{old}', w.old?.gz || '').replace('{olv}', w.old ? B.dayunHalves(chart, w.old.gz).backLevel.name : '').replace('{lv}', B.dayunHalves(chart, w.d.gz).frontLevel.name);
+    return fill(T[w.old ? 'next' : 'first']) + fill(T[w.late ? 'late' : 'same']);
+  };
   // 流年 = 流年干支（減掉個人平均）＋ 大運這五年分數的一半。own = 流年干支自己的等級
   const yearScore = (y) => {
     if (!yearCacheS.has(y)) {
@@ -292,7 +303,8 @@ async function makeBazi() {
         const dj = front ? B.judgeOf(chart, god) : zhiJ({ god, ch: dy.zhi });
         const half = y - dy.startYear < 5 ? '前五年' : '後五年';
         const dg = B.GROUP[god];
-        tail = `這一年在${dy.gz}大運的${half}，偏重${god}${dj === 'mid' ? '' : `（${dj === 'fav' ? '喜用' : '忌神'}）`}：${C.plain[dg].replace('{god}', god)}${C.plainJudge[dg][dj]}`;
+        const sw = switches.get(y);
+        tail = `${sw && !sw.late ? `今年 ${md(sw.date)} 前後${sw.old ? '換到' : '起運，走'}${dy.gz}大運，${half}` : `這一年在${dy.gz}大運的${half}，`}偏重${god}${dj === 'mid' ? '' : `（${dj === 'fav' ? '喜用' : '忌神'}）`}：${C.plain[dg].replace('{god}', god)}${C.plainJudge[dg][dj]}`;
         const own = sideOf(s.own), dl = sideOf(s.dy.level);
         if (own !== 'mid' || dl !== 'mid') tail += t.dayunCombo[`${dl}-${own}`];
       }
@@ -330,6 +342,11 @@ async function makeBazi() {
     const c = ms.find((p) => B.zhiRel(p.raw.gz[1], yearGz[1]) === 'chong'), he = ms.find((p) => B.zhiRel(p.raw.gz[1], yearGz[1]) === 'he');
     return `今年的太歲是${yearGz[1]}。${c ? `${c.raw.gz}月（${c.range}）地支沖太歲，今年在推的事那個月容易被打亂，計畫要有備案` : ''}${he ? `；${he.raw.gz}月（${he.range}）六合太歲，比較好推進` : ''}。`;
   };
+  /** 換大運的日子落在這個流月時，寫一句 */
+  const switchIn = (p) => {
+    const w = switches.get(yearOf(p.raw));
+    return w && w.date >= p.start && w.date < p.end ? [t.dayunSwitch[w.old ? 'month' : 'monthFirst'].replace('{d}', md(w.date)).replace('{old}', w.old?.gz || '').replace('{gz}', w.d.gz)] : [];
+  };
   const judgeName = { fav: '喜', unfav: '忌', mid: '不算喜忌' };
   const items = (s) => s.items.map((it) => ({ label: it.label + (it.kind === 'branch' ? '' : it.judge ? `（${judgeName[it.judge]}${it.xiang ? '，但也是格局的相神，只扣一半' : ''}${it.edge < 1 && it.judge !== 'mid' ? `，命盤接近身強身弱的界線，只算 ${Math.round(it.edge * 10)} 成` : ''}）` : ''), pts: it.pts }));
   return {
@@ -338,7 +355,7 @@ async function makeBazi() {
     detail(p) {
       const head = `${p.raw.yearGz}年・${md(p.start)} ${p.raw.jie} 起，到 ${md(p.end)} 前`;
       if (!p.s) return { title: p.title, sub: head, paras: [`流月干支 ${p.raw.gz}。設定生日後會顯示參考等級和解讀。`], items: [], events: [] };
-      return { title: p.title, sub: head, note: t.monthNote, level: p.s.level, score: p.s.score, summary: summary(p.s, '流月', { yearGz: p.raw.yearGz, y: yearOf(p.raw) }), ...asRead(paras(p.s, '流月', { yearGz: p.raw.yearGz })), items: items(p.s), events: [] };
+      return { title: p.title, sub: head, note: t.monthNote, level: p.s.level, score: p.s.score, summary: summary(p.s, '流月', { yearGz: p.raw.yearGz, y: yearOf(p.raw) }), ...asRead(paras(p.s, '流月', { yearGz: p.raw.yearGz }), switchIn(p)), items: items(p.s), events: [] };
     },
     dayMarks(y, mo) {
       const marks = new Map();
@@ -431,7 +448,7 @@ async function makeBazi() {
         title: `${y} ${yearGz}年`, sub: `${md(ms[0].start)} 立春起，到隔年 ${md(ms[11].end)} 前`,
         level: ys?.level, score: ys?.score,
         summary: ys ? summary(ys, '流年', { y, ms }) : null,
-        ...(ys ? asRead(paras(ys, '流年', { y }), [...(chart.dayun ? [] : [t.noDayun]), ...monthSpread(ms), taisuiLine(yearGz, ms)]) : { paras: [`流年 ${yearGz}。設定生日後會顯示參考等級。`] }),
+        ...(ys ? asRead(paras(ys, '流年', { y }), [...(chart.dayun ? [] : [t.noDayun]), ...(switches.has(y) ? [switchLine(switches.get(y), switches.get(y).late ? '這個流年結束前，' : '今年 ')] : []), ...monthSpread(ms), taisuiLine(yearGz, ms)]) : { paras: [`流年 ${yearGz}。設定生日後會顯示參考等級。`] }),
         items: ys ? items(ys) : [], periods: ms, barLabel: (p) => String(p.start.getMonth() + 1),
       };
     },
@@ -440,7 +457,8 @@ async function makeBazi() {
       return p ? { text: `${p.raw.yearGz}年・${p.title}${p.level ? `・${p.level.name}` : ''}`, period: p } : null;
     },
     rules: [
-      '干支：lunar-javascript 排盤，以節氣換月、立春換年。選了出生地，就會依當地當年的時差和日光節約時間換成標準時間（資料來自 IANA 時區資料庫）；自己填經緯度的地點照你填的時區算。沒有換算真太陽時。',
+      '干支：lunar-javascript 排盤，以節氣換月、立春換年。選了出生地，就會依當地當年的時差和日光節約時間換成標準時間（資料來自 IANA 時區資料庫）；自己填經緯度的地點照你填的時區算。',
+      '真太陽時（選項，預設不用）：照出生地看到太陽的位置定的時間，用經度和均時差（太陽在一年裡忽快忽慢的差距）換算。在出生資料打開後，八字的日柱、時柱照真太陽時排；年柱、月柱看節氣，不受影響。各派對要不要用看法不同，沒打開時照標準時間排。',
       '身強身弱：數天干和地支藏干裡生扶日主的比例，月支加倍；48% 以上身強、38% 以下身弱，中間算中和。五行裡生扶日主的佔兩種，平均是四成左右，界線參考古書命例訂的。',
       '接近界線時減輕影響（我們自己加的）：比例離 38% 或 48% 不到 3 個百分點時，差一點喜忌就會不同。所以界線兩邊看法不一樣的十神只算一部分，剛好在界線上算 2.5 成，離得越遠算越多，超過 3 個百分點算全部。',
       '一面倒的命盤：日主幾乎沒有根，或強到財、官殺都沒有根，但不合從格條件時，古書有兩派。這裡照扶抑（《子平真詮》一派）看；《滴天髓》任鐵樵的註主張順著最旺的五行走，喜忌會相反。',
@@ -448,7 +466,7 @@ async function makeBazi() {
       '化格（依《子平真詮》《滴天髓》的條件）：日干和月干或時干五合、只合一個；化出的五行是月令本氣；其他天干沒有剋它的；日干在地支的本氣、中氣都沒有同五行的根（只剩餘氣不算有根）。喜化出的五行和生它的五行，忌剋它的五行。十神照日主列，方便對照。',
       '從格（依《滴天髓》從象）：日干在地支的本氣、中氣都沒有根，地支裡的印也很少，月令就是最旺的一組（食傷叫從兒、財叫從財、官殺叫從殺），這一組佔食傷、財、官殺的一半以上，而且沒有另一股力量跟它相剋，就跟著它走；天干有比劫、印但沒有根時，不影響從格。幫身的字 75% 以上（天干透食傷時要 80% 以上）、月令是比劫或印、天干沒有財和官殺，叫從強，喜印比劫、忌財官殺。條件不完全符合就照身強身弱看。',
       '扶抑：身強喜食傷、財、官殺，忌比劫、印；身弱反過來。中和的命盤日主不強不弱，改看格局：格局的相神是喜用，會破壞格局的十神是忌神。',
-      '調候（依《窮通寶鑑》）：生在子、丑月（大雪到立春前）要火，生在午、未月（芒種到立秋前）要水；命盤裡這個五行不到 1 份時調候優先，它所屬的十神算喜用。',
+      '調候（依《窮通寶鑑》）：生在子、丑月（大雪到立春前）要火，生在午、未月（芒種到立秋前）要水；命盤裡這個五行不到 1 份時調候優先，它所屬的十神算喜用。生在亥月（立冬到大雪前）剛入冬、巳月（立夏到芒種前）剛入夏，還不算太冷太熱，所以只在金和水（或木和火）佔命盤六成以上時才看，而且只調一級：原本是忌神的改成不算喜忌，原本不算喜忌的才算喜用。六成和只調一級是我們自己定的。',
       '流月、流年天干的十神：喜 +2、忌 −2。地支看全部藏干，依份量加總（一個藏干算 1，兩個是 0.7、0.3，三個是 0.6、0.3、0.1），喜用加、忌神扣，最多 ±1。傳統上流年以天干為重，所以天干份量比較大。',
       '地支相沖、六合要看被沖、被合的那個地支對你是好是壞。沖到喜用扣最多（日支 −2，其他柱 −1），沖到不算喜忌的只扣一點，沖到忌神反而加一點（日支 +1，其他柱 +0.5），因為把不利的東西鬆開了。合住忌神加分（日支 +1，其他柱 +0.5），合到不算喜忌的加一半，合住喜用不加不減，因為助力也被絆住。命盤裡同一個地支出現兩次只算一次，取份量重的那一柱。流年用同一套規則。',
       '個人平均校正（我們自己加的，傳統八字沒有這一步）：先算你的命盤遇到全部 60 組干支的平均分數，每年、每月的分數都減掉這個平均。喜用和忌神的組數常常不一樣多（例如身弱喜兩組、忌三組），用個人平均當基準，等級說的就是「比你自己的平常好或差」。±1 以內算持平，±2.5 以上算有利或費力。',
@@ -458,7 +476,7 @@ async function makeBazi() {
       '三合、半合（申子辰水、亥卯未木、寅午戌火、巳酉丑金；半合要有子午卯酉）：合出的五行是喜用 +1（半合 +0.5），是忌神 −1（半合 −0.5）。',
       '神煞（依《三命通會》口訣）：天乙貴人、文昌看日干；桃花、驛馬、華蓋看年支和日支。神煞只寫進解讀，不加減分數。',
       '天干五合、伏吟、沖太歲只寫進解讀，不加減分數。流年「上半年偏重天干、下半年偏重地支」是常見的簡化說法。',
-      '大運：lunar-javascript 依性別順排或逆排，起運年齡用節氣距離換算。沒填性別就不排大運。',
+      '大運：lunar-javascript 依性別順排或逆排，起運年齡用節氣距離換算。沒填性別就不排大運。換大運的那一年，等級整年都用新的大運算，頁面會寫出幾月換；如果換的日子在立春前，還算前一個流年，新的大運從下一年開始算。日期是推算的，各家算法可能差幾天到半個月。',
       '大運的分數（一生總圖和流年底色用）：古書主張一步大運的天干和地支要十年一起看，所以前五年、後五年都同時算天干和地支，只是比重不同：前五年天干 6 成、地支 4 成，後五年天干 3 成、地支 7 成。天干是喜用 +2、忌神 −2；地支看全部藏干，最多 ±2，再加上地支跟你命盤的沖、合、刑、害和三合、半合，分數跟流年同一套。混合後起伏會變小，所以再乘 1.5。兩段各自減掉你的命盤遇到全部 60 組干支的平均，中線就是你自己的平常。',
       '六類（感情、工作、財務、人際、健康、自我，跟日記的標籤同一組）：天干、地支的十神各歸一類（官殺→工作、財→財務、比劫→人際、印和食傷→自我），沖合刑害依柱位歸類（年柱→人際，月柱、時柱→工作，日柱→感情），神煞依意思歸類。感情看日支（夫妻宮）的沖合刑害伏吟、配偶星（女命看官殺、男命看財，沒填性別不看）、剋配偶星的字（女命看食傷、男命看比劫）、桃花和天干合日主。健康只寫作息、壓力和體力，看喜忌和身強弱，不寫疾病。流月只列有變化的類別，感情每個月都寫。',
       '每一步大運的解讀：前五年偏重天干、後五年偏重地支，各自的十神對你是喜用、忌神或不算喜忌；再看大運干支跟本命四柱的沖、合、刑、害、三合、伏吟，對格局的影響，和大運地支帶的神煞。年齡分成青少年（中間歲數 18 以下）、成年早期（38 以下）、中年（58 以下）、晚年，寫法不同。前後五年的等級跟一生總圖一樣，十年裡每一年的等級跟流年頁一樣。',
@@ -1056,7 +1074,7 @@ async function makeZiwei() {
       return p ? { text: `${p.raw.yearGz}年・${p.title}${p.badge ? `・${p.badge}` : ''}`, period: p } : null;
     },
     rules: [
-      '排盤：用出生日期換算農曆，年干支以正月初一換年（八字以立春換年，兩套的年干支在立春和春節之間可能不同）。出生時間照當地鐘錶時間，沒有換算真太陽時；時辰差一個，整張盤都不同。選了出生地，就會依當地當年的日光節約時間換成標準時間再定時辰。',
+      '排盤：用出生日期換算農曆，年干支以正月初一換年（八字以立春換年，兩套的年干支在立春和春節之間可能不同）。時辰差一個，整張盤都不同。選了出生地，就會依當地當年的日光節約時間換成標準時間再定時辰。真太陽時（照出生地看到太陽的位置定的時間）是選項，預設不用；在出生資料打開後，時辰照真太陽時定。',
       '晚子時（23:00–23:59）算當天的子時，跟八字的日柱一致，不換到隔天。',
       '閏月以十五日為界：閏月初一到十五算本月，十六日以後算下個月。出生在閏月、流月遇到閏月都照這個規則。',
       '安星：十四主星、左輔右弼、文昌文曲、天魁天鉞、祿存、天馬、擎羊陀羅、火星鈴星、地空地劫。火星鈴星依年支和時辰起，地空地劫依時辰起。亮度分廟、旺、得、利、平、不、陷。安星規則和亮度表依 iztro 2.7.1 的預設設定。',
