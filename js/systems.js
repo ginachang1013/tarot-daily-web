@@ -162,7 +162,7 @@ async function makeBazi() {
       const k = r.kind === 'ganhe' ? 'ganhe' : r.kind;
       const T = C.day[k]; if (!T) continue;
       const head = k === 'ganhe' ? `${gz[0]}合你的日主${chart.dm}。` : k === 'fuyin' ? '' : `${gz[1]}${{ chong: '沖', he: '六合', xing: r.name === '自刑' ? '自刑' : '刑', hai: '害' }[k]}你的日支${day.zhi}。`;
-      bag.add('感情', head + T.t + relEffect(k, day));
+      bag.add('感情', head + (k === 'fuyin' ? '' : def(relKey(r))) + T.t + relEffect(k, day));
       bag.love(T.s, T.p, { chong: 1, fuyin: 2, xing: 4, hai: 5, he: 6, ganhe: 7 }[k]);
     }
     if (gd === '男' || gd === '女') {
@@ -209,6 +209,14 @@ async function makeBazi() {
     const r = rels.find((x) => x.pos === 'day' && ['chong', 'xing', 'hai'].includes(x.kind));
     if (r) bag.add('健康', C.health.day.replace('{rel}', { chong: '被沖', xing: '相刑', hai: '相害' }[r.kind]).replace('這段時間', { 流年: '這一年', 流月: '這個月', 大運: '這十年' }[kind]));
   }
+  /** 沖合刑害的意思：先放記號，整頁排好後只在第一次出現的地方補一句 */
+  const def = (k) => `\u0001${k}\u0001`;
+  const settle = (cats) => {
+    const said = new Set();
+    for (const c of cats) c.paras = c.paras.map((x) => x.replace(/\u0001(.+?)\u0001/g, (_, k) => (said.has(k) ? '' : (said.add(k), t.relDef[k]))));
+    return cats;
+  };
+  const relKey = (r) => ({ chong: '沖', he: '六合', hai: '相害', ganhe: '天干合', sanhe: '三合', banhe: '三合', xing: r.name === '自刑' ? '自刑' : '相刑' })[r.kind];
   const flatOf = (kind) => (c) => (c === '感情' ? loveFlat(kind, '').t : c === '健康' ? `${WHEN[kind]}${C.health.flat}` : `${WHEN[kind]}${C.flat[c]}`);
   /** 藏干讓地支整體的好壞跟本氣不同時，說明一句 */
   const hideLine = (zhi, jz) => t.hideLine[jz].replaceAll('{z}', zhi).replace('{list}', B.HIDE[zhi].slice(1).map((g) => `${g}（${B.tenGod(chart.dm, g)}）`).join('和'));
@@ -246,14 +254,14 @@ async function makeBazi() {
       const c = r.kind === 'sanhe' || r.kind === 'banhe' ? G2CAT[r.group] : POS2CAT[r.pos];
       trig.add(c);
       if (r.kind === 'fuyin') bag.add(c, `${kind}${t.fuyin[r.pos]}`);
-      if (r.kind === 'chong') bag.add(c, `${s.zhi}沖你的${ZPOS[r.pos]}${r.p.zhi}：${t.chongPos[r.pos]}${relEffect('chong', r.p)}`);
-      if (r.kind === 'he') bag.add(c, `${s.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}六合：${t.hePos[r.pos]}${relEffect('he', r.p)}`);
-      if (r.kind === 'ganhe') bag.add(c, `${s.gan}合你的${GPOS[r.pos]}${r.p.gan}：${after(t.ganHe[r.pos])}`);
-      if (r.kind === 'xing') bag.add(c, `${s.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}${r.name === '自刑' ? '自刑' : `相刑（${r.name}）`}：${t.xingPos[r.pos]}`);
-      if (r.kind === 'hai') bag.add(c, `${s.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}相害：${t.haiPos[r.pos]}`);
+      if (r.kind === 'chong') bag.add(c, `${s.zhi}沖你的${ZPOS[r.pos]}${r.p.zhi}：${def(relKey(r))}${t.chongPos[r.pos]}${relEffect('chong', r.p)}`);
+      if (r.kind === 'he') bag.add(c, `${s.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}六合：${def(relKey(r))}${t.hePos[r.pos]}${relEffect('he', r.p)}`);
+      if (r.kind === 'ganhe') bag.add(c, `${s.gan}合你的${GPOS[r.pos]}${r.p.gan}：${def(relKey(r))}${after(t.ganHe[r.pos])}`);
+      if (r.kind === 'xing') bag.add(c, `${s.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}${r.name === '自刑' ? '自刑' : `相刑（${r.name}）`}：${def(relKey(r))}${t.xingPos[r.pos]}`);
+      if (r.kind === 'hai') bag.add(c, `${s.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}相害：${def(relKey(r))}${t.haiPos[r.pos]}`);
       if (r.kind === 'sanhe' || r.kind === 'banhe') {
         const j = B.judgeOf(chart, r.group === '比劫' ? '比肩' : ({ 食傷: '食神', 財: '正財', 官殺: '正官', 印: '正印' })[r.group]);
-        bag.add(c, `${s.zhi}和你命盤的${r.ps.map((p) => p.zhi).join('、')}${r.kind === 'sanhe' ? '三合' : '半合'}${r.el}：${r.el}對你是${r.group}${tag(j)}，${t.heEffect[j].replace('{g}', r.group)}`);
+        bag.add(c, `${s.zhi}和你命盤的${r.ps.map((p) => p.zhi).join('、')}${r.kind === 'sanhe' ? '三合' : '半合'}${r.el}：${def(relKey(r))}${r.el}對你是${r.group}${tag(j)}，${t.heEffect[j].replace('{g}', r.group)}`);
       }
     }
     // 工作、錢、人際的生活面：流年都寫；流月只寫這個月有動到的那一類
@@ -270,6 +278,7 @@ async function makeBazi() {
     const lf = loveFlat(kind, s.gz);
     if (!bag.has('感情')) bag.love(lf.s, lf.p, 90);
     const o = bag.out(C.by, (c) => (c === '感情' ? lf.t : flatOf(kind)(c)), { all: kind !== '流月', monthFlat: C.monthFlat });
+    settle(o.cats);
     if (!(gender() === '男' || gender() === '女')) o.cats[0].by = C.byNoGender;
     return { base, tail, ...o };
   }
@@ -418,14 +427,14 @@ async function makeBazi() {
         if (r.pos === 'day' && !yg) continue;
         const c = yg && r.pos === 'day' ? '自我' : r.kind === 'sanhe' || r.kind === 'banhe' ? G2CAT[r.group] : POS2CAT[r.pos];
         if (r.kind === 'fuyin') bag.add(c, `這步大運${t.fuyin[r.pos].replace(/：/, '，這十年')}`);
-        if (r.kind === 'chong') bag.add(c, `大運地支${d.zhi}沖你的${ZPOS[r.pos]}${r.p.zhi}：${yg ? yl('chong', r.pos) : t.chongPos[r.pos] + relEffect('chong', r.p)}`);
-        if (r.kind === 'he') bag.add(c, `大運地支${d.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}六合：${yg ? yl('he', r.pos) : t.hePos[r.pos] + relEffect('he', r.p)}`);
-        if (r.kind === 'ganhe') bag.add(c, `大運天干${d.gan}合你的${GPOS[r.pos]}${r.p.gan}：${yg ? yl('ganhe', r.pos) : after(t.ganHe[r.pos])}`);
-        if (r.kind === 'xing') bag.add(c, `大運地支${d.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}${r.name === '自刑' ? '自刑' : `相刑（${r.name}）`}：${yg ? yl('xing', r.pos) : t.xingPos[r.pos]}`);
-        if (r.kind === 'hai') bag.add(c, `大運地支${d.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}相害：${yg ? yl('hai', r.pos) : t.haiPos[r.pos]}`);
+        if (r.kind === 'chong') bag.add(c, `大運地支${d.zhi}沖你的${ZPOS[r.pos]}${r.p.zhi}：${def(relKey(r))}${yg ? yl('chong', r.pos) : t.chongPos[r.pos] + relEffect('chong', r.p)}`);
+        if (r.kind === 'he') bag.add(c, `大運地支${d.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}六合：${def(relKey(r))}${yg ? yl('he', r.pos) : t.hePos[r.pos] + relEffect('he', r.p)}`);
+        if (r.kind === 'ganhe') bag.add(c, `大運天干${d.gan}合你的${GPOS[r.pos]}${r.p.gan}：${def(relKey(r))}${yg ? yl('ganhe', r.pos) : after(t.ganHe[r.pos])}`);
+        if (r.kind === 'xing') bag.add(c, `大運地支${d.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}${r.name === '自刑' ? '自刑' : `相刑（${r.name}）`}：${def(relKey(r))}${yg ? yl('xing', r.pos) : t.xingPos[r.pos]}`);
+        if (r.kind === 'hai') bag.add(c, `大運地支${d.zhi}和你的${ZPOS[r.pos]}${r.p.zhi}相害：${def(relKey(r))}${yg ? yl('hai', r.pos) : t.haiPos[r.pos]}`);
         if (r.kind === 'sanhe' || r.kind === 'banhe') {
           const j = B.judgeOf(chart, r.group === '比劫' ? '比肩' : ({ 食傷: '食神', 財: '正財', 官殺: '正官', 印: '正印' })[r.group]);
-          bag.add(c, `大運地支${d.zhi}和你命盤的${r.ps.map((p) => p.zhi).join('、')}${r.kind === 'sanhe' ? '三合' : '半合'}${r.el}：${r.el}對你是${r.group}${tg(j)}，${t.heEffect[j].replace('{g}', r.group)}`);
+          bag.add(c, `大運地支${d.zhi}和你命盤的${r.ps.map((p) => p.zhi).join('、')}${r.kind === 'sanhe' ? '三合' : '半合'}${r.el}：${def(relKey(r))}${r.el}對你是${r.group}${tg(j)}，${t.heEffect[j].replace('{g}', r.group)}`);
         }
       }
       const kid = (x) => (yg ? x.replace('工作和方向上的事', '學業和方向上的事').replace('工作環境或方向', '學校環境或方向') : x);
@@ -435,6 +444,7 @@ async function makeBazi() {
       const lf = loveFlat('大運', d.gz);
       if (!bag.has('感情')) bag.love(lf.s, lf.p, 90);
       const co = bag.out(C.by, (c) => (c === '感情' ? lf.t : flatOf('大運')(c)), { all: true });
+      settle(co.cats);
       if (!(gender() === '男' || gender() === '女')) co.cats[0].by = C.byNoGender;
       if (yg) Object.assign(co.cats[0], { single: null, partner: null, by: C.youngBy });
       const years = [];
@@ -613,10 +623,10 @@ async function makeAstro() {
   const yearDates = (h, y) => {
     const pt = natal.points.find((x) => x.key === h.point);
     const ds = pt ? S.exactDates(A, h.body, pt.lon, ANG[h.aspect], new Date(y, 0, 1), new Date(y + 1, 0, 1)) : [];
-    if (ds.length) return `，${ds.map((d) => `${md(d.date)}${d.retro ? ' 逆行' : ''}`).join('、')}`;
+    if (ds.length) return `${ds.map((d) => `${md(d.date)}${d.retro ? '（逆行）' : ''}`).join('、')} 前後最明顯。`.replace('） 前', '）前');
     // 沒有完全對準：寫出靠近（容許度內）的期間
     const sp = (h.spans || []).map((x) => (!x.from && !x.to ? '全年' : !x.from ? `年初到 ${md(x.to)}` : !x.to ? `${md(x.from)} 到年底` : `${md(x.from)}–${md(x.to)}`));
-    return `，${sp.join('、')} 靠近但沒有完全對準`;
+    return `${sp.join('、')}`.replace(/(\d)$/, '$1 ') + '靠近，但沒有完全對準。';
   };
   const tailOfHit = (h) => (h.slow ? AC.tail[h.body === 'Jupiter' ? 'soft' : h.body] || AC.tail.soft : AC.tail[h.nature === 'hard' ? 'hard' : 'soft']);
   const loveFlat = (key) => ({ s: pickOf(AC.loveFlatS, key), p: pickOf(AC.loveFlatP, key) });
@@ -743,12 +753,12 @@ async function makeAstro() {
       const bag = catBag();
       const items = [], big = [];
       for (const a of dec.aspects) {
-        const dates = a.passes.map((p, i) => `${i && p.date.getFullYear() === a.passes[i - 1].date.getFullYear() ? `${p.date.getMonth() + 1}/${p.date.getDate()}` : ymd2(p.date)}${p.retro ? ' 逆行' : ''}`).join('、');
+        const dates = a.passes.map((p, i) => `${i && p.date.getFullYear() === a.passes[i - 1].date.getFullYear() ? `${p.date.getMonth() + 1}/${p.date.getDate()}` : ymd2(p.date)}${p.retro ? '（逆行）' : ''}`).join('、');
         const cls = { 0: 'conj', 60: 'soft', 120: 'soft', 90: 'sq', 180: 'opp' }[a.angle];
         const text = a.cycle ? D.cycle[`${a.body}-${a.angle}`] : `${D.asp[a.body][cls]}${D.pt[a.body === 'Jupiter' || cls === 'soft' ? 'easy' : 'hard'][a.point]}`;
         const label = a.cycle ? `${S.ZH[a.body]}${a.aspect}本命${S.ZH[a.body]}` : `${S.ZH[a.body]}${a.aspect}本命${S.ZH[a.point]}`;
         if (!a.cycle) big.push({ start: a.passes[0].date, end: a.passes[a.passes.length - 1].date, label, text, easy: cls === 'soft' || (a.body === 'Jupiter' && cls === 'conj') ? true : a.body === 'Jupiter' ? null : false });
-        items.push({ date: a.passes[0].date, cat: a.cycle ? '自我' : AC.point[a.point], text: `${label}，${dates}：${text}`, love: !a.cycle && a.point === 'Venus' ? AC.tail[a.body === 'Jupiter' || cls === 'soft' ? 'soft' : a.body] : null });
+        items.push({ date: a.passes[0].date, cat: a.cycle ? '自我' : AC.point[a.point], text: `${label}：${text}${dates} 前後最明顯。`.replace('） 前', '）前'), love: !a.cycle && a.point === 'Venus' ? AC.tail[a.body === 'Jupiter' || cls === 'soft' ? 'soft' : a.body] : null });
       }
       // 慢行星經過各宮的期間
       if (natal.cusps) for (const sp of dec.planets) {
@@ -782,7 +792,14 @@ async function makeAstro() {
       const ps = [...Array(12)].map((_, i) => period(y, i));
       const ys = natal ? S.yearScore(A, natal, y) : null;
       const sps = S.slowPlanetsOfYear(A, natal, y, natal?.cusps ? ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'] : ['Jupiter', 'Saturn']).map((sp) => ({ sp, ...slowYearText(sp) }));
-      const paras = sps.map((x) => x.route);
+      // 每顆行星後面接一句它代表什麼；宮位管什麼只在這一頁第一次出現時寫
+      const told = new Set();
+      const paras = sps.map((x) => {
+        if (!x.sp.hasHouses) return x.route;
+        const fresh = x.houses.map((q) => q.h).filter((q) => !told.has(q));
+        fresh.forEach((q) => told.add(q));
+        return `${x.route}${t.slowLine[x.sp.body]}${fresh.length ? `${fresh.map((q) => `第 ${q} 宮管${t.houseDomain[q]}`).join('；')}。` : ''}`;
+      });
       let cats = null, flat = null;
       if (ys) {
         const bag = catBag();
@@ -790,13 +807,15 @@ async function makeAstro() {
           bag.add(AC.house[hh.h], hh.text);
           if (hh.h === 5 || hh.h === 7) { const tl = AC.tail[sp.body === 'Jupiter' ? 'soft' : sp.body]; bag.love(tl.s, tl.p, 3); }
         }
-        const per = {};
+        // 計分用到的相位全部寫出來：流月頁會說「解讀在流年」，這裡少寫就對不起來
+        let retro = false;
         for (const h of [...ys.items].sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts))) {
-          const c = catOfHit(h); per[c] = (per[c] || 0) + 1;
-          if (per[c] > 3) continue;
-          bag.add(c, `${hitLabel(h)}${yearDates(h, y)}：${hitSentence(h)}`);
+          const c = catOfHit(h), when = yearDates(h, y);
+          if (when.includes('逆行')) retro = true;
+          bag.add(c, `${hitLabel(h)}：${hitSentence(h)}${when}`);
           if (c === '感情') { const tl = tailOfHit(h); bag.love(tl.s, tl.p, 2); }
         }
+        if (retro) paras.push(t.retroNote);
         const vr = venusRetro(new Date(y, 0, 1), new Date(y + 1, 0, 1));
         if (vr) { bag.add('感情', retroLine(vr)); bag.love(AC.tail.retro.s, AC.tail.retro.p, 1); }
         ({ cats, flat } = catOut(bag, '今年', true, String(y)));
@@ -870,6 +889,8 @@ async function makeZiwei() {
   const at = (d) => Z.horoscope(chart, lib, new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12));
   const mName = (m) => Z.MONTH_NAME[m.month];
   const badgeOf = (hs) => { const g = (k) => hs.find((x) => x.hua === k); return `祿 ${pname(g('祿').idx)}・忌 ${pname(g('忌').idx)}`; };
+  /** 月份列表用的白話：哪一塊比較順、哪一塊要留意 */
+  const plainOf = (hs) => { const a = t.short[pname(g(hs, '祿').idx)], b = t.short[pname(g(hs, '忌').idx)]; return a === b ? `${a}：有得有失` : `順：${a}・留意：${b}`; };
   const wrap = (m) => {
     const h = chart ? at(m.start) : null;
     const hua = h ? huaAt(h.monthly.gan) : null;
@@ -877,7 +898,7 @@ async function makeZiwei() {
     return {
       id: 'ziwei:' + ymd(m.start), start: m.start, end: m.end, title: `農曆${mName(m)}`, short: mName(m),
       range: `${md(m.start)}–${md(lastDay(m.end))}`, sub: `${m.yearGz}年・${md(m.start)}–${md(lastDay(m.end))}${leapNote ? `（${leapNote}）` : ''}`,
-      raw: m, h, hua, badge: hua ? badgeOf(hua) : '',
+      raw: m, h, hua, badge: hua ? badgeOf(hua) : '', plain: hua ? plainOf(hua) : '',
     };
   };
   const periodsInMonth = (y, mo) => {
@@ -937,7 +958,7 @@ async function makeZiwei() {
     if (flowLines) for (const [cat, name] of [['工作', '官祿'], ['財務', '財帛'], ['人際', '交友'], ['健康', '疾厄']]) {
       const F = C.flow[cat], Yk = flowOf(base, name);
       const sh = shaOf(Yk);
-      bag.add(cat, (Yk === nIdx(name) ? fill(F.same) : fill(F.line).replace('{Y}', bare(Yk)).replace('{area}', area(pname(Yk)))).replace('{stars}', tag(starsPart(Yk))) + (sh.length ? C.sha.replace('{list}', andJoin(sh)) : ''));
+      bag.add(cat, (Yk === nIdx(name) ? fill(F.same) : fill(F.line).replace('{Y}', bare(Yk)).replace('{area}', area(pname(Yk)))).replace('{stars}', tag(starsPart(Yk))) + F.do[pname(Yk)] + (sh.length ? C.sha.replace('{list}', andJoin(sh)) : ''));
     }
     const by = Object.fromEntries(CATS.map((c) => [c, flowLines || c === '感情' ? C.by[c].replace('流{L}', layer) : C.by[c].replace(/，流\{L\}.*$/, '')]));
     return bag.out(by, (c) => C.flat[c].replace('{when}', when), { all, monthFlat: C.monthFlat });
@@ -1027,7 +1048,7 @@ async function makeZiwei() {
       for (let y = from.getFullYear() - 1; y <= to.getFullYear(); y++) {
         for (const m of months(y)) if (m.start >= from && m.start < to) {
           const p = wrap(m);
-          out.push({ date: m.start, label: `${md(m.start)} 進入${p.title}${p.badge ? `（${p.badge}）` : ''}`, period: p });
+          out.push({ date: m.start, label: `${md(m.start)} 進入${p.title}${p.badge ? `（${p.plain}；${p.badge}）` : ''}`, period: p });
         }
       }
       return out;
@@ -1090,7 +1111,7 @@ async function makeZiwei() {
     },
     tag(date) {
       const p = periodAt(date);
-      return p ? { text: `${p.raw.yearGz}年・${p.title}${p.badge ? `・${p.badge}` : ''}`, period: p } : null;
+      return p ? { text: `${p.raw.yearGz}年・${p.title}${p.badge ? `・${p.plain}（${p.badge}）` : ''}`, period: p } : null;
     },
     rules: [
       '排盤：用出生日期換算農曆，年干支以正月初一換年（八字以立春換年，兩套的年干支在立春和春節之間可能不同）。時辰差一個，整張盤都不同。選了出生地，就會依當地當年的日光節約時間換成標準時間再定時辰。真太陽時（照出生地看到太陽的位置定的時間）是選項，預設不用；在出生資料打開後，時辰照真太陽時定。',

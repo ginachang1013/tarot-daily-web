@@ -1,5 +1,5 @@
 // 離線快取。這個檔案由 tools/make-sw.py 產生，不要直接改。
-const VERSION = '6b706d5c36';
+const VERSION = '3f3959e417';
 const CACHE = 'tarot-diary-' + VERSION;
 const FILES = [
   './',
@@ -224,6 +224,7 @@ const FILES = [
   'img/guide/drawsetup.webp',
   'img/guide/editor.webp',
   'img/guide/fan.webp',
+  'img/guide/fortune.webp',
   'img/guide/home.webp',
   'img/guide/library.webp',
   'img/guide/settings.webp'

@@ -8,7 +8,7 @@ import { getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSyst
 import { climateOf, element, zhiElement, wangShuai, godWeights, GROUP, groupElement, judgeOf, dayunAt, HIDE, whyText, favIntro, edgeText, natalRelations, shenshaZhi, tenGod as tenGodRaw } from '../bazi.js';
 import { signName, degMin, HOUSE_SYSTEMS, SIGNS, signOf, ZH, natalSummary, orbText, ELEMENTS, MODES, elementOf } from '../astro.js';
 import { PLACES } from '../places.js';
-import { dots, yearBars, periodBody, summaryBox, zwMonthList, catBlocks, scoreBars, lifeBars } from './period-sheet.js';
+import { dots, yearBars, periodBody, summaryBox, zwMonthList, huaLabel, catBlocks, scoreBars, lifeBars } from './period-sheet.js';
 import * as Z from '../ziwei.js';
 import { ziweiGrid, pn } from './ziwei-chart.js';
 import { go, back } from '../nav.js';
@@ -132,7 +132,7 @@ async function overview(root) {
         h('button', { class: 'item', style: { background: 'var(--teal-tint)' }, onclick: () => go(monthPath(id, cur)) },
           h('div', {}, h('div', { style: { color: 'var(--teal)' } }, `本月：${cur.title}`), h('div', { class: 'muted small' }, id === 'astro' ? cur.sub : cur.range)),
           h('span', { class: 'spacer' }),
-          cur.level ? h('span', { class: 'row small' }, dots(cur.level), cur.level.name) : cur.badge ? h('span', { class: 'small' }, cur.badge) : null,
+          cur.level ? h('span', { class: 'row small' }, dots(cur.level), cur.level.name) : cur.badge ? huaLabel(cur) : null,
           h('span', { class: 'chev' }, '›'))),
       h('div', { class: 'list', style: { marginTop: '18px' } },
         h('button', { class: 'item', onclick: () => rulesSheet(sys, t) }, h('span', {}, '怎麼算的'), h('span', { class: 'chev' }, '›'))),
@@ -298,17 +298,25 @@ function baziGlossary(c, t) {
 // ---------------- 名詞 ----------------
 let pendingJump = null;
 /** 名詞清單：每個名詞有一般解釋、這張命盤的情況，和「看分析裡的這一段」 */
+const FIRST_TERMS = { bazi: ['dm', 'shishen', 'strength', 'fav', 'dayun'], ziwei: ['soul', 'chart', 'major', 'sihua', 'decadal'] };
 function termSheet(id, title, entries, extra = () => null) {
-  openSheet((close) => h('div', { class: 'stack' },
-    h('h3', { class: 'serif' }, title),
-    muted('點名詞展開說明。標色的字是你命盤的情況；點「看分析」會跳到分析裡寫這件事的段落。'),
-    h('div', { class: 'panel stack', style: { gap: '4px' } }, ...entries.map((e) => h('details', { class: 'gloss' },
+  const first = FIRST_TERMS[id].map((k) => entries.find((e) => e.key === k));
+  const rest = entries.filter((e) => !first.includes(e));
+  openSheet((close) => {
+    const group = (list) => h('div', { class: 'panel stack', style: { gap: '4px' } }, ...list.map((e) => h('details', { class: 'gloss' },
       h('summary', {}, e.term),
       h('div', { class: 'stack', style: { gap: '6px', paddingTop: '6px' } },
         para(e.text), extra(e),
         e.mine ? h('div', { class: 'small', style: { color: 'var(--teal)', lineHeight: 1.6 } }, e.mine) : null,
-        e.jump ? h('button', { class: 'linkbtn small', onclick: () => { close(); jumpTo(id, e); } }, '看分析 ›') : null)))),
-    h('button', { class: 'btn block', onclick: close }, '關閉')), { full: true });
+        e.jump ? h('button', { class: 'linkbtn small', onclick: () => { close(); jumpTo(id, e); } }, '看分析 ›') : null))));
+    const head = (x) => h('div', { class: 'section-title', style: { margin: '6px 4px 0' } }, x);
+    return h('div', { class: 'stack' },
+    h('h3', { class: 'serif' }, title),
+    muted('點名詞展開說明。標色的字是你命盤的情況；點「看分析」會跳到分析裡寫這件事的段落。'),
+    head('先懂這五個就夠'), group(first),
+    head('想深入再看'), group(rest),
+    h('button', { class: 'btn block', onclick: close }, '關閉'));
+  }, { full: true });
 }
 /** 找分析裡第一個符合的段落（跳過命盤表格） */
 function findText(root, re) {

@@ -40,7 +40,7 @@ export const TOPICS = ['感情', '工作', '財務', '人際', '健康', '自我
 const TAG_TOPIC = { 感情: '感情', 愛情: '感情', 工作: '工作', 事業: '工作', 學業: '工作', 考試: '工作', 財務: '財務', 金錢: '財務', 人際: '人際', 家庭: '人際', 健康: '健康', 自我: '自我', 興趣: '自我', 生活: '自我', 運動: '健康' };
 const TOPIC_WORDS = {
   感情: ['感情', '戀', '愛情', '喜歡', '對象', '曖昧', '復合', '交往', '男友', '女友', '男朋友', '女朋友', '伴侶', '婚', '分手', '桃花', '告白', '約會', '另一半'],
-  工作: ['工作', '轉職', '換工作', '求職', '面試', '職', '公司', '老闆', '主管', '升遷', '創業', '專案', '事業', '學業', '考試', '課程', '上課', '論文', '證照', '報告'],
+  工作: ['工作', '轉職', '換工作', '求職', '面試', '職', '公司', '老闆', '主管', '升遷', '創業', '專案', '事業', '學業', '考試', '課程', '上課', '論文', '證照', '報告', '簡報', '開會', '會議', '提案'],
   財務: ['錢', '財', '投資', '股票', '收入', '存款', '買房', '理財', '薪水', '加薪', '花費', '預算', '債'],
   人際: ['朋友', '家人', '同事', '人際', '誤會', '吵架', '室友', '家庭', '父母', '媽', '爸', '兄弟', '姊妹', '小孩'],
   健康: ['健康', '身體', '睡', '累', '運動', '跑步', '減重', '作息', '壓力', '休息'],
@@ -101,19 +101,24 @@ export function quickReading(reading, { topic = '', by = '', meanings = {} } = {
   const label = (x, i) => x.positionName || (single ? '指引' : `第 ${i + 1} 張`);
 
   // ---- 重點 ----
+  // 是非題先講整體傾向，再講牌
+  const lean = /嗎[？?]?\s*$/.test(question) && main.length ? yesNoLean(main) : null;
   let keyPoint = '';
   if (main.length === 0) {
     keyPoint = '這次只有底牌或跳牌，可以把它當成整件事的基調來看。';
   } else if (single) {
     const x = main[0];
-    keyPoint = `${x.c.nameZh}${orient(x.isReversed)}帶出「${kw(x.c, x.isReversed).slice(0, 2).join('、')}」的主題：${meaningOf(x, x.isReversed)}`;
+    keyPoint = `${lean ? lean.text : ''}${x.c.nameZh}${orient(x.isReversed)}帶出「${kw(x.c, x.isReversed).slice(0, 2).join('、')}」的主題：${meaningOf(x, x.isReversed)}`;
   } else {
     const first = main[0], last = main[main.length - 1];
     const from = kw(first.c, first.isReversed)[0] || first.c.nameZh;
     const to = kw(last.c, last.isReversed)[0] || last.c.nameZh;
-    keyPoint = `這組牌從「${from}」走到「${to}」。` + (last.isReversed
+    const story = `這組牌從「${from}」走到「${to}」。`;
+    const ending = last.isReversed
       ? '最後一張是逆位，先處理卡住的地方，再往前走。'
-      : '最後一張是正位，照目前的方向調整，事情有機會往好的地方發展。');
+      : '最後一張是正位，照目前的方向調整，事情有機會往好的地方發展。';
+    // 傾向已經講過同一個方向，就不再重複最後一張的建議
+    keyPoint = lean ? `${lean.text}${story}${lean.dir === (last.isReversed ? -1 : 1) ? '' : ending}` : story + ending;
   }
 
   // ---- 每張牌 ----
@@ -135,11 +140,6 @@ export function quickReading(reading, { topic = '', by = '', meanings = {} } = {
   // ---- 牌的組合 ----
   const combo = main.length >= 2 ? relations(main) : single ? singleNotes(main[0]) : [];
 
-  // ---- 是非題的傾向 ----
-  const yesNo = /嗎[？?]?\s*$/.test(question) && main.length
-    ? yesNoLean(main)
-    : '';
-
   // ---- 想一想 ----
   const reflect = reflections(question, main);
 
@@ -151,7 +151,6 @@ export function quickReading(reading, { topic = '', by = '', meanings = {} } = {
     '## 重點', keyPoint, '',
     '## 每張牌', ...lines, '',
     combo.length ? [single ? '## 這張牌的特質' : '## 牌的組合', combo.join(''), ''] : [],
-    yesNo ? ['## 是非題的傾向', yesNo, ''] : [],
     others.length ? ['## 其他牌卡', `另外抽了${others.map((x) => `「${x.customName || x.cardID || '未命名'}」${x.deckName ? `（${x.deckName}）` : ''}`).join('、')}。這類牌卡沒有內建牌義，可以搭配牌卡的說明書一起看。`, ''] : [],
     '## 想一想', ...reflect.map((q, i) => `${i + 1}. ${q}`),
   ].flat();
@@ -215,9 +214,11 @@ function relations(cards) {
 function yesNoLean(cards) {
   const up = cards.filter((x) => !x.isReversed).length;
   const down = cards.length - up;
-  if (up > down) return `正位 ${up} 張、逆位 ${down} 張，整體偏向「可以」，但還是要看每張牌提醒的條件。`;
-  if (down > up) return `逆位 ${down} 張、正位 ${up} 張，整體偏向「還不是時候」，可以先處理牌裡提到的卡點。`;
-  return '正逆位各半，答案還沒定下來，取決於你接下來怎麼做。';
+  const n = cards.length;
+  const count = (rev, k) => (n === 1 ? `抽到${orient(rev)}` : k === n ? `${n} 張都是${orient(rev)}` : `${orient(rev)} ${k} 張、${orient(!rev)} ${n - k} 張`);
+  if (up > down) return { dir: 1, text: `整體偏向「可以」：${count(false, up)}，但還是要看每張牌提醒的條件。` };
+  if (down > up) return { dir: -1, text: `整體偏向「還不是時候」：${count(true, down)}，先處理牌裡提到的卡點，再往前走。` };
+  return { dir: 0, text: '正逆位各半，答案還沒定下來，取決於你接下來怎麼做。' };
 }
 
 function reflections(question, cards) {

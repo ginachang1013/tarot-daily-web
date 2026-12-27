@@ -6,7 +6,7 @@ import { displayDate, heading, cardNamesLine, thumbCard, isYearly, matchesSearch
 import { moonSVG, moonName, nightOf } from '../moon.js';
 import { go } from '../nav.js';
 import { LENSES, getLens, setLens, loadSystem } from '../systems.js';
-import { openPeriodSheet, yearBars, dots, summaryBox, zwMonthList, catBlocks } from './period-sheet.js';
+import { openPeriodSheet, yearBars, dots, summaryBox, zwMonthList, huaLabel, catBlocks } from './period-sheet.js';
 
 // 回到首頁時保留上次的狀態
 const ui = { mode: 'timeline', query: '', tag: null, cardID: null, calMonth: null, calYearView: false, selDay: null, calYear: null, lensYear: null };
@@ -209,7 +209,7 @@ export async function render(root) {
       lensStrip = h('div', { class: 'lens-strip' },
         h('button', { class: 'lens-main', onclick: () => openPeriodSheet(sys, main, entries) },
           h('div', { class: 'row' }, h('span', { class: 'serif t' }, main.title), h('span', { class: 'muted small' }, sys.id === 'astro' ? main.sub : main.range), h('span', { class: 'spacer' }),
-            main.level ? [dots(main.level), h('span', { class: 'small' }, main.level.name)] : main.badge ? h('span', { class: 'small' }, main.badge) : h('span', { class: 'muted small' }, sys.id === 'ziwei' ? '設定出生時間看四化' : '設定生日看等級'), h('span', { class: 'chev' }, '›'))),
+            main.level ? [dots(main.level), h('span', { class: 'small' }, main.level.name)] : main.badge ? huaLabel(main) : h('span', { class: 'muted small' }, sys.id === 'ziwei' ? '設定出生時間看四化' : '設定生日看等級'), h('span', { class: 'chev' }, '›'))),
         ...ps.filter((p) => p !== main).map((p) => h('button', { class: 'lens-sub small', onclick: () => openPeriodSheet(sys, p, entries) },
           `${p.start < m ? `月初 ${m.getMonth() + 1}/1–${new Date(p.end - 86400000).getDate()} 日` : `${p.start.getMonth() + 1}/${p.start.getDate()} 起`}屬於${p.title}（${p.range}${p.level ? '・' + p.level.name : ''}）›`)));
     }

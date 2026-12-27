@@ -99,12 +99,15 @@ export function yearBars(periods, entries, label, onPick) {
   }));
 }
 
+/** 紫微月份的兩行小標：上面白話，下面術語 */
+export const huaLabel = (p) => h('span', { class: 'hua-label' }, h('span', {}, p.plain), h('span', { class: 'muted' }, p.badge));
+
 /** 紫微：一年 12 個農曆月，每列寫起訖、流月祿忌在哪宮、那段時間的紀錄則數 */
 export function zwMonthList(periods, entries, onPick) {
   return h('div', { class: 'zw-months' }, ...periods.map((p) => {
     const n = entriesIn(entries, p).length;
-    return h('button', { onclick: () => onPick(p), 'aria-label': `${p.title}，${p.range}${p.badge ? '，' + p.badge : ''}，${n} 則紀錄` },
-      h('span', { class: 'm' }, p.short), h('span', { class: 'r' }, p.range), h('span', { class: 'b' }, p.badge || ''), h('span', { class: 'n' }, n ? `${n}則` : ''));
+    return h('button', { onclick: () => onPick(p), 'aria-label': `${p.title}，${p.range}${p.badge ? `，${p.plain}，${p.badge}` : ''}，${n} 則紀錄` },
+      h('span', { class: 'm' }, p.short), h('span', { class: 'r' }, p.range), h('span', { class: 'b' }, p.badge ? huaLabel(p) : ''), h('span', { class: 'n' }, n ? `${n}則` : ''));
   }));
 }
 

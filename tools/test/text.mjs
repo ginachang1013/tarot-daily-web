@@ -5,7 +5,7 @@ const seed = Number(process.argv[2] || 1), N = Number(process.argv[3] || 8);
 const r = rng(seed), issues = {};
 const add = (k, x) => { (issues[k] = issues[k] || []).push(x); };
 const FORBID = /晚婚|早婚|婚期|離婚|結婚年|懷孕|流產|死亡|過世|癌|絕症|體重|異性緣|被騙|第三人|由.{1,8}改成/;
-const HOLE = /\{\w+\}|undefined|NaN|\[object|null|。。|，，|：。|；。|，。|、。|：：|（）|^，|－－/;
+const HOLE = /\u0001|\{\w+\}|undefined|NaN|\[object|null|。。|，，|：。|；。|，。|、。|：：|（）|^，|－－/;
 let pages = 0;
 /** 重點框的白話不能夾術語（術語要在依據裡） */
 const TERM = /[比劫食傷財官殺印]星|正財|偏財|正官|七殺|正印|偏印|比肩|劫財|食神|傷官|喜用|忌神|流年|流月|大運|大限|天干|地支|伏吟|太歲|格局|命宮|化[祿權科忌]|四化|本命|合相|四分|對分|三分|六分|[太水金火木土][陽星]|月亮|天王|海王|冥王/;
@@ -16,7 +16,7 @@ function scan(where, lines, sum, basis) {
   for (const x of lines.filter(Boolean)) {
     if (HOLE.test(x)) add('缺字或標點', `${where}：${x.slice(0, 60)}`);
     if (FORBID.test(x)) add('不該預測', `${where}：${x.match(FORBID)[0]}・${x.slice(0, 60)}`);
-    for (const s of x.split(/(?<=[。；])/)) { const k = s.trim(); if (k.length < 16 || /^天干.{2}(（..）)?、地支本氣/.test(k)) continue; if (seen.has(k)) add('同頁重複', `${where}：${k.slice(0, 60)}`); seen.add(k); }
+    for (const s of x.split(/(?<=[。；])/)) { const k = s.trim(); if (k.length < 16 || /^[\d/–、（）逆行到年底初全 ]+(前後最明顯|靠近，但沒有完全對準)。$/.test(k) || /^天干.{2}(（..）)?、地支本氣/.test(k)) continue; if (seen.has(k)) add('同頁重複', `${where}：${k.slice(0, 60)}`); seen.add(k); }
   }
 }
 const lines = (o) => [o.summary, o.basis, ...(o.paras || []), ...(o.cats || []).flatMap((c) => [...c.paras, c.single, c.partner]), o.flat, ...(o.tail || []), ...(o.events || [])];
@@ -36,6 +36,12 @@ for (let i = 0; i < N; i++) {
         if (d.items.length && Math.abs(d.items.reduce((a, x) => a + x.pts, 0) - d.score) > 0.25) add('明細加起來不等於分數', `${id} ${tag} ${d.title}`);
       }
       if (Y.items.length && Math.abs(Y.items.reduce((a, x) => a + x.pts, 0) - Y.score) > 0.25) add('明細加起來不等於分數', `${id} ${tag} ${y}`);
+      // 流月說「解讀在流年」的相位，流年頁一定要有；計分明細裡的相位也要全部寫到
+      if (id === 'astro') {
+        const body = Y.cats.flatMap((c) => c.paras).join('\n');
+        for (const it of Y.items.slice(0, -1)) if (!body.includes(`${it.label}：`)) add('流年漏寫相位', `${tag} ${y} ${it.label}`);
+        for (const p of Y.periods) for (const x of s.detail(p).tail || []) { const m = x.match(/^從前幾個月延續的背景：(.+?)。/); for (const lab of m ? m[1].split('、') : []) if (!body.includes(`${lab}：`)) add('流年漏寫相位', `${tag} ${p.title} ${lab}`); }
+      }
       if (id === 'astro') for (const x of lines(Y)) if (/都在容許度內/.test(x || '')) add('整年容許度', tag);
       if (id === 'bazi') { const w = Y.cats.flatMap((c) => c.paras).join(''); if (/格局比較能發揮/.test(w) && !/怕見的十神/.test(w) && Y.level.dots <= 2 && !/方向是對的/.test(w)) add('等級和格局的句子沒接上', `${tag} ${y}`); }
       if (Y.level && ((Y.level.dots >= 4 && !/比較順的是/.test(Y.summary) && !/平穩/.test(Y.summary)) || (Y.level.dots <= 2 && !/要留意的是|壓力在|費力/.test(Y.summary)))) add('等級和重點對不上', `${id} ${tag} ${y}`);
@@ -69,6 +75,6 @@ for (let i = 0; i < N; i++) {
     for (const x of s.rules) if (HOLE.test(x)) add('缺字或標點', x.slice(0, 50));
   }
 }
-for (const k of ['缺字或標點', '不該預測', '同頁重複', '重點夾術語', '重點缺依據', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '換運日期', '頁面沒有內容'])
+for (const k of ['缺字或標點', '不該預測', '同頁重複', '重點夾術語', '重點缺依據', '流年漏寫相位', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '換運日期', '頁面沒有內容'])
   check(`${k}（第 ${seed} 組，${pages} 頁）`, !issues[k], issues[k] ? `${issues[k].length} 個，例如 ${[...new Set(issues[k])].slice(0, 4).join('；')}` : '');
 done();
