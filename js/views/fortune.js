@@ -226,7 +226,7 @@ function gejuParas(c, t) {
   const lst = (a) => a.join('、');
   if (G.base.god === '劫財') out.push(fillT(F.ren, { name: G.name }));
   else if (G.kind === 'lu') out.push(G.use ? fillT(F.luUse.some, { use: G.use, po: G.po.length ? lst(G.po) : '把它剋掉的十神' }) : F.luUse.none);
-  else out.push(fillT(F.kind[G.kind], { god: G.base.god, xiang: lst(G.xiang), po: lst(G.po) }));
+  else out.push(fillT(G.base.god === '偏印' && G.kind === 'shun' ? F.kind.yin : F.kind[G.kind], { god: G.base.god, xiang: lst(G.xiang), po: lst(G.po) }));
   const okT = G.ok.map((x) => F.okExpl[x] || x), badT = G.bad.map((x) => F.badExpl[x] || x);
   let st = '';
   if (okT.length) st += `你的命盤${okT.join('；')}。`;
@@ -253,7 +253,7 @@ function congHuaLine(c) {
   if (c.special) return `日主${c.dm}沒有符合化格的條件，所以看從格，不照身強身弱看喜忌。`;
   const he = c.pillars.filter((p) => p.key === 'month' || p.key === 'time').find((p) => GANHE5.some((x) => x.includes(p.gan) && x.includes(c.dm) && p.gan !== c.dm));
   const hua = he ? `日主${c.dm}和${he.key === 'month' ? '月干' : '時干'}${he.gan}五合，但沒有達到化格的其他條件（化出的五行要當令、日主沒有根），所以不算化格。` : '';
-  return `${hua || `日主${c.dm}沒有跟月干、時干五合，所以不是化格；`}日主${c.strength === 'weak' ? '雖然偏弱，但' : ''}沒有弱到要「從」別人，也沒有強到整盤都是幫身的字，所以不是從格，喜忌照身強身弱看${c.tiaohou ? '，再加上調候' : ''}。`;
+  return `${hua || `日主${c.dm}沒有跟月干、時干五合，所以不是化格；`}日主${c.strength === 'weak' ? '雖然偏弱，但' : ''}沒有弱到要「從」別人，也沒有強到整盤都是幫身的字，所以不是從格，喜忌${c.strength === 'balanced' ? '照格局看' : '照身強身弱看'}${c.tiaohou ? '，再加上調候' : ''}。`;
 }
 
 /** 八字名詞說明：一般解釋，加上這張命盤的情況 */
@@ -278,7 +278,7 @@ function baziGlossary(c, t) {
     tougan: (() => { const ga = c.gejuA, mz = c.pillars[1].zhi; const tou = ga.how === 'tou0' || ga.how === 'touOther'; return `你的月令${mz}藏${HIDE[mz].join('、')}，${tou ? `${ga.base.gan}透出在${POS_NAME[ga.base.at?.key] || '天干'}，用它取格` : ga.how === 'lu' ? `本氣${HIDE[mz][0]}跟日主同五行，直接取${ga.name}` : '沒有透出天干，用本氣取格'}，所以是${ga.name}${c.special ? `；不過整張命盤符合${c.geju}的條件，喜忌照${c.geju}看` : ''}。`; })(),
     chengpo: `你的${c.gejuA.name}${({ cheng: '成格', save: '破格但有救應', po: '破格', plain: '沒有明顯的成格或破格條件' })[c.gejuA.status]}${(() => { const ga = c.gejuA; const r = ga.status === 'po' ? ga.bad : ga.status === 'save' ? ga.save.map((x) => `${x[0]}，有${x[1]}救`) : ga.status === 'cheng' ? ga.ok : []; return r.length ? `：${r.join('；')}` : ''; })()}。`,
     xiangshen: `你的${c.gejuA.name}是${({ shun: '順用', ni: '逆用', lu: '建祿、月刃類' })[c.gejuA.kind]}的格${c.gejuA.xiang?.length ? `，相神是${c.gejuA.xiang.join('、')}` : ''}。`,
-    cong: c.special && c.special.kind !== 'hua' ? `你的命盤是${c.geju}。` : '你的命盤不是從格，喜忌照身強身弱看。',
+    cong: c.special && c.special.kind !== 'hua' ? `你的命盤是${c.geju}。` : `你的命盤不是從格，喜忌${c.strength === 'balanced' ? '照格局看' : '照身強身弱看'}。`,
     hua: c.special?.kind === 'hua' ? `你的命盤是${c.geju}。` : '你的命盤不是化格。',
     sanhe: (() => { const r = natalRelations(c).filter((x) => x.kind === 'sanhe' || x.kind === 'banhe'); return r.length ? `你的命盤有${r.map((x) => `${x.ps.map((p) => p.zhi).join('')}${x.kind === 'sanhe' ? '三合' : '半合'}${x.el}`).join('、')}。` : '你的命盤四柱之間沒有三合或半合。'; })(),
     xinghai: (() => { const r = natalRelations(c).filter((x) => x.kind === 'xing' || x.kind === 'hai'); return r.length ? `你的命盤有${r.map((x) => `${x.a.zhi}${x.b.zhi}${x.kind === 'xing' ? '相刑' : '相害'}`).join('、')}。` : '你的命盤四柱之間沒有刑、害。'; })(),
@@ -709,7 +709,7 @@ function baziNatal(c, t, sys) {
   const order = [...c.fav, ...c.unfav, ...['印', '比劫', '食傷', '財', '官殺'].filter((g) => !c.fav.includes(g) && !c.unfav.includes(g))];
   const J = { fav: '喜用', unfav: '忌神', mid: '不算喜忌' };
   const intro = favIntro(c, pt);
-  out.push(...block(`${c.special ? c.special.name : STRENGTH[c.strength]}和喜用忌神`,
+  out.push(...block(`${c.special ? c.special.name : STRENGTH[c.strength]}、喜用和忌神`,
     c.special ? para(intro.join('')) : para(`幫日主的字（比劫、印）佔 ${Math.round(c.ratio * 100)}%，屬於${STRENGTH[c.strength]}。${intro[0].replace(/^你(身弱|身強)，/, '').replace(/^你的命盤中和，/, '')}`),
     !c.special && intro[1] ? para(intro[1]) : null,
     c.edge ? para(edgeText(c, pt)) : null,
