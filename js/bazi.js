@@ -126,7 +126,7 @@ export function natalChart(lib, birth) {
   }
   const ratio = support / total;
   // 五行裡生扶日主的佔兩種，平均就是四成左右；界線用古書命例的身強、身弱來定
-  const strength = ratio >= 0.48 ? 'strong' : ratio <= 0.38 ? 'weak' : 'balanced';
+  const strength = ratio >= STRONG_AT ? 'strong' : ratio <= WEAK_AT ? 'weak' : 'balanced';
   // 大運：要性別才能決定順逆
   let dayun = null;
   if (birth.gender === '男' || birth.gender === '女') {
@@ -144,6 +144,8 @@ export function natalChart(lib, birth) {
   // 格局：月令藏干透干取格，再看成格、破格和救應
   chart.gejuA = gejuAnalysis(chart);
   Object.assign(chart, decideFav({ pillars, dm, dist, ratio, strength, geju: chart.gejuA }));
+  chart.edge = edgeOf(chart, { pillars, dm, dist, ratio });
+  chart.extreme = extremeOf(chart);
   chart.geju = chart.special ? chart.special.name : chart.gejuA.name;
   chart.gejuGod = chart.gejuA.base.god;
   return chart;
@@ -230,22 +232,48 @@ function gejuFav(ga) {
 const POS_NAME = { year: '年支', month: '月支', day: '日支', time: '時支' };
 
 const r1 = (n) => Math.round(n * 10) / 10 || 0;
-/** 某個十神對命盤的好壞：喜用 1、忌神 −1、不算喜忌 0。格局成立時，相神就算是忌神也只扣一半（它同時在幫格局） */
-function godValue(chart, god) {
-  const g = GROUP[god];
-  if (chart.fav.includes(g)) return 1;
+/** 某個十神對命盤的好壞：喜用 1、忌神 −1、不算喜忌 0。格局成立時，相神就算是忌神也只扣一半（它同時在幫格局）。
+ *  命盤靠近身強身弱的界線時，界線兩邊看法不同的十神再打折（見 edgeOf）；raw = 不打折，用來判斷喜忌的名稱 */
+function godValue(chart, god, raw) {
+  const g = GROUP[god], k = raw ? 1 : godFactor(chart, g);
+  if (chart.fav.includes(g)) return k;
   if (!chart.unfav.includes(g)) return 0;
-  return isXiang(chart, god) ? -0.5 : -1;
+  return (isXiang(chart, god) ? -0.5 : -1) * k;
+}
+export const godFactor = (chart, g) => (chart.edge?.groups.includes(g) ? chart.edge.factor : 1);
+/** 身強身弱是連續的比例，界線上下差一點，喜忌就可能相反。所以離界線 EDGE 以內時，
+ *  換到另一邊會改變好壞的十神只算一部分：剛好在界線上算 EDGE_MIN，離開 EDGE 以上算全部 */
+const WEAK_AT = 0.38, STRONG_AT = 0.48, EDGE = 0.03, EDGE_MIN = 0.25;
+function edgeOf(chart, parts) {
+  if (chart.special) return null;
+  const { ratio, strength } = chart;
+  const at = Math.abs(ratio - WEAK_AT) <= Math.abs(ratio - STRONG_AT) ? WEAK_AT : STRONG_AT;
+  const dist = Math.abs(ratio - at);
+  if (dist >= EDGE) return null;
+  const other = strength === 'balanced' ? (at === WEAK_AT ? 'weak' : 'strong') : 'balanced';
+  const o = decideFav({ ...parts, strength: other, geju: gejuAnalysis({ ...chart, strength: other }) });
+  const side = (x, g) => (x.fav.includes(g) ? 1 : x.unfav.includes(g) ? -1 : 0);
+  const groups = GROUPS.filter((g) => side(chart, g) !== 0 && side(chart, g) !== side(o, g));
+  if (!groups.length) return null;
+  return { at, other, groups, factor: Math.round((EDGE_MIN + (1 - EDGE_MIN) * (dist / EDGE)) * 10) / 10 };
+}
+/** 一面倒的命盤：日主幾乎沒有根、又不合從格條件，或強到底、財官沒有根。《子平真詮評註》照扶抑看，任鐵樵註的《滴天髓》主張順勢，喜忌會相反 */
+function extremeOf(chart) {
+  if (chart.special) return null;
+  const root = (group, maxIdx) => { const el = groupElement(chart.dm, group); return chart.pillars.reduce((s, p) => s + HIDE[p.zhi].reduce((x, g, i) => x + (i < maxIdx && element(g) === el ? HIDE_W[HIDE[p.zhi].length][i] : 0), 0), 0); };
+  if (chart.ratio <= 0.25 && !root('比劫', 2) && !root('印', 1)) return 'weak';
+  if (chart.ratio >= 0.7 && root('官殺', 3) < 0.35 && root('財', 3) < 0.7) return 'strong';
+  return null;
 }
 /** 是不是格局的相神（從格、化格不看；格局破了又沒有救應時相神發揮不了，也不算） */
 export const isXiang = (chart, god) => !chart.special && chart.gejuA.status !== 'po' && chart.gejuA.xiang.some((x) => x === god || x === GROUP[god]);
 /** 一個地支對命盤的好壞（−1 到 1）：藏干依份量加總 */
-export function zhiValue(chart, zhi) {
+export function zhiValue(chart, zhi, raw) {
   const w = HIDE_W[HIDE[zhi].length];
-  return r1(HIDE[zhi].reduce((s, g, i) => s + w[i] * godValue(chart, tenGod(chart.dm, g)), 0));
+  return r1(HIDE[zhi].reduce((s, g, i) => s + w[i] * godValue(chart, tenGod(chart.dm, g), raw), 0));
 }
 /** 這個地支整體算喜用、忌神，還是差不多抵消 */
-export const zhiJudge = (chart, zhi) => { const v = zhiValue(chart, zhi); return v >= 0.3 ? 'fav' : v <= -0.3 ? 'unfav' : 'mid'; };
+export const zhiJudge = (chart, zhi) => { const v = zhiValue(chart, zhi, true); return v >= 0.3 ? 'fav' : v <= -0.3 ? 'unfav' : 'mid'; };
 
 /**
  * 一組干支（流年或流月）對命盤的分數與明細。
@@ -258,7 +286,7 @@ export function scorePillar(chart, gz) {
   const items = [];
   const judge = (god) => (chart.fav.includes(GROUP[god]) ? 'fav' : chart.unfav.includes(GROUP[god]) ? 'unfav' : 'mid');
   const stemGod = tenGod(chart.dm, gan);
-  items.push({ kind: 'stem', label: `天干 ${gan}：${stemGod}`, god: stemGod, judge: judge(stemGod), xiang: judge(stemGod) === 'unfav' && isXiang(chart, stemGod), pts: 2 * godValue(chart, stemGod) });
+  items.push({ kind: 'stem', label: `天干 ${gan}：${stemGod}`, god: stemGod, judge: judge(stemGod), xiang: judge(stemGod) === 'unfav' && isXiang(chart, stemGod), edge: godFactor(chart, GROUP[stemGod]), pts: r1(2 * godValue(chart, stemGod)) });
   const branchGod = tenGod(chart.dm, HIDE[zhi][0]);
   items.push({ kind: 'branch', label: `地支 ${zhi}（藏 ${HIDE[zhi].map((g) => `${g}${tenGod(chart.dm, g)}`).join('、')}）`, god: branchGod, judge: judge(branchGod), pts: zhiValue(chart, zhi) });
   const byZhi = new Map();
@@ -277,7 +305,7 @@ export function scorePillar(chart, gz) {
     const g = groupOfEl(chart.dm, EL.indexOf(r.el));
     const j = chart.fav.includes(g) ? 'fav' : chart.unfav.includes(g) ? 'unfav' : 'mid';
     const w = r.kind === 'sanhe' ? 1 : 0.5;
-    items.push({ kind: r.kind, label: `${zhi}${r.ps.map((p) => p.zhi).join('')}${r.kind === 'sanhe' ? '三合' : '半合'}${r.el}（${g}）`, judge: j, pts: j === 'fav' ? w : j === 'unfav' ? -w : 0 });
+    items.push({ kind: r.kind, label: `${zhi}${r.ps.map((p) => p.zhi).join('')}${r.kind === 'sanhe' ? '三合' : '半合'}${r.el}（${g}）`, judge: j, edge: godFactor(chart, g), pts: r1((j === 'fav' ? w : j === 'unfav' ? -w : 0) * godFactor(chart, g)) });
   }
   const score = r1(items.reduce((s, i) => s + i.pts, 0));
   return { gz, gan, zhi, stemGod, branchGod, items, score, level: levelOf(score) };
@@ -417,6 +445,11 @@ export function favIntro(c, t) {
   } else out.push(t.favSummary[c.strength]);
   if (th && c.strength !== 'balanced') out.push(fillT(th.agree ? t.tiao.agree : t.tiao[th.season], { mz, g: th.group, el: th.el, feel: SEASON_FEEL[th.season] }));
   return out;
+}
+/** 命盤靠近身強身弱界線時的說明 */
+export function edgeText(c, t) {
+  const N = { strong: '身強', weak: '身弱', balanced: '中和' };
+  return fillT(t.edge, { a: N[c.strength], b: N[c.edge.other], at: Math.round(c.edge.at * 100), g: c.edge.groups.join('、'), n: String(Math.round(c.edge.factor * 100) / 10) });
 }
 /** 對這張命盤是喜用、忌神或都不是 */
 export const judgeOf = (chart, god) => (chart.fav.includes(GROUP[god]) ? 'fav' : chart.unfav.includes(GROUP[god]) ? 'unfav' : 'mid');

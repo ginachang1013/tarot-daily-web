@@ -5,7 +5,7 @@
 import { allEntries } from '../db.js';
 import { h, fill, openSheet, confirmSheet, toast, ymd } from '../util.js';
 import { getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSystem, setHouseSystem, zwHuaParas } from '../systems.js';
-import { element, zhiElement, wangShuai, godWeights, GROUP, groupElement, judgeOf, dayunAt, HIDE, whyText, favIntro, natalRelations, shenshaZhi, tenGod as tenGodRaw } from '../bazi.js';
+import { element, zhiElement, wangShuai, godWeights, GROUP, groupElement, judgeOf, dayunAt, HIDE, whyText, favIntro, edgeText, natalRelations, shenshaZhi, tenGod as tenGodRaw } from '../bazi.js';
 import { signName, degMin, HOUSE_SYSTEMS, SIGNS, signOf, ZH, natalSummary, orbText, ELEMENTS, MODES, elementOf } from '../astro.js';
 import { PLACES } from '../places.js';
 import { dots, yearBars, periodBody, summaryBox, zwMonthList, catBlocks, scoreBars, lifeBars } from './period-sheet.js';
@@ -712,6 +712,8 @@ function baziNatal(c, t, sys) {
   out.push(...block(`${c.special ? c.special.name : STRENGTH[c.strength]}和喜用忌神`,
     c.special ? para(intro.join('')) : para(`幫日主的字（比劫、印）佔 ${Math.round(c.ratio * 100)}%，屬於${STRENGTH[c.strength]}。${intro[0].replace(/^你(身弱|身強)，/, '').replace(/^你的命盤中和，/, '')}`),
     !c.special && intro[1] ? para(intro[1]) : null,
+    c.edge ? para(edgeText(c, pt)) : null,
+    c.extreme ? para(pt.extreme[c.extreme]) : null,
     ...order.map((g) => {
       const j = c.fav.includes(g) ? 'fav' : c.unfav.includes(g) ? 'unfav' : 'mid';
       return item(h('div', { class: 'row', style: { gap: '6px' } }, head(`${g}（${groupElement(c.dm, g)}）`), h('span', { class: 'chip ' + (j === 'fav' ? 'fav' : j === 'unfav' ? 'unfav' : '') }, J[j])),

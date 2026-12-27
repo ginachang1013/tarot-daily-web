@@ -32,6 +32,7 @@ for (let i = 0; i < N; i++) {
       }
       if (Y.items.length && Math.abs(Y.items.reduce((a, x) => a + x.pts, 0) - Y.score) > 0.25) add('明細加起來不等於分數', `${id} ${tag} ${y}`);
       if (id === 'astro') for (const x of lines(Y)) if (/都在容許度內/.test(x || '')) add('整年容許度', tag);
+      if (id === 'bazi') { const w = Y.cats.flatMap((c) => c.paras).join(''); if (/格局比較能發揮/.test(w) && !/怕見的十神/.test(w) && Y.level.dots <= 2 && !/方向是對的/.test(w)) add('等級和格局的句子沒接上', `${tag} ${y}`); }
       if (Y.level && ((Y.level.dots >= 4 && !/比較順的是/.test(Y.summary) && !/平穩/.test(Y.summary)) || (Y.level.dots <= 2 && !/要留意的是|壓力在|費力/.test(Y.summary)))) add('等級和重點對不上', `${id} ${tag} ${y}`);
     }
     if (id === 'bazi' && s.decades()) for (const d of s.decades()) {
@@ -55,6 +56,6 @@ for (let i = 0; i < N; i++) {
     for (const x of s.rules) if (HOLE.test(x)) add('缺字或標點', x.slice(0, 50));
   }
 }
-for (const k of ['缺字或標點', '不該預測', '同頁重複', '明細加起來不等於分數', '整年容許度', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '頁面沒有內容'])
+for (const k of ['缺字或標點', '不該預測', '同頁重複', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '頁面沒有內容'])
   check(`${k}（第 ${seed} 組，${pages} 頁）`, !issues[k], issues[k] ? `${issues[k].length} 個，例如 ${[...new Set(issues[k])].slice(0, 4).join('；')}` : '');
 done();
