@@ -75,6 +75,7 @@
 
 ```bash
 python3 -m http.server 8000   # 然後開 http://localhost:8000
+node tools/test/run.mjs      # 運勢的固定檢查：排盤、書上命例、分布、文字和一致性，全部通過才上線（Node 22.15 以上）
 python3 tools/make-sw.py      # 改了任何檔案後重新產生 sw.js（離線快取清單與版本）
 ```
 

@@ -1,6 +1,8 @@
 // 八字流月：用 lunar-javascript（6tail，MIT）排四柱、算流年流月干支，
 // 再用固定的參考規則（十神喜忌＋地支沖合）給分。規則是簡化版的扶抑法，不是準確預測。
 
+import { birthMoment, at8, clockNote } from './places.js';
+
 export const GANS = '甲乙丙丁戊己庚辛壬癸';
 export const ZHIS = '子丑寅卯辰巳午未申酉戌亥';
 const EL = ['木', '火', '土', '金', '水'];
@@ -79,26 +81,29 @@ const split = (gz) => ({ gan: gz[0], zhi: gz[1] });
  * 沒有時間：只排年月日三柱，用中午排；出生當天剛好交節氣（或立春）時標出來。
  */
 export function natalChart(lib, birth) {
-  const [y, m, d] = birth.date.split('-').map(Number);
   const hasTime = !!birth.time;
-  const [hh, mi] = hasTime ? birth.time.split(':').map(Number) : [12, 0];
-  const ec = lib.Solar.fromYmdHms(y, m, d, hh, mi, 0).getLunar().getEightChar();
+  const ecOf = (p) => lib.Solar.fromYmdHms(p.y, p.m, p.d, p.hh, p.mi, 0).getLunar().getEightChar();
+  // 年柱、月柱看節氣：節氣資料是東八區時間，所以用出生的實際時刻換成東八區來比；日柱、時柱看當地標準時間
+  const born = birthMoment(birth);
+  const ecT = ecOf(at8(born.utc)), ec = ecOf(born.std);
   const pillars = [
-    { key: 'year', name: '年柱', ...split(ec.getYear()) },
-    { key: 'month', name: '月柱', ...split(ec.getMonth()) },
+    { key: 'year', name: '年柱', ...split(ecT.getYear()) },
+    { key: 'month', name: '月柱', ...split(ecT.getMonth()) },
     { key: 'day', name: '日柱', ...split(ec.getDay()) },
   ];
   if (hasTime) pillars.push({ key: 'time', name: '時柱', ...split(ec.getTime()) });
   const notes = [];
   if (!hasTime) {
-    const at = (h, mm) => lib.Solar.fromYmdHms(y, m, d, h, mm, 0).getLunar().getEightChar();
+    const at = (h, mm) => ecOf(at8(birthMoment(birth, h, mm).utc));
     const a = at(0, 0), b = at(23, 59);
     if (a.getMonth() !== b.getMonth() || a.getYear() !== b.getYear()) {
-      notes.push(`出生當天剛好交節氣，月柱${a.getYear() !== b.getYear() ? '和年柱' : ''}要看出生時間：這裡用中午排成「${ec.getMonth()}月」。知道時間的話補上會比較準。`);
+      notes.push(`出生當天剛好交節氣，月柱${a.getYear() !== b.getYear() ? '和年柱' : ''}要看出生時間：這裡用中午排成「${ecT.getMonth()}月」。知道時間的話補上會比較準。`);
     }
-  } else if (hh === 23) {
+  } else if (born.std.hh === 23) {
     notes.push('23 點後出生：各派對日柱要不要算到隔天看法不同，這裡日柱算當天。');
   }
+  const cn = clockNote(birth);
+  if (cn) notes.push(cn);
   const dm = pillars[2].gan;
   for (const p of pillars) {
     p.ganGod = p.key === 'day' ? '日主' : tenGod(dm, p.gan);
@@ -120,13 +125,12 @@ export function natalChart(lib, birth) {
     });
   }
   const ratio = support / total;
-  const strength = ratio >= 0.55 ? 'strong' : ratio <= 0.45 ? 'weak' : 'balanced';
-  const pick = decideFav({ pillars, dm, dist, ratio, strength });
-  const { fav, unfav, special, tiaohou } = pick;
+  // 五行裡生扶日主的佔兩種，平均就是四成左右；界線用古書命例的身強、身弱來定
+  const strength = ratio >= 0.48 ? 'strong' : ratio <= 0.38 ? 'weak' : 'balanced';
   // 大運：要性別才能決定順逆
   let dayun = null;
   if (birth.gender === '男' || birth.gender === '女') {
-    const yun = ec.getYun(birth.gender === '男' ? 1 : 0);
+    const yun = ecT.getYun(birth.gender === '男' ? 1 : 0);
     const ss = yun.getStartSolar();
     dayun = {
       forward: yun.isForward(), startMonth: ss.getMonth(), startDay: ss.getDay(),
@@ -136,10 +140,11 @@ export function natalChart(lib, birth) {
       }),
     };
   }
-  const chart = { birth, hasTime, pillars, dm, dmElement: element(dm), dist: dist.map((v, i) => ({ el: EL[i], v: Math.round(v * 10) / 10 })), ratio, strength, fav, unfav, special, tiaohou, notes, dayun };
+  const chart = { birth, hasTime, pillars, dm, dmElement: element(dm), dist: dist.map((v, i) => ({ el: EL[i], v: Math.round(v * 10) / 10 })), ratio, strength, notes, dayun };
   // 格局：月令藏干透干取格，再看成格、破格和救應
   chart.gejuA = gejuAnalysis(chart);
-  chart.geju = special ? special.name : chart.gejuA.name;
+  Object.assign(chart, decideFav({ pillars, dm, dist, ratio, strength, geju: chart.gejuA }));
+  chart.geju = chart.special ? chart.special.name : chart.gejuA.name;
   chart.gejuGod = chart.gejuA.base.god;
   return chart;
 }
@@ -152,17 +157,19 @@ const huaOf = (a, b) => HUA[a + b] ?? HUA[b + a];
 
 /**
  * 決定喜用忌神，依序看：
- * 1. 化氣格（《子平真詮》《三命通會》的條件）：日干和月干或時干五合，只合一個；化出的五行是月令本氣（化神當令）；
- *    其他天干沒有剋化神的；日干在地支藏干裡完全沒有同五行（無根）。喜化神和生化神的五行，忌剋化神的五行。
- * 2. 從格（《滴天髓》從象）：幫身比例 15% 以下、日干無根、其他天干沒有比劫和印 → 從弱，跟從最旺的一組；
- *    幫身比例 85% 以上、天干沒有官殺、官殺份量不到 0.3 → 從強，喜印比劫，忌財官殺。
- * 3. 一般命盤用扶抑（身強身弱），再看調候（《窮通寶鑑》）：生在子、丑月（大雪到立春）命盤偏寒需要火，
- *    生在午、未月（芒種到立秋）偏熱需要水；命盤裡這個五行不到 1 份時，它所屬的十神算喜用。
+ * 1. 化氣格（《子平真詮》《滴天髓》的條件）：日干和月干或時干五合，只合一個；化出的五行是月令本氣（化神當令）；
+ *    其他天干沒有剋化神的；日干在地支的本氣、中氣都沒有根（只剩餘氣不算有根）。喜化神和生化神的五行，忌剋化神的五行。
+ * 2. 從格（《滴天髓》從象）：日干在地支的本氣、中氣都沒有根，印在地支也沒有力（天干的比劫、印沒有根就幫不上忙）；
+ *    月令就是最旺的那一組（食傷、財、官殺），它佔三組的一半以上，而且沒有另一股力量跟它相剋 → 從弱。
+ *    月令是比劫或印，幫身比例 75% 以上（天干透食傷時要 80%），天干沒有財和官殺，地支的官殺不到 0.3 → 從強，喜印比劫，忌財官殺。
+ * 3. 一般命盤用扶抑（身強身弱）；中和的命盤用格局：喜相神、忌破格的十神。最後看調候（《窮通寶鑑》）：
+ *    生在子、丑月（大雪到立春）命盤偏寒需要火，生在午、未月（芒種到立秋）偏熱需要水；命盤裡這個五行不到 1 份時，它所屬的十神算喜用。
  */
-function decideFav({ pillars, dm, dist, ratio, strength }) {
+function decideFav({ pillars, dm, dist, ratio, strength, geju }) {
   const dmEl = ganEl(dm);
   const others = pillars.filter((p) => p.key !== 'day');
-  const rooted = pillars.some((p) => HIDE[p.zhi].some((g) => ganEl(g) === dmEl));
+  const inZhi = (el, maxIdx) => pillars.reduce((sum, p) => sum + HIDE[p.zhi].reduce((x, g, i) => x + (i < maxIdx && ganEl(g) === el ? HIDE_W[HIDE[p.zhi].length][i] : 0), 0), 0);
+  const rooted = inZhi(dmEl, 2) > 0;
   const monthEl = ganEl(HIDE[pillars[1].zhi][0]);
   const els = (gs) => gs.map((g) => EL[g]);
   // 1. 化氣格
@@ -182,20 +189,26 @@ function decideFav({ pillars, dm, dist, ratio, strength }) {
   }
   // 2. 從格
   const stemGroups = others.map((p) => GROUP[tenGod(dm, p.gan)]);
-  if (ratio <= 0.15 && !rooted && !stemGroups.some((g) => g === '比劫' || g === '印')) {
-    const w = { 食傷: 0, 財: 0, 官殺: 0 };
-    for (const [i, v] of dist.entries()) { const g = groupOfEl(dm, i); if (g in w) w[g] += v; }
-    const top = Object.keys(w).sort((a, b) => w[b] - w[a])[0];
-    const C = { 食傷: ['從兒格', ['食傷', '財'], ['印', '官殺']], 財: ['從財格', ['財', '食傷', '官殺'], ['比劫', '印']], 官殺: ['從殺格', ['官殺', '財'], ['食傷', '比劫', '印']] }[top];
-    return { fav: C[1], unfav: C[2], tiaohou: null, special: { kind: 'congWeak', name: C[0], top } };
+  const monthGroup = groupOfEl(dm, monthEl);
+  const w = { 食傷: 0, 財: 0, 官殺: 0 };
+  for (const [i, v] of dist.entries()) { const g = groupOfEl(dm, i); if (g in w) w[g] += v; }
+  const yinEl = (dmEl + 4) % 5;
+  const yinMain = pillars.some((p) => ganEl(HIDE[p.zhi][0]) === yinEl);
+  if (!rooted && !yinMain && inZhi(yinEl, 3) <= 0.35 && w[monthGroup] >= (w.食傷 + w.財 + w.官殺) / 2) {
+    const clash = { 食傷: w.官殺, 財: 0, 官殺: w.食傷 }[monthGroup];
+    if (clash <= w[monthGroup] * 0.3) {
+      const C = { 食傷: ['從兒格', ['食傷', '財'], ['印', '官殺']], 財: ['從財格', ['財', '食傷', '官殺'], ['比劫', '印']], 官殺: ['從殺格', ['官殺', '財'], ['食傷', '比劫', '印']] }[monthGroup];
+      return { fav: C[1], unfav: C[2], tiaohou: null, special: { kind: 'congWeak', name: C[0], top: monthGroup } };
+    }
   }
-  const gW = dist[(dmEl + 3) % 5];
-  if (ratio >= 0.85 && !stemGroups.includes('官殺') && gW < 0.3) {
+  const outlet = stemGroups.includes('食傷'); // 天干透食傷就有洩秀的出口，要更一面倒才算從強
+  if (ratio >= (outlet ? 0.8 : 0.75) && (monthGroup === '比劫' || monthGroup === '印') && !stemGroups.includes('財') && !stemGroups.includes('官殺') && w.官殺 < 0.3) {
     return { fav: ['印', '比劫'], unfav: ['財', '官殺'], tiaohou: null, special: { kind: 'congStrong', name: '從強格' } };
   }
-  // 3. 扶抑＋調候
-  let fav = strength === 'strong' ? ['食傷', '財', '官殺'] : strength === 'weak' ? ['印', '比劫'] : [];
-  let unfav = strength === 'strong' ? ['比劫', '印'] : strength === 'weak' ? ['食傷', '財', '官殺'] : [];
+  // 3. 扶抑；中和用格局
+  let fav, unfav;
+  if (strength === 'balanced') ({ fav, unfav } = gejuFav(geju));
+  else [fav, unfav] = strength === 'strong' ? [['食傷', '財', '官殺'], ['比劫', '印']] : [['印', '比劫'], ['食傷', '財', '官殺']];
   let tiaohou = null;
   const mz = pillars[1].zhi;
   const need = '子丑'.includes(mz) ? 1 : '午未'.includes(mz) ? 4 : null; // 火 or 水
@@ -206,28 +219,59 @@ function decideFav({ pillars, dm, dist, ratio, strength }) {
   }
   return { fav, unfav, special: null, tiaohou };
 }
+/** 中和的命盤照格局定喜忌：相神那一組是喜用，會破格的那一組是忌神；格局本身那一組不算喜忌 */
+function gejuFav(ga) {
+  const own = GROUP[ga.base.god], grp = (x) => GROUP[x] || x;
+  const fav = [...new Set(ga.xiang.map(grp))].filter((g) => g !== own || ga.kind === 'lu');
+  const unfav = [...new Set([...ga.po.map(grp), ...(ga.kind === 'lu' ? ['比劫'] : [])])].filter((g) => !fav.includes(g) && (g !== own || ga.kind === 'lu'));
+  return { fav, unfav };
+}
 
 const POS_NAME = { year: '年支', month: '月支', day: '日支', time: '時支' };
-const CHONG_PTS = { year: -1, month: -1, day: -2, time: -1 };
-const HE_PTS = { year: 0.5, month: 0.5, day: 1, time: 0.5 };
 
-/** 一組干支（流年或流月）對命盤的分數與明細 */
+const r1 = (n) => Math.round(n * 10) / 10 || 0;
+/** 某個十神對命盤的好壞：喜用 1、忌神 −1、不算喜忌 0。格局成立時，相神就算是忌神也只扣一半（它同時在幫格局） */
+function godValue(chart, god) {
+  const g = GROUP[god];
+  if (chart.fav.includes(g)) return 1;
+  if (!chart.unfav.includes(g)) return 0;
+  return isXiang(chart, god) ? -0.5 : -1;
+}
+/** 是不是格局的相神（從格、化格不看；格局破了又沒有救應時相神發揮不了，也不算） */
+export const isXiang = (chart, god) => !chart.special && chart.gejuA.status !== 'po' && chart.gejuA.xiang.some((x) => x === god || x === GROUP[god]);
+/** 一個地支對命盤的好壞（−1 到 1）：藏干依份量加總 */
+export function zhiValue(chart, zhi) {
+  const w = HIDE_W[HIDE[zhi].length];
+  return r1(HIDE[zhi].reduce((s, g, i) => s + w[i] * godValue(chart, tenGod(chart.dm, g)), 0));
+}
+/** 這個地支整體算喜用、忌神，還是差不多抵消 */
+export const zhiJudge = (chart, zhi) => { const v = zhiValue(chart, zhi); return v >= 0.3 ? 'fav' : v <= -0.3 ? 'unfav' : 'mid'; };
+
+/**
+ * 一組干支（流年或流月）對命盤的分數與明細。
+ * 天干：喜 +2、忌 −2。地支：藏干依份量計，最多 ±1。
+ * 沖：看被沖的地支對你是好是壞，沖到喜用扣最多，沖到忌神反而加一點；六合：合住忌神加分，合住喜用不加不減。
+ * 命盤裡同一個地支出現兩次，沖合刑害只算一次（取份量重的那一柱）。
+ */
 export function scorePillar(chart, gz) {
   const { gan, zhi } = split(gz);
   const items = [];
   const judge = (god) => (chart.fav.includes(GROUP[god]) ? 'fav' : chart.unfav.includes(GROUP[god]) ? 'unfav' : 'mid');
   const stemGod = tenGod(chart.dm, gan);
-  const sj = judge(stemGod);
-  items.push({ kind: 'stem', label: `天干 ${gan}：${stemGod}`, god: stemGod, judge: sj, pts: sj === 'fav' ? 2 : sj === 'unfav' ? -2 : 0 });
-  const main = HIDE[zhi][0];
-  const branchGod = tenGod(chart.dm, main);
-  const bj = judge(branchGod);
-  items.push({ kind: 'branch', label: `地支 ${zhi}（本氣 ${main}）：${branchGod}`, god: branchGod, judge: bj, pts: bj === 'fav' ? 1 : bj === 'unfav' ? -1 : 0 });
-  for (const p of chart.pillars) {
-    if (pairIn(CHONG, zhi, p.zhi)) items.push({ kind: 'chong', pos: p.key, label: `${zhi}沖${p.zhi}（${POS_NAME[p.key]}）`, pts: CHONG_PTS[p.key] });
-    if (pairIn(HE6, zhi, p.zhi)) items.push({ kind: 'he', pos: p.key, label: `${zhi}${p.zhi}六合（${POS_NAME[p.key]}）`, pts: HE_PTS[p.key] });
-    const xh = xingHai(zhi, p.zhi);
-    if (xh.length) items.push({ kind: 'xinghai', pos: p.key, label: `${zhi}${p.zhi}${xh.map((x) => (x.kind === 'xing' ? '相刑' : '相害')).join('又')}（${POS_NAME[p.key]}）`, pts: p.key === 'day' ? -1 : -0.5 });
+  items.push({ kind: 'stem', label: `天干 ${gan}：${stemGod}`, god: stemGod, judge: judge(stemGod), xiang: judge(stemGod) === 'unfav' && isXiang(chart, stemGod), pts: 2 * godValue(chart, stemGod) });
+  const branchGod = tenGod(chart.dm, HIDE[zhi][0]);
+  items.push({ kind: 'branch', label: `地支 ${zhi}（藏 ${HIDE[zhi].map((g) => `${g}${tenGod(chart.dm, g)}`).join('、')}）`, god: branchGod, judge: judge(branchGod), pts: zhiValue(chart, zhi) });
+  const byZhi = new Map();
+  for (const p of chart.pillars) { if (!byZhi.has(p.zhi)) byZhi.set(p.zhi, []); byZhi.get(p.zhi).push(p); }
+  for (const [z, ps] of byZhi) {
+    const W = ps.some((p) => p.key === 'day') ? 2 : 1;
+    const main = ps.find((p) => p.key === 'day') || ps[0];
+    const at = ps.map((p) => POS_NAME[p.key]).join('、');
+    const v = zhiValue(chart, z), what = { fav: '，喜用', unfav: '，忌神', mid: '' }[zhiJudge(chart, z)];
+    if (pairIn(CHONG, zhi, z)) items.push({ kind: 'chong', pos: main.key, label: `${zhi}沖${z}（${at}${what}）`, pts: r1(-W * (0.25 + 0.75 * v)) });
+    if (pairIn(HE6, zhi, z)) items.push({ kind: 'he', pos: main.key, label: `${zhi}${z}六合（${at}${what}）`, pts: r1((W / 2) * (0.5 - 0.5 * v)) });
+    const xh = xingHai(zhi, z);
+    if (xh.length) items.push({ kind: 'xinghai', pos: main.key, label: `${zhi}${z}${xh.map((x) => (x.kind === 'xing' ? '相刑' : '相害')).join('又')}（${at}）`, pts: -W / 2 });
   }
   for (const r of sanheWith(zhi, chart.pillars)) {
     const g = groupOfEl(chart.dm, EL.indexOf(r.el));
@@ -235,7 +279,7 @@ export function scorePillar(chart, gz) {
     const w = r.kind === 'sanhe' ? 1 : 0.5;
     items.push({ kind: r.kind, label: `${zhi}${r.ps.map((p) => p.zhi).join('')}${r.kind === 'sanhe' ? '三合' : '半合'}${r.el}（${g}）`, judge: j, pts: j === 'fav' ? w : j === 'unfav' ? -w : 0 });
   }
-  const score = items.reduce((s, i) => s + i.pts, 0);
+  const score = r1(items.reduce((s, i) => s + i.pts, 0));
   return { gz, gan, zhi, stemGod, branchGod, items, score, level: levelOf(score) };
 }
 
@@ -246,34 +290,37 @@ export function baseline(chart) {
   return sum / 60;
 }
 
-/** 大運分前五年、後五年各一個分數。天干管前五年、地支管後五年：
- *  前五年 = 天干的喜忌（喜 +2、忌 −2）；後五年 = 地支本氣的喜忌（喜 +2、忌 −2，因為這五年由地支主導，權重跟天干一樣）
- *  ＋地支跟命盤的沖合刑害、三合半合（跟流年同一套分數）。兩段各自減掉這張命盤遇到 60 甲子的平均，以自己的平常為中線。 */
+/** 大運分前五年、後五年各一個分數。古書主張一步大運十年一起看，所以兩段都同時算天干和地支，只是比重不同：
+ *  前五年天干 6 成、地支 4 成；後五年天干 3 成、地支 7 成（大運比流年更重地支）。
+ *  兩邊混合後起伏會變小，所以再乘 1.5，讓高低跟流年差不多。
+ *  天干 = 喜 +2、忌 −2；地支 = 藏干的喜忌（最多 ±2）＋跟命盤的沖合刑害、三合半合（跟流年同一套分數）。
+ *  兩段各自減掉這張命盤遇到 60 甲子的平均，以自己的平常為中線。 */
 export function dayunHalves(chart, gz) {
   const half = (g) => {
     const s = scorePillar(chart, g);
-    const front = s.items.filter((i) => i.kind === 'stem').reduce((a, i) => a + i.pts, 0);
-    const back = s.items.filter((i) => i.kind !== 'stem').reduce((a, i) => a + (i.kind === 'branch' ? i.pts * 2 : i.pts), 0);
-    return { front, back, items: s.items };
+    const S = s.items.filter((i) => i.kind === 'stem').reduce((a, i) => a + i.pts, 0);
+    const Z = s.items.filter((i) => i.kind !== 'stem').reduce((a, i) => a + (i.kind === 'branch' ? i.pts * 2 : i.pts), 0);
+    return { front: 1.5 * (0.6 * S + 0.4 * Z), back: 1.5 * (0.3 * S + 0.7 * Z), items: s.items };
   };
   if (!chart._dyBase) {
     let f = 0, b = 0;
     for (let i = 0; i < 60; i++) { const x = half(GANS[i % 10] + ZHIS[i % 12]); f += x.front; b += x.back; }
     chart._dyBase = { front: f / 60, back: b / 60 };
   }
-  const x = half(gz), r1 = (n) => Math.round(n * 10) / 10;
+  const x = half(gz);
   const front = r1(x.front - chart._dyBase.front), back = r1(x.back - chart._dyBase.back);
   return { front, back, frontLevel: levelOf(front), backLevel: levelOf(back), items: x.items, base: { front: r1(chart._dyBase.front), back: r1(chart._dyBase.back) } };
 }
 
+/** 等級：中線上下對稱，±1 以內是持平 */
 export const LEVELS = [
   { min: 2.5, name: '有利', dots: 5 },
   { min: 1, name: '略有利', dots: 4 },
-  { min: -0.5, name: '持平', dots: 3 },
-  { min: -2, name: '略費力', dots: 2 },
+  { min: -1, name: '持平', dots: 3, open: true },
+  { min: -2.5, name: '略費力', dots: 2, open: true },
   { min: -Infinity, name: '費力', dots: 1 },
 ];
-export const levelOf = (score) => LEVELS.find((l) => score >= l.min);
+export const levelOf = (score) => LEVELS.find((l) => (l.open ? score > l.min : score >= l.min));
 
 const toDate = (s) => new Date(s.getYear(), s.getMonth() - 1, s.getDay(), s.getHour(), s.getMinute(), s.getSecond());
 
@@ -344,6 +391,7 @@ export function whyText(c, g, t) {
     return fillT(t.special[sp.kind][j], { g, gel, el: sp.el || '', top: sp.top || '', rel: gel === sp.el ? `就是化出來的${sp.el}` : `會生${sp.el}` });
   }
   if (c.tiaohou && g === c.tiaohou.group && !c.tiaohou.agree) return `${g}屬${gel}，是調候需要的五行，所以算喜用。`;
+  if (c.strength === 'balanced') return fillT(t.whyGeju[j === 'unfav' && g === '比劫' ? 'bijie' : j] || t.why.balanced[g], { g, geju: c.gejuA.name }) ;
   return t.why[c.strength][g];
 }
 /** 喜忌的總說明：特殊格局、扶抑、調候 */
@@ -358,8 +406,11 @@ export function favIntro(c, t) {
     return out;
   }
   const th = c.tiaohou, mz = c.pillars[1].zhi;
-  if (th && c.strength === 'balanced') out.push(fillT(t.tiao.balancedSummary, { el: th.el, g: th.group }));
-  else if (th && !th.agree) {
+  if (c.strength === 'balanced') {
+    const f = c.fav.filter((g) => !th || th.agree || g !== th.group);
+    out.push(fillT(t.favSummary.balanced, { geju: c.gejuA.name, fav: f.join('、') || '（沒有特別的）', unfav: c.unfav.length ? `；忌${c.unfav.join('、')}` : '' }));
+    if (th) out.push(fillT(th.agree ? t.tiao.agree : t.tiao[th.season], { mz, g: th.group, el: th.el, feel: SEASON_FEEL[th.season] }));
+  } else if (th && !th.agree) {
     const STR = { strong: '身強', weak: '身弱' }[c.strength];
     const base = c.strength === 'strong' ? [['食傷', '財', '官殺'], ['比劫', '印']] : [['印', '比劫'], ['食傷', '財', '官殺']];
     out.push(fillT(t.tiao.mixed, { str: STR, fav: base[0].join('、'), unfav: base[1].filter((x) => x !== th.group).join('、') }));
@@ -420,8 +471,9 @@ export const zhiRel = (a, b) => (pairIn(CHONG, a, b) ? 'chong' : pairIn(HE6, a, 
 export const dayunAt = (chart, y) => chart.dayun?.list.find((d) => y >= d.startYear && y <= d.endYear) || null;
 
 // ---------------- 格局（子平真詮的取格與成敗） ----------------
-const YANG = '甲丙戊庚壬';
-const GEJU_NAME = (dm, god) => (god === '比肩' ? '建祿格' : god === '劫財' ? (YANG.includes(dm) ? '月刃格' : '月劫格') : god + '格');
+// 月刃只有陽干生在帝旺的月（甲卯、庚酉、壬子；丙、戊的午月本氣是丁，照透干取格）；戊生在丑、未月是月劫，不是刃
+const isRen = (dm, mz) => ['甲卯', '丙午', '庚酉', '壬子'].includes(dm + mz);
+const GEJU_NAME = (dm, god, mz) => (god === '比肩' ? '建祿格' : god === '劫財' ? (isRen(dm, mz) ? '月刃格' : '月劫格') : god + '格');
 /** 格局的相神（幫忙成格的）和忌見的（會破格的），依十神 */
 const GEJU_RULE = {
   正官: { xiang: ['財', '印'], kind: 'shun' },
@@ -443,60 +495,66 @@ export function gejuAnalysis(c) {
   // 取格
   const g0 = tenGod(dm, hide[0]);
   let base, how;
-  if (GROUP[g0] === '比劫') { base = { gan: hide[0], god: g0 }; how = 'lu'; }
-  else if (touOf(hide[0])) { base = { gan: hide[0], god: g0, at: touOf(hide[0]).p }; how = 'tou0'; }
-  else {
-    const o = hide.slice(1).find((g) => touOf(g) && GROUP[tenGod(dm, g)] !== '比劫');
-    if (o) { base = { gan: o, god: tenGod(dm, o), at: touOf(o).p }; how = 'touOther'; }
-    else { base = { gan: hide[0], god: g0 }; how = 'notou'; }
-  }
-  const name = GEJU_NAME(dm, base.god);
+  // 四墓月（辰戌丑未）藏干雜（書上叫雜氣），本氣沒透而中氣、餘氣透出時用透出的取格；其他月份只看本氣
+  const o = hide.slice(1).find((g) => touOf(g) && GROUP[tenGod(dm, g)] !== '比劫');
+  const mu = '辰戌丑未'.includes(mz);
+  if (GROUP[g0] === '比劫' && !(mu && o)) { base = { gan: hide[0], god: g0 }; how = 'lu'; }
+  else if (GROUP[g0] !== '比劫' && touOf(hide[0])) { base = { gan: hide[0], god: g0, at: touOf(hide[0]).p }; how = 'tou0'; }
+  else if (o && mu) { base = { gan: o, god: tenGod(dm, o), at: touOf(o).p }; how = 'touOther'; }
+  else { base = { gan: hide[0], god: g0 }; how = 'notou'; }
+  const name = GEJU_NAME(dm, base.god, mz), ren = isRen(dm, mz);
   // 命盤裡見到的十神：天干透出，或地支本氣（月令本身就是格，不另算）
   const seen = new Set([...stems.map((s) => s.god), ...c.pillars.filter((p) => p.key !== 'month').map((p) => tenGod(dm, HIDE[p.zhi][0]))]);
   const tou = new Set(stems.map((s) => s.god));
   const has = (x) => (GROUP[x] ? seen.has(x) : [...seen].some((g) => GROUP[g] === x));
   const touHas = (x) => (GROUP[x] ? tou.has(x) : [...tou].some((g) => GROUP[g] === x));
-  const ok = [], bad = [], save = [];
+  const ok = [], bad = [], save = [], care = [];
   const brk = (why, rescue) => { if (rescue) save.push([why, rescue]); else bad.push(why); };
+  // 合去：天干的十神 x 全都被別的天干（或日主）五合絆住，就鬧不起來
+  const bound = (x) => {
+    const xs = stems.filter((t) => t.god === x || GROUP[t.god] === x);
+    const by = xs.map((t) => (pairIn(GAN_HE, t.gan, dm) ? { gan: `日主${dm}`, t } : (() => { const q = stems.find((k) => k !== t && pairIn(GAN_HE, k.gan, t.gan)); return q ? { gan: q.gan, t } : null; })()));
+    return xs.length && by.every(Boolean) ? `有${by[0].gan}合住${by[0].t.gan}` : null;
+  };
   const strong = c.strength === 'strong', weak = c.strength === 'weak';
   let use = null; // 祿刃格另外取的用神
   switch (base.god) {
     case '正官':
       if (has('財')) ok.push('官有財生'); if (has('印')) ok.push('官有印護');
-      if (touHas('傷官')) brk('傷官見官', has('印') ? '有印制住傷官' : null);
-      if (touHas('七殺')) brk('官殺混雜', touHas('食神') ? '有食神制殺、留官' : null);
+      if (touHas('傷官')) brk('傷官見官', bound('傷官') || (has('印') ? '有印制住傷官' : null));
+      if (touHas('七殺')) brk('官殺混雜', bound('七殺') || (touHas('食神') ? '有食神制殺、留官' : null));
       break;
     case '正財': case '偏財':
       if (has('正官')) ok.push('財旺生官'); if (has('食傷') && !weak) ok.push('食傷生財，身也擔得起');
-      if (touHas('比劫')) brk('比劫奪財', has('官殺') ? '有官殺制住比劫' : has('食傷') ? '有食傷把比劫的力量轉成財' : null);
-      if (touHas('七殺') && !touHas('正官')) brk('財生七殺', touHas('食神') ? '有食神制殺' : has('印') ? '有印化殺' : null);
+      if (touHas('比劫')) brk('比劫奪財', bound('比劫') || (has('官殺') ? '有官殺制住比劫' : has('食傷') ? '有食傷把比劫的力量轉成財' : null));
+      if (touHas('七殺') && !touHas('正官')) brk('財生七殺', bound('七殺') || (touHas('食神') ? '有食神制殺' : has('印') ? '有印化殺' : null));
       break;
     case '正印': case '偏印':
       if (has('官殺')) ok.push('官殺生印'); if (strong && has('食傷')) ok.push('印重身強，食傷吐秀');
-      if (touHas('財')) brk('貪財壞印', has('比劫') ? '有比劫護印' : null);
+      if (touHas('財')) brk('貪財壞印', bound('財') || (has('比劫') ? '有比劫護印' : null));
       break;
     case '食神':
       if (has('財')) ok.push('食神生財'); if (has('七殺')) ok.push('食神制殺');
-      if (touHas('偏印')) brk('梟神奪食', has('財') ? '有財制住偏印' : null);
+      if (touHas('偏印')) brk('梟神奪食', bound('偏印') || (has('財') ? '有財制住偏印' : null));
       break;
     case '傷官':
       if (has('財')) ok.push('傷官生財'); if (has('印') && !strong) ok.push('傷官佩印'); if (has('七殺') && strong) ok.push('傷官駕殺');
-      if (touHas('正官')) brk('傷官見官', has('印') ? '有印制傷護官' : has('財') ? '有財把傷官的力量轉向' : null);
+      if (touHas('正官')) brk('傷官見官', bound('傷官') || bound('正官') || (has('印') ? '有印制傷護官' : has('財') ? '有財把傷官的力量轉向' : null));
       break;
     case '七殺':
       if (has('食神') || has('傷官')) ok.push('殺有食傷制'); if (has('印')) ok.push('殺印相生');
       if (!has('食傷') && !has('印')) brk('七殺無制', null);
-      else if (touHas('財') && !touHas('食神') && !has('印')) brk('財生七殺', null);
+      else if (touHas('財') && !touHas('食神') && !has('印')) brk('財生七殺', bound('七殺'));
       break;
     case '劫財':
-      if (has('官殺')) ok.push(YANG.includes(dm) ? '刃有官殺制' : '月劫透官殺'); else brk(YANG.includes(dm) ? '刃無官殺制' : '月劫無官殺', null);
-      if (touHas('傷官') && touHas('正官')) brk('傷官見官', has('印') ? '有印制傷' : null);
+      if (has('官殺')) ok.push(ren ? '刃有官殺制' : '月劫透官殺'); else brk(ren ? '刃無官殺制' : '月劫無官殺', null);
+      if (touHas('傷官') && touHas('正官')) brk('傷官見官', bound('傷官') || bound('正官') || (has('印') ? '有印制傷' : null));
       break;
     case '比肩': {
       use = ['正官', '偏財', '正財', '七殺', '食神', '傷官'].find((g) => tou.has(g)) || null;
       if (!use) brk('天干沒有透出財、官、殺、食傷可用', null);
-      else if (use === '正官') { ok.push('祿格透官'); if (touHas('傷官')) brk('傷官見官', has('印') ? '有印制傷' : null); }
-      else if (GROUP[use] === '財') { ok.push(has('食傷') || has('正官') ? '祿格透財，有食傷或官相配' : '祿格透財'); if (touHas('劫財')) brk('比劫奪財', has('官殺') ? '有官殺制劫' : null); }
+      else if (use === '正官') { ok.push('祿格透官'); if (touHas('傷官')) brk('傷官見官', bound('傷官') || bound('正官') || (has('印') ? '有印制傷' : null)); }
+      else if (GROUP[use] === '財') { ok.push(has('食傷') || has('正官') ? '祿格透財，有食傷或官相配' : '祿格透財'); if (touHas('劫財')) brk('比劫奪財', bound('比劫') || (has('官殺') ? '有官殺制劫' : null)); }
       else if (use === '七殺') { if (has('食傷') || has('印')) ok.push('祿格透殺，有制有化'); else brk('七殺無制', null); }
       else ok.push('祿格透食傷，才華有出口');
       break;
@@ -507,7 +565,7 @@ export function gejuAnalysis(c) {
   const rel = natalRelations(c);
   if (rel.some((r) => r.kind === 'chong' && (r.a.key === 'month' || r.b.key === 'month'))) {
     const he = rel.some((r) => (r.kind === 'he' && (r.a.key === 'month' || r.b.key === 'month')) || ((r.kind === 'sanhe' || r.kind === 'banhe') && r.ps.some((p) => p.key === 'month')));
-    brk('月令被沖', he ? '月令同時有合，沖的力量被化解一部分' : null);
+    care.push(he ? 'chongHe' : 'chong');
   }
   const status = bad.length ? 'po' : save.length ? 'save' : ok.length ? 'cheng' : 'plain';
   const rule = GEJU_RULE[base.god];
@@ -515,17 +573,17 @@ export function gejuAnalysis(c) {
   const PO = { 正官: ['傷官', '七殺'], 正財: ['比劫', '七殺'], 偏財: ['比劫', '七殺'], 正印: ['財'], 偏印: ['財'], 食神: ['偏印'], 傷官: ['正官'], 七殺: ['財'], 劫財: ['食傷'], 比肩: !use ? [] : use === '正官' ? ['傷官'] : GROUP[use] === '財' ? ['比劫'] : use === '七殺' ? ['財'] : ['偏印'] }[base.god];
   const RES = { 正官: { 傷官: ['印'], 七殺: ['食神'] }, 正財: { 比劫: ['官殺', '食傷'], 七殺: ['食神', '印'] }, 正印: { 財: ['比劫'] }, 食神: { 偏印: ['財'] }, 傷官: { 正官: ['印', '財'] }, 七殺: { 財: ['食傷', '印'] }, 劫財: { 食傷: ['印'] }, 比肩: { 傷官: ['印'], 比劫: ['官殺'], 財: ['食傷', '印'], 偏印: ['財'] } };
   RES.偏財 = RES.正財; RES.偏印 = RES.正印;
-  return { name, base, how, hide, kind: rule.kind, use, xiang, po: PO, rescueFor: RES[base.god], ok, bad, save, status, has, touHas };
+  return { name, base, how, hide, kind: rule.kind, use, xiang, po: PO, rescueFor: RES[base.god], ok, bad, save, care, status, has, touHas };
 }
 /** 流年、大運對格局的影響，寫成句子。who = 今年／這十年 */
 export function gejuFlowText(c, gz, T, who) {
   if (c.special) return [];
   const ga = c.gejuA, out = [];
-  const half = who === '這十年' ? { 天干: '（前五年）', 地支: '（後五年）' } : { 天干: '（上半年）', 地支: '（下半年）' };
+  const half = who === '這十年' ? { 天干: '（偏前五年）', 地支: '（偏後五年）' } : { 天干: '（上半年）', 地支: '（下半年）' };
   const src = (f) => f.items.map((x) => `${x.at}${x.ch}的${x.god}${f.items.length > 1 ? half[x.at] : ''}`).join('、') + (f.items.length === 1 ? half[f.items[0].at] : '');
   for (const f of gejuFlow(c, ga, gz)) {
     if (f.kind === 'po') {
-      const res = [...new Set(f.gods.flatMap((g) => (ga.rescueFor?.[g] || ga.rescueFor?.[GROUP[g]] || [])))].filter((x) => ga.has(x));
+      const res = rescueOf(ga, f);
       out.push(fillT(T.po, { gods: src(f), geju: ga.name, who }) + (res.length ? fillT(T.rescueYes, { s: res.join('、') }) : fillT(T.rescueNo, { who })));
     }
     if (f.kind === 'xiang') out.push(fillT(T.xiang, { gods: src(f), geju: ga.name, who }));
@@ -533,6 +591,15 @@ export function gejuFlowText(c, gz, T, who) {
   }
   return out;
 }
+/** 大運對格局的影響，只取結論：po 受衝擊沒有化解、saved 有化解、xiang 比較能發揮 */
+export function gejuFlowState(c, gz) {
+  if (c.special) return null;
+  const ga = c.gejuA, F = gejuFlow(c, ga, gz);
+  const po = F.find((f) => f.kind === 'po');
+  if (po) { const res = rescueOf(ga, po); return { k: res.length ? 'saved' : 'po', res }; }
+  return F.some((f) => f.kind === 'xiang') ? { k: 'xiang', res: [] } : null;
+}
+const rescueOf = (ga, f) => [...new Set(f.gods.flatMap((g) => (ga.rescueFor?.[g] || ga.rescueFor?.[GROUP[g]] || [])))].filter((x) => ga.has(x));
 export function gejuFlow(c, ga, gz) {
   const g = [tenGod(c.dm, gz[0]), tenGod(c.dm, HIDE[gz[1]][0])];
   const inList = (list, god) => list.some((x) => x === god || GROUP[god] === x);

@@ -53,7 +53,7 @@ export async function render(root) {
   const body = h('div');
   const fab = h('button', { class: 'fab', 'aria-label': '新增', onclick: openAddSheet }, '＋');
 
-  root.append(header, seg, h('div', { style: { height: '10px' } }), search, chips, body, fab);
+  root.append(header, seg, h('div', { style: { height: '10px' } }), search, chips, body, h('div', { class: 'fab-space', 'aria-hidden': 'true' }), fab);
 
   function filtered() {
     return entries.filter((e) => {
@@ -125,9 +125,9 @@ export async function render(root) {
         h('div', { class: 'title center' }, yr.title, h('div', { class: 'muted small' }, `${sys.name}・${yr.sub}`)),
         h('button', { class: 'arrow', 'aria-label': '下一年', onclick: () => { ui.lensYear = y + 1; draw(); } }, '›')),
       yr.level ? h('div', { class: 'row' }, dots(yr.level), h('strong', {}, yr.level.name), h('span', { class: 'muted small' }, sys.id === 'bazi' ? '流年' : '今年慢行星')) : null,
+      yr.summary ? summaryBox(yr.summary) : null,
       ...(sys.noScore ? [] : [yearBars(yr.periods, entries, yr.barLabel, (p) => openPeriodSheet(sys, p, entries)),
         h('div', { class: 'muted small center' }, `長條：每段的參考分數，往上加分、往下扣分${yr.periods.some((p) => p.score !== undefined) ? '' : '（設定生日後才有）'}。底下是月份和那段抽牌的則數。`)]),
-      yr.summary && sys.noScore ? summaryBox(yr.summary) : null,
       ...yr.paras.map((t) => h('div', { class: 'small', style: { lineHeight: 1.7 } }, t)),
       ...catBlocks(yr),
       ...(sys.noScore ? [zwMonthList(yr.periods, entries, (p) => openPeriodSheet(sys, p, entries)),

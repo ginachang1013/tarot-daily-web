@@ -1,5 +1,6 @@
 // 星座行運：用 astronomy-engine（Don Cross，MIT）算行星黃經（回歸黃道、當日分點），
 // 再用固定的參考規則（行運行星對本命點的相位）給分。規則是簡化版，不是準確預測。
+import { birthMoment, clockNote } from './places.js';
 
 export const SIGNS = ['牡羊', '金牛', '雙子', '巨蟹', '獅子', '處女', '天秤', '天蠍', '射手', '摩羯', '水瓶', '雙魚'];
 export const signOf = (lon) => Math.floor(norm(lon) / 30);
@@ -26,7 +27,7 @@ Object.assign(ZH, { ASC: '上升', MC: '天頂' });
 const TRANSIT = {
   Sun: { w: 0.5, exact: true, conj: 0 }, Mercury: { w: 0.5, exact: true, conj: 0 }, Venus: { w: 0.5, exact: true, conj: 1 },
   Mars: { w: 1, exact: true, conj: -1 },
-  Jupiter: { w: 2, orb: 2, conj: 1 }, Saturn: { w: 2, orb: 2, conj: -1 },
+  Jupiter: { w: 2, orb: 2, conj: 1, hard: 0.5 }, Saturn: { w: 2, orb: 2, conj: -1 },
   Uranus: { w: 1.5, orb: 2, conj: -1 }, Neptune: { w: 1.5, orb: 2, conj: 0 }, Pluto: { w: 1.5, orb: 2, conj: -1 },
 };
 export const TRANSIT_RULES = TRANSIT;
@@ -57,12 +58,8 @@ export function lonOf(A, body, date) {
   return norm(A.SphereFromVector(A.RotateVector(A.Rotation_EQJ_ECT(date), v)).lon);
 }
 
-/** 出生地的時區（小時）轉成 UTC 時刻 */
-function birthUTC(birth, hh, mm) {
-  const [y, m, d] = birth.date.split('-').map(Number);
-  const tz = birth.place?.tz ?? 8;
-  return new Date(Date.UTC(y, m - 1, d, hh, mm) - tz * 3600000);
-}
+/** 出生地的鐘面時間轉成 UTC 時刻（依當時實際的時差） */
+const birthUTC = (birth, hh, mm) => birthMoment(birth, hh, mm).utc;
 
 /** 上升與天頂（度），用整宮制 */
 const RAD = Math.PI / 180;
@@ -118,9 +115,7 @@ export function natalAstro(A, birth, { houseSystem = 'placidus' } = {}) {
   const [hh, mm] = hasTime ? birth.time.split(':').map(Number) : [12, 0];
   const t = birthUTC(birth, hh, mm);
   const bodies = PLANETS.map((p) => {
-    const lon = lonOf(A, p.key, t);
-    const prev = lonOf(A, p.key, new Date(t.getTime() - 86400000));
-    return { key: p.key, zh: p.zh, lon, retro: p.key !== 'Sun' && p.key !== 'Moon' && wrap180(lon - prev) < 0 };
+    return { key: p.key, zh: p.zh, lon: lonOf(A, p.key, t), retro: p.key !== 'Sun' && p.key !== 'Moon' && speedOf(A, p.key, t.getTime()) < 0 };
   });
   const notes = [];
   if (!hasTime) {
@@ -131,6 +126,8 @@ export function natalAstro(A, birth, { houseSystem = 'placidus' } = {}) {
   } else if (!hasPlace) {
     notes.push('沒有出生地點：算不出上升星座和宮位。');
   }
+  const cn = clockNote(birth);
+  if (cn) notes.push(cn);
   let asc = null, mc = null, cusps = null, system = null;
   if (hasPlace) {
     const ang = angles(A, t, birth.place.lat, birth.place.lon);
@@ -158,10 +155,13 @@ export function natalAstro(A, birth, { houseSystem = 'placidus' } = {}) {
   return { birth, hasTime, hasPlace, bodies, asc, mc, cusps, system, points, notes, house };
 }
 
-const dayNoon = (y, m, d) => new Date(y, m, d, 12, 0, 0);
-const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
+/** 某個時刻的行進速度（前後六小時的黃經差）；負的就是逆行 */
+const H6 = 6 * 3600000;
+const speedOf = (A, body, ms) => wrap180(lonOf(A, body, new Date(ms + H6)) - lonOf(A, body, new Date(ms - H6)));
+/** 二分法：f 在 t0 和 t1 之間從假變真，找出變的時刻 */
+const bisectAt = (t0, t1, f, n = 24) => { let lo = t0, hi = t1; for (let i = 0; i < n; i++) { const mid = (lo + hi) / 2; if (f(mid)) hi = mid; else lo = mid; } return new Date(hi); };
 
-/** 一段時間（每天中午取樣）裡各行運行星的黃經；快取同一天的計算 */
+/** 每天午夜的黃經；快取同一天的計算 */
 const lonCache = new Map();
 function dailyLon(A, body, date) {
   const k = body + date.getTime();
@@ -171,35 +171,55 @@ function dailyLon(A, body, date) {
   }
   return lonCache.get(k);
 }
-
-/** 行運相位：快行星看當月有沒有剛好成相（跨過精準點），慢行星看當月有沒有進到容許度內 */
-export function transitHits(A, natal, from, to) {
+/** 從 from 到 to（含）每天的午夜。相鄰兩段共用交界的那個午夜，月底才不會漏算 */
+function midnights(from, to) {
   const days = [];
-  for (let d = new Date(from.getFullYear(), from.getMonth(), from.getDate(), 12); d < to; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 12)) days.push(d);
+  for (let d = new Date(from.getFullYear(), from.getMonth(), from.getDate()); d < to; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) days.push(d);
+  days.push(to);
+  return days;
+}
+const ptsOf = (rule, asp) => (asp.nature === 'soft' ? 1 : asp.nature === 'hard' ? -(rule.hard ?? 1) : rule.conj) * rule.w;
+const anglesOf = (a) => (a === 0 || a === 180 ? [a] : [a, 360 - a]);
+
+/**
+ * 行運相位：快行星看這段時間有沒有剛好成相（跨過精準點的時刻），慢行星看有沒有進到容許度內，
+ * 並記下在容許度內的期間 spans（from 或 to 是 null 代表從這段時間之前就開始、之後才結束）。
+ */
+export function transitHits(A, natal, from, to, { slowOnly = false } = {}) {
+  const days = midnights(from, to);
   const hits = [];
   for (const [body, rule] of Object.entries(TRANSIT)) {
+    if (slowOnly && rule.exact) continue;
     const lons = days.map((d) => dailyLon(A, body, d));
     for (const pt of natal.points) {
       for (const asp of ASPECTS) {
-        const targets = asp.a === 0 || asp.a === 180 ? [asp.a] : [asp.a, 360 - asp.a];
         let found = null;
-        for (const tgt of targets) {
+        for (const tgt of anglesOf(asp.a)) {
           const off = lons.map((l) => wrap180(l - pt.lon - tgt));
           if (rule.exact) {
             for (let i = 0; i < off.length - 1; i++) {
-              if (Math.sign(off[i]) !== Math.sign(off[i + 1]) && Math.abs(off[i] - off[i + 1]) < 20) { found = { date: days[i + 1] }; break; }
+              const s1 = Math.sign(off[i + 1]) || 1;
+              if ((Math.sign(off[i]) || 1) === s1 || Math.abs(off[i] - off[i + 1]) > 20) continue;
+              const date = bisectAt(days[i].getTime(), days[i + 1].getTime(), (m) => (Math.sign(wrap180(lonOf(A, body, new Date(m)) - pt.lon - tgt)) || 1) === s1);
+              if (!found || date < found.date) found = { date: date < to ? date : new Date(to.getTime() - 1) };
+              break;
             }
-            if (!found && off.some((o) => Math.abs(o) < 1e-6)) found = { date: days[off.findIndex((o) => Math.abs(o) < 1e-6)] };
           } else {
             let best = Infinity, at = -1;
-            off.forEach((o, i) => { if (Math.abs(o) < best) { best = Math.abs(o); at = i; } });
-            if (best <= rule.orb) found = { date: days[at], orb: best };
+            const spans = [];
+            off.forEach((o, i) => {
+              if (Math.abs(o) < best) { best = Math.abs(o); at = i; }
+              if (Math.abs(o) > rule.orb) return;
+              const last = spans[spans.length - 1];
+              if (last && last.i1 === i - 1) last.i1 = i; else spans.push({ i0: i, i1: i });
+            });
+            if (best <= rule.orb && (!found || best < found.orb)) {
+              found = { date: days[at], orb: best, spans: spans.map((x) => ({ from: x.i0 ? days[x.i0] : null, to: x.i1 < days.length - 1 ? days[x.i1] : null })) };
+            }
           }
-          if (found) break;
         }
         if (!found) continue;
-        const sign = asp.nature === 'soft' ? 1 : asp.nature === 'hard' ? -1 : rule.conj;
-        hits.push({ body, point: pt.key, aspect: asp.name, nature: asp.nature === 'conj' ? (rule.conj > 0 ? 'soft' : rule.conj < 0 ? 'hard' : 'conj') : asp.nature, date: found.date, orb: found.orb, slow: !rule.exact, pts: sign * rule.w });
+        hits.push({ body, point: pt.key, aspect: asp.name, nature: asp.nature === 'conj' ? (rule.conj > 0 ? 'soft' : rule.conj < 0 ? 'hard' : 'conj') : asp.nature, date: found.date, orb: found.orb, spans: found.spans, slow: !rule.exact, pts: ptsOf(rule, asp) });
       }
     }
   }
@@ -207,28 +227,65 @@ export function transitHits(A, natal, from, to) {
   return hits;
 }
 
-export const LEVELS = [
-  { min: 2.5, name: '有利', dots: 5 },
-  { min: 1, name: '略有利', dots: 4 },
-  { min: -0.5, name: '持平', dots: 3 },
-  { min: -2, name: '略費力', dots: 2 },
+/** 等級的分界。年度和每月的相位數不同，起伏大小也不同，所以各有一組 */
+const levelsOf = (hi, lo) => [
+  { min: hi, name: '有利', dots: 5 },
+  { min: lo, name: '略有利', dots: 4 },
+  { min: -lo, name: '持平', dots: 3, open: true },
+  { min: -hi, name: '略費力', dots: 2, open: true },
   { min: -Infinity, name: '費力', dots: 1 },
 ];
-export const levelOf = (score) => LEVELS.find((l) => score >= l.min);
+export const YEAR_LEVELS = levelsOf(7, 2), MONTH_LEVELS = levelsOf(4.5, 1.5);
+const levelIn = (levels, score) => levels.find((l) => (l.open ? score > l.min : score >= l.min));
+
+/**
+ * 個人平均：這張星盤平常一年、一個月大約會有幾分。三分、六合比四分、對沖多，不扣掉平均的話大多數年份天生偏加分。
+ * 慢行星用 2012–2041 這三十年（木星走兩圈半、土星走一圈）每十天取樣來平均；
+ * 快行星走得快，用它們一年平均經過每個本命點的次數直接算。
+ */
+const BASE_Y0 = 2012, BASE_YEARS = 30, STEP_D = 10, DAY = 86400000;
+const FAST_MEAN = 0.177; // 每個本命點每個月的平均：太陽 0.5×1、水星 0.5×1×1.15、金星 0.5×2×1.05、火星 0，再除以 12
+let slowTable = null;
+function slowSeries(A) {
+  if (slowTable) return slowTable;
+  const t0 = Date.UTC(BASE_Y0, 0, 1), n = Math.ceil(BASE_YEARS * 365.25 / STEP_D) + 1;
+  slowTable = Object.entries(TRANSIT).filter(([, r]) => !r.exact).map(([body, rule]) => ({ rule, lons: Array.from({ length: n }, (_, i) => lonOf(A, body, new Date(t0 + i * STEP_D * DAY))) }));
+  return slowTable;
+}
+export function baseline(A, natal) {
+  if (natal._base) return natal._base;
+  let ySum = 0, mSum = 0;
+  const perY = 365.25 / STEP_D, perM = perY / 12; // 一年、一個月各有幾個取樣點
+  for (const { rule, lons } of slowSeries(A)) for (const pt of natal.points) for (const asp of ASPECTS) {
+    const ys = new Set(), ms = new Set();
+    for (const tgt of anglesOf(asp.a)) {
+      let prev = null;
+      lons.forEach((l, i) => {
+        const o = wrap180(l - pt.lon - tgt);
+        if (Math.abs(o) <= rule.orb || (prev !== null && Math.sign(prev) !== Math.sign(o) && Math.abs(prev - o) < 20)) { ys.add(Math.floor(i / perY)); ms.add(Math.floor(i / perM)); }
+        prev = o;
+      });
+    }
+    ySum += ys.size * ptsOf(rule, asp); mSum += ms.size * ptsOf(rule, asp);
+  }
+  const r1 = (x) => Math.round(x * 10) / 10;
+  natal._base = { year: r1(ySum / BASE_YEARS), month: r1(mSum / (BASE_YEARS * 12) + FAST_MEAN * natal.points.length) };
+  return natal._base;
+}
+const scored = (items, base, levels) => {
+  const score = Math.round((items.reduce((s, i) => s + i.pts, 0) - base) * 10) / 10;
+  return { items, base, score, level: levelIn(levels, score) };
+};
 
 /** 一個西曆月份的分數 */
 export function monthScore(A, natal, y, m) {
   const from = new Date(y, m, 1), to = new Date(y, m + 1, 1);
-  const items = transitHits(A, natal, from, to);
-  const score = Math.round(items.reduce((s, i) => s + i.pts, 0) * 10) / 10;
-  return { from, to, items, score, level: levelOf(score) };
+  return { from, to, ...scored(transitHits(A, natal, from, to), baseline(A, natal).month, MONTH_LEVELS) };
 }
 
-/** 一年：只看慢行星（木星以外）有進到容許度的相位 */
+/** 一年：只看慢行星（木星到冥王星）有進到容許度的相位 */
 export function yearScore(A, natal, y) {
-  const items = transitHits(A, natal, new Date(y, 0, 1), new Date(y + 1, 0, 1)).filter((i) => i.slow);
-  const score = Math.round(items.reduce((s, i) => s + i.pts, 0) * 10) / 10;
-  return { items, score, level: levelOf(score) };
+  return scored(transitHits(A, natal, new Date(y, 0, 1), new Date(y + 1, 0, 1), { slowOnly: true }), baseline(A, natal).year, YEAR_LEVELS);
 }
 
 /** 一段時間裡的天象：新月、滿月、日月食、太陽換座、水金火逆行起訖 */
@@ -249,32 +306,23 @@ export function skyEvents(A, from, to) {
   for (let e = A.SearchGlobalSolarEclipse(from); e.peak.date < to; e = A.NextGlobalSolarEclipse(e.peak)) {
     out.push({ date: e.peak.date, kind: 'eclipse', label: `日食（${{ partial: '偏', annular: '環', total: '全', hybrid: '混合' }[e.kind] || ''}食，不一定在台灣看得到）`, short: '日食' });
   }
-  // 每日取樣找太陽換座、逆行起訖
-  const start = new Date(from.getFullYear(), from.getMonth(), from.getDate() - 1, 12);
-  let prev = { Sun: dailyLon(A, 'Sun', start) };
-  const prevSpeed = {};
-  for (const b of ['Mercury', 'Venus', 'Mars']) {
-    prev[b] = dailyLon(A, b, start);
-    prevSpeed[b] = wrap180(prev[b] - dailyLon(A, b, new Date(start.getTime() - 86400000)));
+  // 每天午夜取樣，找太陽換座和逆行起訖，再用二分法找出時刻
+  const days = midnights(from, to);
+  for (let i = 0; i < days.length - 1; i++) {
+    const t0 = days[i].getTime(), t1 = days[i + 1].getTime();
+    const s0 = signOf(dailyLon(A, 'Sun', days[i])), s1 = signOf(dailyLon(A, 'Sun', days[i + 1]));
+    if (s0 !== s1) out.push({ date: bisectAt(t0, t1, (m) => signOf(lonOf(A, 'Sun', new Date(m))) === s1), kind: 'ingress', label: `太陽進入${SIGNS[s1]}座`, short: `→${SIGNS[s1]}` });
   }
-  for (let d = new Date(from.getFullYear(), from.getMonth(), from.getDate(), 12); d < to; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 12)) {
-    const sun = dailyLon(A, 'Sun', d);
-    if (signOf(sun) !== signOf(prev.Sun)) {
-      // 二分法找出換座的時刻，日期才不會差一天
-      let lo = d.getTime() - 86400000, hi = d.getTime();
-      for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (signOf(lonOf(A, 'Sun', new Date(mid))) === signOf(sun)) hi = mid; else lo = mid; }
-      const at = new Date(hi);
-      if (at >= from && at < to) out.push({ date: at, kind: 'ingress', label: `太陽進入${signName(sun)}`, short: `→${SIGNS[signOf(sun)]}` });
-    }
-    prev.Sun = sun;
-    for (const b of ['Mercury', 'Venus', 'Mars']) {
-      const l = dailyLon(A, b, d);
-      const sp = wrap180(l - prev[b]);
-      // 速度在 (d-2,d-1) 和 (d-1,d) 之間變號：停滯點在 d-1 前後
-      const st = new Date(d.getTime() - 86400000);
-      if (sp < 0 && prevSpeed[b] >= 0 && st >= from) out.push({ date: st, kind: 'retro', body: b, label: `${ZH[b]}開始逆行（${signName(l)}）`, short: `${ZH[b][0]}逆起` });
-      if (sp >= 0 && prevSpeed[b] < 0 && st >= from) out.push({ date: st, kind: 'direct', body: b, label: `${ZH[b]}結束逆行（${signName(l)}）`, short: `${ZH[b][0]}逆止` });
-      prev[b] = l; prevSpeed[b] = sp;
+  for (const b of ['Mercury', 'Venus', 'Mars']) {
+    let prev = speedOf(A, b, days[0].getTime()) < 0;
+    for (let i = 1; i < days.length; i++) {
+      const now = speedOf(A, b, days[i].getTime()) < 0;
+      if (now !== prev) {
+        const date = bisectAt(days[i - 1].getTime(), days[i].getTime(), (m) => (speedOf(A, b, m) < 0) === now);
+        const sign = signName(lonOf(A, b, date));
+        out.push(now ? { date, kind: 'retro', body: b, label: `${ZH[b]}開始逆行（${sign}）`, short: `${ZH[b][0]}逆起` } : { date, kind: 'direct', body: b, label: `${ZH[b]}結束逆行（${sign}）`, short: `${ZH[b][0]}逆止` });
+      }
+      prev = now;
     }
   }
   out.sort((a, b) => a.date - b.date);
@@ -284,8 +332,7 @@ export function skyEvents(A, from, to) {
 /** 某一天：太陽在哪一座、哪些行星在逆行 */
 export function skyAt(A, date) {
   const d = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
-  const y = new Date(d.getTime() - 86400000);
-  const retro = ['Mercury', 'Venus', 'Mars'].filter((b) => wrap180(dailyLon(A, b, d) - dailyLon(A, b, y)) < 0);
+  const retro = ['Mercury', 'Venus', 'Mars'].filter((b) => speedOf(A, b, d.getTime()) < 0);
   return { sun: signName(dailyLon(A, 'Sun', d)), retro };
 }
 
@@ -370,7 +417,7 @@ export function slowDecade(A, natal, from, to, bodies = ['Jupiter', 'Saturn', 'U
   const hasH = !!natal?.cusps;
   const houseOf = (lon) => (hasH ? natal.house(lon) : null);
   const step = (a, b) => ((b - a + 12) % 12);
-  const DAY = 86400000, STEP = 2 * DAY;
+  const STEP = 2 * DAY;
   const bisect = (t0, t1, f) => { let lo = t0, hi = t1; for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (f(mid)) hi = mid; else lo = mid; } return new Date(hi); };
   const out = { planets: [], aspects: [] };
   for (const body of bodies) {
@@ -424,7 +471,7 @@ export function slowDecade(A, natal, from, to, bodies = ['Jupiter', 'Saturn', 'U
 
 /** 行運行星和某個本命位置形成某角度、精準的日期（逆行會來回經過，可能有一到三次） */
 export function exactDates(A, body, targetLon, angle, from, to) {
-  const DAY = 86400000, STEP = 2 * DAY;
+  const STEP = 2 * DAY;
   const offs = angle === 0 || angle === 180 ? [angle] : [angle, 360 - angle];
   const out = [];
   let t0 = from.getTime(), l0 = lonOf(A, body, from);

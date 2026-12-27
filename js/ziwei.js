@@ -3,6 +3,7 @@
 // 曆法換算用我們已有的 lunar-javascript，跟八字共用。
 // 宮位索引 0 = 寅宮，順時針 1 = 卯 … 11 = 丑。
 import { loadLunar } from './bazi.js';
+import { birthMoment, clockNote } from './places.js';
 export { loadLunar };
 
 export const GANS = '甲乙丙丁戊己庚辛壬癸';
@@ -96,9 +97,9 @@ export const effMonth = (lu) => (lu.leap && lu.day > 15 ? lu.month % 12 + 1 : lu
  */
 export function natalChart(lib, birth) {
   if (!birth?.date || !birth.time) return null;
-  const [y, mo, d] = birth.date.split('-').map(Number);
+  const { y, m: mo, d, hh } = birthMoment(birth).std; // 日光節約期間用標準時間
   const lu = lunarOf(lib, new Date(y, mo - 1, d));
-  const hi = hourIndex(birth.time);
+  const hi = hourIndex(`${hh}:00`);
   const mIdx = effMonth(lu) - 1; // 寅宮起正月
   const soul = fix(mIdx - hi), body = fix(mIdx + hi);
   const yg = lu.yearGan, yz = lu.yearZhi;
@@ -131,7 +132,7 @@ export function natalChart(lib, birth) {
   }
   const natalHua = Object.fromEntries(HUA.map((h, k) => [h, hua[k]]));
   return {
-    birth, lunar: lu, hour: hi, hourZhi: ZHIS[hi], yearGz: yg + yz, soul, body, palaces, ju, juName: JU[ju],
+    birth, notes: [clockNote(birth)].filter(Boolean), lunar: lu, hour: hi, hourZhi: ZHIS[hi], yearGz: yg + yz, soul, body, palaces, ju, juName: JU[ju],
     soulStar: SOUL_STAR[zhiOf(soul)], bodyStar: BODY_STAR[yz], gender: g || '', forward, natalHua,
     yinyang: g ? (yangYear ? '陽' : '陰') + g : '',
   };

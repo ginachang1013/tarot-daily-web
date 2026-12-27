@@ -1,0 +1,60 @@
+// 文字和一致性：每一頁都不能有缺字、重複、不該預測的事；重點、內文、分數、長條要同方向
+import { sys, rng, randBirth, El_, check, done, B } from './env.mjs';
+const F = await import('../../js/views/fortune.js');
+const seed = Number(process.argv[2] || 1), N = Number(process.argv[3] || 8);
+const r = rng(seed), issues = {};
+const add = (k, x) => { (issues[k] = issues[k] || []).push(x); };
+const FORBID = /晚婚|早婚|婚期|離婚|結婚年|懷孕|流產|死亡|過世|癌|絕症|體重|異性緣|被騙|第三人|由.{1,8}改成/;
+const HOLE = /\{\w+\}|undefined|NaN|\[object|null|。。|，，|：。|；。|，。|、。|：：|（）|^，|－－/;
+let pages = 0;
+function scan(where, lines) {
+  pages++;
+  const seen = new Set();
+  for (const x of lines.filter(Boolean)) {
+    if (HOLE.test(x)) add('缺字或標點', `${where}：${x.slice(0, 60)}`);
+    if (FORBID.test(x)) add('不該預測', `${where}：${x.match(FORBID)[0]}・${x.slice(0, 60)}`);
+    for (const s of x.split(/(?<=[。；])/)) { const k = s.trim(); if (k.length < 16 || /^天干.{2}(（..）)?、地支本氣/.test(k)) continue; if (seen.has(k)) add('同頁重複', `${where}：${k.slice(0, 60)}`); seen.add(k); }
+  }
+}
+const lines = (o) => [o.summary, ...(o.paras || []), ...(o.cats || []).flatMap((c) => [...c.paras, c.single, c.partner]), o.flat, ...(o.tail || []), ...(o.events || [])];
+const leafs = (el, out = []) => { for (const e of el.walk()) { const own = e.childNodes.filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim(); if (own) out.push(own); } return out; };
+const variants = [(b) => b, (b) => ({ ...b, gender: '' }), (b) => ({ ...b, time: '', place: null }), (b) => ({ ...b, place: null }), (b) => b, (b) => b];
+for (let i = 0; i < N; i++) {
+  const b = variants[i % variants.length](randBirth(r, 1946, 2015)), tag = `${b.date} ${b.time || '無時'} ${b.gender || '無性別'}${b.place ? '' : ' 無地點'}`;
+  for (const id of ['bazi', 'astro', 'ziwei']) {
+    if (id === 'ziwei' && !b.time) continue;
+    const s = await sys(id, b);
+    for (const y of [2026, 2027 + (i % 4)]) {
+      const Y = s.year(y); scan(`${id} ${tag} ${y}`, lines(Y));
+      for (const p of Y.periods.filter((_, k) => k % 4 === i % 4)) {
+        const d = s.detail(p); scan(`${id} ${tag} ${d.title}`, lines(d));
+        if (d.items.length && Math.abs(d.items.reduce((a, x) => a + x.pts, 0) - d.score) > 0.25) add('明細加起來不等於分數', `${id} ${tag} ${d.title}`);
+      }
+      if (Y.items.length && Math.abs(Y.items.reduce((a, x) => a + x.pts, 0) - Y.score) > 0.25) add('明細加起來不等於分數', `${id} ${tag} ${y}`);
+      if (id === 'astro') for (const x of lines(Y)) if (/都在容許度內/.test(x || '')) add('整年容許度', tag);
+      if (Y.level && ((Y.level.dots >= 4 && !/比較順的是/.test(Y.summary) && !/平穩/.test(Y.summary)) || (Y.level.dots <= 2 && !/要留意的是|壓力在|費力/.test(Y.summary)))) add('等級和重點對不上', `${id} ${tag} ${y}`);
+    }
+    if (id === 'bazi' && s.decades()) for (const d of s.decades()) {
+      const x = s.decade(d.k); scan(`大運 ${tag} ${d.title}`, lines(x));
+      const work = x.cats.flatMap((c) => c.paras).join('');
+      if (/會受到考驗/.test(x.summary) && /可以化解/.test(work)) add('大運重點和內文相反', `${tag} ${d.title}`);
+      if (/整體是順的十年/.test(x.summary) !== (d.halves.frontLevel.dots >= 4 && d.halves.backLevel.dots >= 4)) add('大運重點和長條相反', `${tag} ${d.title}`);
+      const sg = b.gender === '女' ? '官殺' : '財';
+      if (/沒有配偶星/.test(work) && (B.HIDE[d.gz[1]].some((g) => B.GROUP[B.tenGod(s.chart.dm, g)] === sg) || B.relations(s.chart, d.gz).some((z) => z.group === sg))) add('配偶星漏看藏干', `${tag} ${d.title}`);
+      x.years.forEach((y) => { if (y.level.name !== s.year(y.y).level.name) add('大運頁和流年頁等級不同', `${tag} ${y.y}`); });
+    }
+    if (id === 'ziwei' && s.decades()) for (const d of s.decades()) scan(`大限 ${tag} ${d.title}`, lines(s.decade(d.k)));
+    if (id === 'astro') { const d = s.decade(); scan(`星座十年 ${tag}`, [...lines(d), ...d.intro, ...d.planets.flatMap((p) => [p.intro, ...p.lines.map((l) => p.name + l)])]); }
+    // 整頁：本命頁和總覽
+    for (const path of [`/fortune/natal/${id}`, '/fortune']) {
+      localStorage.setItem('tarot-fortune-sys', id);
+      const root = new El_('div'); await F.render(root, [id], path); await new Promise((q) => setTimeout(q, 30));
+      const t = leafs(root); scan(`頁面 ${path} ${id} ${tag}`, t);
+      if (t.length < 15) add('頁面沒有內容', `${path} ${id} ${tag} ${t.join('|')}`);
+    }
+    for (const x of s.rules) if (HOLE.test(x)) add('缺字或標點', x.slice(0, 50));
+  }
+}
+for (const k of ['缺字或標點', '不該預測', '同頁重複', '明細加起來不等於分數', '整年容許度', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '頁面沒有內容'])
+  check(`${k}（第 ${seed} 組，${pages} 頁）`, !issues[k], issues[k] ? `${issues[k].length} 個，例如 ${[...new Set(issues[k])].slice(0, 4).join('；')}` : '');
+done();
