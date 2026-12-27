@@ -62,7 +62,9 @@ function yearOf(id, sys, date) {
 async function overview(root) {
   const page = h('div', {}, h('p', { class: 'center muted' }, '計算中…'));
   const seg = h('div', { class: 'seg', role: 'tablist', style: { marginTop: '4px' } });
-  root.append(h('div', { class: 'topbar' }, h('h1', {}, '運勢')), seg,
+  const jumps = h('div', { class: 'jump-row' });
+  jumps.hidden = true;
+  root.append(h('div', { class: 'topbar' }, h('h1', {}, '運勢')), seg, jumps,
     h('p', { class: 'muted small', style: { margin: '8px 4px 0', lineHeight: 1.6 } }, '三套是各自獨立的算法，說法不同很正常。第一次看，建議從星座的本命開始，再挑一套固定看就好。'), page);
 
   const drawSeg = () => fill(seg, ...['astro', 'bazi', 'ziwei'].map((id) => h('button', {
@@ -77,7 +79,7 @@ async function overview(root) {
     try {
       ({ birth, sys, entries } = await loadAll(id));
       t = await natalTexts(id);
-    } catch (err) { failed(page); return; }
+    } catch (err) { jumps.hidden = true; failed(page); return; }
     if (getSys() !== id) return;
     const now = new Date();
     const parts = [birthRow(birth, draw)];
@@ -88,6 +90,7 @@ async function overview(root) {
       // 紫微沒有時辰排不出盤：只放說明和填寫按鈕，流年、流月都不顯示
       parts.push(h('div', { class: 'panel stack' }, para(sys.texts.noTime), h('button', { class: 'btn primary block', onclick: () => editBirth(draw) }, birth?.date ? '填出生時間' : '設定生日和時間')),
         h('div', { class: 'list', style: { marginTop: '18px' } }, h('button', { class: 'item', onclick: () => rulesSheet(sys, t) }, h('span', {}, '怎麼算的'), h('span', { class: 'chev' }, '›'))));
+      jumps.hidden = true;
       fill(page, ...parts);
       return;
     } else if (!sys.chart) {
@@ -110,7 +113,8 @@ async function overview(root) {
     const thisYear = yearOf(id, sys, now);
     const y = yearSel[id] ?? thisYear;
     const yr = sys.year(y);
-    parts.push(secTitle('流年', y === thisYear ? '今年' : ''),
+    const yearHead = secTitle('流年', y === thisYear ? '今年' : '');
+    parts.push(yearHead,
       h('div', { class: 'panel stack', style: { gap: '8px' } },
         h('div', { class: 'cal-head', style: { margin: 0 } },
           h('button', { class: 'arrow', 'aria-label': '上一年', onclick: () => { yearSel[id] = y - 1; draw(); } }, '‹'),
@@ -127,7 +131,8 @@ async function overview(root) {
 
     // 3 流月
     const cur = sys.periodAt(now);
-    parts.push(secTitle('流月', sys.noScore ? '點月份或下面這列' : '點長條或下面這列'),
+    const monthHead = secTitle('流月', sys.noScore ? '點月份或下面這列' : '點長條或下面這列');
+    parts.push(monthHead,
       h('div', { class: 'list' },
         h('button', { class: 'item', style: { background: 'var(--teal-tint)' }, onclick: () => go(monthPath(id, cur)) },
           h('div', {}, h('div', { style: { color: 'var(--teal)' } }, `本月：${cur.title}`), h('div', { class: 'muted small' }, id === 'astro' ? cur.sub : cur.range)),
@@ -138,9 +143,26 @@ async function overview(root) {
         h('button', { class: 'item', onclick: () => rulesSheet(sys, t) }, h('span', {}, '怎麼算的'), h('span', { class: 'chev' }, '›'))),
       h('p', { class: 'muted small', style: { margin: '10px 4px 24px' } }, `${sys.noScore ? '解讀' : '等級'}是固定規則算出來的參考，不是準確預測。要在日記的月曆、年度上顯示運勢，可以用日記右上角的按鈕。`));
     fill(page, ...parts);
+    // 最上面的「今年」「本月」：跳到這一頁的流年、流月。翻到別的年份時，按「今年」會先翻回今年
+    fill(jumps,
+      h('button', { class: 'btn', 'aria-label': '跳到今年的流年', onclick: async () => {
+        if (y === thisYear) { scrollToHead(yearHead); return; }
+        delete yearSel[id];
+        const head = await draw();
+        if (head) scrollToHead(head);
+      } }, '今年', h('span', { 'aria-hidden': 'true' }, '↓')),
+      h('button', { class: 'btn', 'aria-label': '跳到本月的流月', onclick: () => scrollToHead(monthHead) }, '本月', h('span', { 'aria-hidden': 'true' }, '↓')));
+    jumps.hidden = false;
     runPendingJump();
+    return yearHead;
   }
   draw();
+}
+
+function scrollToHead(el) {
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  el.classList.add('jump-target');
+  el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
 }
 
 function secTitle(t, sub) {
