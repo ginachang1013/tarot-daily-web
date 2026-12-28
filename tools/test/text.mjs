@@ -1,6 +1,7 @@
 // 文字和一致性：每一頁都不能有缺字、重複、不該預測的事；重點、內文、分數、長條要同方向
 import { sys, rng, randBirth, El_, check, done, B } from './env.mjs';
 const F = await import('../../js/views/fortune.js');
+const P = await import('../../js/systems.js');
 const seed = Number(process.argv[2] || 1), N = Number(process.argv[3] || 8);
 const r = rng(seed), issues = {};
 const add = (k, x) => { (issues[k] = issues[k] || []).push(x); };
@@ -31,8 +32,12 @@ for (let i = 0; i < N; i++) {
     const s = await sys(id, b);
     for (const y of [2026, 2027 + (i % 4)]) {
       const Y = s.year(y); scan(`${id} ${tag} ${y}`, lines(Y), Y.summary, Y.basis);
+      const cur = P.periodYear(id, s.periodAt(new Date()));
+      const other = (o, yy) => yy !== cur && JSON.stringify(lines(o)).includes('今年');
+      if (other(Y, y)) add('別的年份寫今年', `${id} ${tag} ${y}`);
       for (const p of Y.periods.filter((_, k) => k % 4 === i % 4)) {
         const d = s.detail(p); scan(`${id} ${tag} ${d.title}`, lines(d), d.summary, d.basis);
+        if (other(d, P.periodYear(id, p))) add('別的年份寫今年', `${id} ${tag} ${d.title}`);
         if (d.items.length && Math.abs(d.items.reduce((a, x) => a + x.pts, 0) - d.score) > 0.25) add('明細加起來不等於分數', `${id} ${tag} ${d.title}`);
       }
       if (Y.items.length && Math.abs(Y.items.reduce((a, x) => a + x.pts, 0) - Y.score) > 0.25) add('明細加起來不等於分數', `${id} ${tag} ${y}`);
@@ -75,6 +80,6 @@ for (let i = 0; i < N; i++) {
     for (const x of s.rules) if (HOLE.test(x)) add('缺字或標點', x.slice(0, 50));
   }
 }
-for (const k of ['缺字或標點', '不該預測', '同頁重複', '重點夾術語', '重點缺依據', '流年漏寫相位', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '換運日期', '頁面沒有內容'])
+for (const k of ['缺字或標點', '不該預測', '同頁重複', '重點夾術語', '重點缺依據', '流年漏寫相位', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '換運日期', '頁面沒有內容', '別的年份寫今年'])
   check(`${k}（第 ${seed} 組，${pages} 頁）`, !issues[k], issues[k] ? `${issues[k].length} 個，例如 ${[...new Set(issues[k])].slice(0, 4).join('；')}` : '');
 done();

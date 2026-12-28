@@ -61,8 +61,32 @@ let birthCache;
 export async function loadSystem(id, { fresh = false } = {}) {
   if (id === 'none' || !id) return null;
   if (fresh) resetSystems();
-  if (!systems[id]) systems[id] = ({ bazi: makeBazi, astro: makeAstro, ziwei: makeZiwei })[id]().catch((e) => { delete systems[id]; throw e; });
+  if (!systems[id]) systems[id] = ({ bazi: makeBazi, astro: makeAstro, ziwei: makeZiwei })[id]().then((x) => yearWords(id, x)).catch((e) => { delete systems[id]; throw e; });
   return systems[id];
+}
+/** 某段時間屬於哪一年：八字以立春換年（丑月在隔年 1 月，仍屬前一年），紫微以農曆年 */
+export function periodYear(id, p) {
+  if (id === 'ziwei') return p.raw.year;
+  if (id === 'bazi') return p.raw.gz[1] === '丑' ? p.start.getFullYear() - 1 : p.start.getFullYear();
+  return p.start.getFullYear();
+}
+const SKIP = new Set(['periods', 'view', 'raw', 'h', 'hs', 'ms', 's', 'start', 'end', 'years']);
+/** 把解讀裡的「今年」換成年份：看的不是今年時用 */
+export function sayYear(o, label) {
+  if (typeof o === 'string') return o.replaceAll('今年', label);
+  if (Array.isArray(o)) return o.map((x) => sayYear(x, label));
+  if (!o || typeof o !== 'object' || Object.getPrototypeOf(o) !== Object.prototype) return o;
+  const out = {};
+  for (const [k, v] of Object.entries(o)) out[k] = SKIP.has(k) ? v : sayYear(v, label);
+  return out;
+}
+/** 流年頁、流月頁看的不是今年時，「今年」改寫成那一年的年份 */
+function yearWords(id, x) {
+  const cur = () => periodYear(id, x.periodAt(new Date()));
+  const year0 = x.year.bind(x), detail0 = x.detail.bind(x);
+  x.year = (y) => { const o = year0(y); return y === cur() ? o : sayYear(o, `${y} 年`); };
+  x.detail = (p) => { const o = detail0(p), y = periodYear(id, p); return y === cur() ? o : sayYear(o, `${y} 年`); };
+  return x;
 }
 export function resetSystems() { delete systems.bazi; delete systems.astro; delete systems.ziwei; birthCache = undefined; }
 async function birth() {
