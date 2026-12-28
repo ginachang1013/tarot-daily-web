@@ -287,8 +287,8 @@ export function houseParas(n, t) {
   const GROUP_OF = { Sun: 'lum', Moon: 'lum', Venus: 'ben', Jupiter: 'ben', Mars: 'mal', Saturn: 'mal', Pluto: 'mal', Mercury: 'mer', Uranus: 'out', Neptune: 'out' };
   const bodies = n.bodies.filter((b) => b.key !== 'Moon' || n.hasTime);
   const rulerSeen = {};
-  let open = 0, rk0 = 0, self = 0;
-  const toneN = {}, viaSeen = new Set();
+  let open = 0, self = 0;
+  const toneN = {};
   return n.cusps.map((cusp, i) => {
     const hn = i + 1, inside = bodies.filter((b) => b.house === hn);
     const out = [];
@@ -305,16 +305,15 @@ export function houseParas(n, t) {
     }
     const rk = RULER[signOf(cusp)], rb = n.bodies.find((b) => b.key === rk);
     if (rb?.house) {
-      const P = ZH[rk] + (hn === 1 ? H.chartRuler : '');
-      let x;
-      if (rulerSeen[rk] && rulerSeen[rk] === rb.house) x = H.sameHome.replace('{P}', ZH[rk]).replace(/\{x\}/g, rb.house).replace('{subj}', R.subj[hn]);
-      else if (rulerSeen[rk]) x = H.same.replace('{P}', ZH[rk]).replace('{subj}', R.subj[hn]).replace('{prev}', rulerSeen[rk]).replace('{x}', rb.house);
-      else if (rb.house === hn) x = H.self[self++ % H.self.length].replace('{P}', P).replace('{subj}', R.subj[hn]);
-      else if (viaSeen.has(rb.house)) x = H.viaAgain.replace('{P}', P).replace(/\{x\}/g, rb.house).replace('{subj}', R.subj[hn]).replace('{d}', t.domain[rb.house]);
-      else x = H.ruler[rk0++ % H.ruler.length].replace('{P}', P).replace('{x}', rb.house).replace('{subj}', R.subj[hn]).replace('{via}', R.via[rb.house]);
+      const x = rb.house;
+      // 每宮直接講自己這一宮跟宮主星所在那一宮怎麼連起來，不叫讀者去翻別宮
+      let s = x === hn ? H.self[self++ % H.self.length].replace('{P}', ZH[rk] + (hn === 1 ? H.chartRuler : '')).replace('{subj}', R.subj[hn])
+        : H.ruler.replace('{P}', ZH[rk] + (hn === 1 ? H.chartRuler : '')).replace('{x}', x).replace('{xs}', H.short[x]).replace('{link}', H.link[hn][x]);
+      // 同一顆星也管前面某一宮：只在後面這一宮補一句兩邊怎麼互相影響（前面那宮就是它所在的宮時不必再說）
+      const prev = rulerSeen[rk];
+      if (prev && prev !== x) s += H.share.replace('{P}', ZH[rk]).replace('{prev}', prev).replace('{ps}', H.short[prev]).replace('{state}', H.state[prev]).replace('{target}', H.target[hn]);
       rulerSeen[rk] = rulerSeen[rk] || hn;
-      if (rb.house !== hn) viaSeen.add(rb.house);
-      out.push(x);
+      out.push(s);
     }
     return { n: hn, cusp, inside: inside.map((b) => b.zh), text: out.join('') };
   });

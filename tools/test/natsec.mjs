@@ -1,5 +1,5 @@
 // 星座本命整頁：宮位一區、主要相位一小段、六類之間不重複；空宮不要每宮同一句；句型不要只差星名
-import { sys, rng, randBirth, check, done, El_ } from './env.mjs';
+import { sys, rng, randBirth, check, done, El_, Sys } from './env.mjs';
 const F = await import('../../js/views/fortune.js');
 const S = await import('../../js/astro.js');
 const NC = await import('../../js/astro-natcat.js');
@@ -11,11 +11,14 @@ const FORBID = /晚婚|早婚|婚期|離婚|結婚年|懷孕|流產|死亡|過�
 const shape = (x) => x.replace(/太陽|月亮|水星|金星|火星|木星|土星|天王星|海王星|冥王星|上升|天頂/g, 'P').replace(/(牡羊|金牛|雙子|巨蟹|獅子|處女|天秤|天蠍|射手|摩羯|水瓶|雙魚)座?/g, 'S').replace(/[火土風水]象/g, 'E').replace(/\d+/g, 'N').replace(/（[^）]*）/g, '');
 const prob = {}, add = (k, x) => { (prob[k] = prob[k] || []).push(x); };
 const leaves = (el, out = []) => { const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim(); if (own) out.push(own); for (const c of el.children || []) leaves(c, out); return out; };
-let withH = 0, noH = 0;
+let withH = 0, noH = 0, wholeN = 0;
 for (let i = 0; i < N; i++) {
   let b = randBirth(r, 1940, 2015);
   if (i % 5 === 1) b = { ...b, time: '', place: null }; else if (i % 5 === 2) b = { ...b, place: null };
+  // 普拉西度制和整宮制輪流測
+  Sys.setHouseSystem(i % 2 ? 'whole' : 'placidus');
   const s = await sys('astro', b);
+  if (s.chart.system === 'whole' && s.chart.cusps) wholeN++;
   const root = new El_('div'); await F.render(root, ['astro'], '/fortune/natal/astro'); await new Promise((q) => setTimeout(q, 20));
   const L = leaves(root), all = L.join('\n');
   const at = (h) => L.indexOf(h);
@@ -34,6 +37,11 @@ for (let i = 0; i < N; i++) {
     if (paras.length < 12) add('宮的內文太少', `${tag} ${paras.length} 段`);
     for (const p of paras) if (p.split('。').filter(Boolean).length < 2) add('宮只有一句', `${tag} ${p}`);
     if ((houses.match(/空宮/g) || []).length > (s.chart.cusps.length + 2)) add('空宮說明重複', tag);
+    // 同宮主星不能叫讀者去翻別宮；宮主星落在哪一宮要寫出那一宮是什麼
+    const OLD = /宮主星同樣是|一起走|都落在第|也跟第 \d+ 宮的事|同樣跟/;
+    if (OLD.test(houses + cats)) add('同宮主星舊句型', `${tag} ${(houses + cats).match(OLD)[0]}`);
+    for (const m of houses.matchAll(/宮主星\S{2,3}(（[^）]*）)?落在第 (\d+) 宮(.)/g)) if (m[3] !== '（') add('宮主星沒寫那宮是什麼', `${tag} ${m[0]}`);
+    for (const m of houses.matchAll(/也管第 (\d+) 宮(.)/g)) if (m[2] !== '（') add('宮主星沒寫那宮是什麼', `${tag} ${m[0]}`);
     // 六類：每類一句宮位的綜合說法；結論用到的宮位訊號，這一類的文字裡要看得到
     for (const c of NC.natalCats(s.chart, T, AT)) {
       const body = c.paras.slice(1).join(''), hl = body.match(/(從宮位看|放到宮位上看|宮位這邊)，[^。]*。/);
@@ -61,7 +69,9 @@ for (let i = 0; i < N; i++) {
     }
   }
 }
-for (const k of ['段落順序', '缺字或標點', '不該預測', '六類還有宮位細節', '少了宮', '宮的內文太少', '宮只有一句', '空宮說明重複', '六類沒有宮位句', '結論的宮位沒依據', '沒時間沒寫原因', '相位數量對不上', '相位只有一句', '相位少於三句', '同頁重複', '只差星名的句型重複'])
+for (const k of ['段落順序', '缺字或標點', '不該預測', '六類還有宮位細節', '少了宮', '宮的內文太少', '宮只有一句', '空宮說明重複', '同宮主星舊句型', '宮主星沒寫那宮是什麼', '六類沒有宮位句', '結論的宮位沒依據', '沒時間沒寫原因', '相位數量對不上', '相位只有一句', '相位少於三句', '同頁重複', '只差星名的句型重複'])
   check(`星座本命宮位和相位 ${k}（${N} 張盤，${withH} 張有宮位）`, !prob[k], prob[k] ? `${prob[k].length} 個，例如 ${prob[k].slice(0, 3).join('；')}` : '');
 check('星座本命 有測到沒宮位的盤', noH > 0);
+check(`星座本命 有測到整宮制（${wholeN} 張）`, wholeN > 0);
+Sys.setHouseSystem('placidus');
 done();
