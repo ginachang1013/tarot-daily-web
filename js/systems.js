@@ -594,7 +594,7 @@ async function makeAstro() {
     const same = shown.filter((h) => h.pts * dir > 0).length, opp = shown.filter((h) => h.pts * dir < 0).length;
     if (opp <= same) return { text: '', basis: [] };
     const rest = s.items.filter((h) => !shown.includes(h) && h.pts * dir > 0).sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts)).slice(0, 2);
-    if (rest.length) return { text: dir > 0 ? '下面寫的雖然多半是壓力，但還有別的助力，整體還是比你平常順。' : '下面寫的雖然多半是順的，但還有別的壓力，整體還是比你平常費力。', basis: [`${dir > 0 ? '另外的助力' : '另外的壓力'}：${rest.map((h) => `${S.ZH[h.body]}${h.aspect}本命${S.ZH[h.point]}`).join('、')}`] };
+    if (rest.length) return { text: dir > 0 ? '寫到的影響裡壓力比較多，但還有別的助力，整體還是比你平常順。' : '寫到的影響裡順的比較多，但還有別的壓力，整體還是比你平常費力。', basis: [`${dir > 0 ? '另外的助力' : '另外的壓力'}：${rest.map((h) => `${S.ZH[h.body]}${h.aspect}本命${S.ZH[h.point]}`).join('、')}`] };
     return { text: dir > 0 ? `壓力的事比較多，但還是比你平常的${unit}少，所以算偏順。` : `順的事比較多，但還是比你平常的${unit}少，所以算偏費力。`, basis: [] };
   };
   const lunationParas = (evs) => {

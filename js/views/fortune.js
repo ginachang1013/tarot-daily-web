@@ -427,7 +427,6 @@ function baziNatalCard(c, t, pt) {
     h('div', { class: 'muted small' }, '五行分布'),
     bars(c.dist),
     favChips(c),
-    (() => { const dy = dayunAt(c, new Date().getFullYear()); return dy ? para(`目前大運：${dy.gz}（${dy.startYear}–${dy.endYear}）`) : null; })(),
     ...c.notes.map((x) => h('div', { class: 'warn' }, x)));
 }
 
