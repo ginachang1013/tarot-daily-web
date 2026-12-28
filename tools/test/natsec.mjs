@@ -2,8 +2,11 @@
 import { sys, rng, randBirth, check, done, El_ } from './env.mjs';
 const F = await import('../../js/views/fortune.js');
 const S = await import('../../js/astro.js');
+const NC = await import('../../js/astro-natcat.js');
+import fs from 'fs';
+const T = JSON.parse(fs.readFileSync(new URL('../../data/natal-astro.json', import.meta.url))), AT = JSON.parse(fs.readFileSync(new URL('../../data/astro-texts.json', import.meta.url)));
 const N = Number(process.argv[2] || 120), r = rng(Number(process.argv[3] || 11));
-const HOLE = /\{\w+\}|undefined|NaN|null|。。|，，|：。|；。|，。|、。|（）|(不過|但|只是)要留意的是/;
+const HOLE = /\{\w+\}|undefined|NaN|null|。。|，，|：。|；。|，。|、。|（）|(不過|但|只是)要留意的是|你你/;
 const FORBID = /晚婚|早婚|婚期|離婚|結婚年|懷孕|流產|死亡|過世|癌|絕症|體重|第三人|疾病/;
 const shape = (x) => x.replace(/太陽|月亮|水星|金星|火星|木星|土星|天王星|海王星|冥王星|上升|天頂/g, 'P').replace(/(牡羊|金牛|雙子|巨蟹|獅子|處女|天秤|天蠍|射手|摩羯|水瓶|雙魚)座?/g, 'S').replace(/[火土風水]象/g, 'E').replace(/\d+/g, 'N').replace(/（[^）]*）/g, '');
 const prob = {}, add = (k, x) => { (prob[k] = prob[k] || []).push(x); };
@@ -31,6 +34,13 @@ for (let i = 0; i < N; i++) {
     if (paras.length < 12) add('宮的內文太少', `${tag} ${paras.length} 段`);
     for (const p of paras) if (p.split('。').filter(Boolean).length < 2) add('宮只有一句', `${tag} ${p}`);
     if ((houses.match(/空宮/g) || []).length > (s.chart.cusps.length + 2)) add('空宮說明重複', tag);
+    // 六類：每類一句宮位的綜合說法；結論用到的宮位訊號，這一類的文字裡要看得到
+    for (const c of NC.natalCats(s.chart, T, AT)) {
+      const body = c.paras.slice(1).join(''), hl = body.match(/(從宮位看|放到宮位上看|宮位這邊)，[^。]*。/);
+      if (!hl) { add('六類沒有宮位句', `${tag} ${c.key}`); continue; }
+      for (const [, p, h] of c.paras[0].matchAll(/(太陽|月亮|水星|金星|火星|木星|土星|天王星|海王星|冥王星)在第 (\d+) 宮/g)) if (!new RegExp(`${p}[^；]*在第 ${h} 宮`).test(hl[0])) add('結論的宮位沒依據', `${tag} ${c.key} ${p}在第 ${h} 宮`);
+      for (const [, p] of c.paras[0].matchAll(/宮主星(太陽|月亮|水星|金星|火星|木星|土星|天王星|海王星|冥王星)在本宮/g)) if (!hl[0].includes(`宮主星${p}就在`)) add('結論的宮位沒依據', `${tag} ${c.key} 宮主星${p}`);
+    }
   } else {
     noH++;
     if (!/算不出宮位/.test(houses)) add('沒時間沒寫原因', tag);
@@ -51,7 +61,7 @@ for (let i = 0; i < N; i++) {
     }
   }
 }
-for (const k of ['段落順序', '缺字或標點', '不該預測', '六類還有宮位細節', '少了宮', '宮的內文太少', '宮只有一句', '空宮說明重複', '沒時間沒寫原因', '相位數量對不上', '相位只有一句', '相位少於三句', '同頁重複', '只差星名的句型重複'])
+for (const k of ['段落順序', '缺字或標點', '不該預測', '六類還有宮位細節', '少了宮', '宮的內文太少', '宮只有一句', '空宮說明重複', '六類沒有宮位句', '結論的宮位沒依據', '沒時間沒寫原因', '相位數量對不上', '相位只有一句', '相位少於三句', '同頁重複', '只差星名的句型重複'])
   check(`星座本命宮位和相位 ${k}（${N} 張盤，${withH} 張有宮位）`, !prob[k], prob[k] ? `${prob[k].length} 個，例如 ${prob[k].slice(0, 3).join('；')}` : '');
 check('星座本命 有測到沒宮位的盤', noH > 0);
 done();

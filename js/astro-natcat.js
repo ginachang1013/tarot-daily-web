@@ -142,13 +142,13 @@ export function natalCats(n, t, at) {
         });
         if (hn === C.main && !inside.length) house.push({ empty: hn }); // 整頁只解釋一次
       }
-      for (const hn of C.houses) houses.push({ n: hn, cusp: n.cusps[hn - 1], inside: bodies.filter((b) => b.house === hn).map((b) => b.zh) });
+      for (const hn of C.houses) houses.push({ n: hn, cusp: n.cusps[hn - 1], inside: bodies.filter((b) => b.house === hn).map((b) => b.zh), keys: bodies.filter((b) => b.house === hn).map((b) => b.key) });
       const hn = C.main, cusp = n.cusps[hn - 1], rk = RULER[signOf(cusp)], rb = bodies.find((b) => b.key === rk);
       if (rb?.house) {
         const R = t.ruler;
         const s = (rb.house === hn ? T.rulerSelf.replace(/\{h\}/g, hn).replace('{subj}', R.subj[hn]) : T.ruler.replace('{h}', hn).replace('{x}', rb.house).replace('{subj}', R.subj[hn]).replace('{via}', R.via[rb.house]))
           .replace(/\{P\}/g, rb.zh).replace('{sign}', sign(cusp)).replace('{cr}', hn === 1 ? T.chartRuler : '');
-        ruler = { text: s, k: rk };
+        ruler = { text: s, k: rk, rb, hn };
         if (rb.house === hn) add(0.5, `宮主星${rb.zh}在本宮`);
         digOf(rk, '宮主星');
       }
@@ -182,6 +182,28 @@ export function natalCats(n, t, at) {
   const glossed = new Set(), digSaid = new Map(), digTypeSaid = new Map();
   let moreN = 0;
   const digDone = new Set();
+  // 宮位的綜合說法：每類一句，點出主要宮位的宮頭、宮裡的行星和宮主星（細節在「宮位」一區）
+  const HL = T.hl, hlN = { open: 0, pos: 0, neg: 0, mid: 0, r: 0 };
+  const houseLine = (cat, R) => {
+    if (!hasH) return '';
+    const C = R.C, nn = HL.noun[cat], parts = [];
+    const hn = C.main, cusp = n.cusps[hn - 1];
+    const onAngle = (hn === 1) || (hn === 10 && n.mc !== null && signOf(cusp) === signOf(n.mc));
+    if (!onAngle && HL.m[cat]) parts.push(HL.cusp.replace('{h}', hn).replace('{d}', t.domain[hn]).replace('{sign}', sign(cusp)).replace('{m}', HL.m[cat][elementOf(cusp)]));
+    const ins = [...R.houses].sort((a, b) => (a.n === hn ? -1 : b.n === hn ? 1 : 0)).flatMap((h) => h.keys.map((k, i) => ({ k, zh: h.inside[i], h: h.n })));
+    if (ins.length) {
+      const w = ins.reduce((a, x) => a + IN_W[x.k], 0), kind = w >= 1 ? 'pos' : w <= -1 ? 'neg' : 'mid';
+      const hs = [...new Set(ins.map((x) => x.h))];
+      const L = hs.map((h) => `${joinL(ins.filter((x) => x.h === h).map((x) => x.zh))}在第 ${h} 宮`).join('，'), arr = HL[`in${kind[0].toUpperCase()}${kind.slice(1)}`];
+      parts.push(arr[hlN[kind]++ % arr.length].replace('{L}', L).replace('{n}', nn));
+    }
+    if (R.ruler) {
+      const { rb } = R.ruler;
+      parts.push(rb.house === hn ? HL.rSelf.replace('{P}', rb.zh).replace('{h}', hn).replace('{n}', nn)
+        : HL.rOther[hlN.r++ % HL.rOther.length].replace('{P}', rb.zh).replace('{x}', rb.house).replace('{n}', nn).replace('{d}', t.domain[rb.house]));
+    }
+    return parts.length ? HL.open[hlN.open++ % HL.open.length] + parts.join('；') + '。' : '';
+  };
   const aspText = (cat, { f, name }) => {
     const kind = aspKind(name, f), own = T.catAsp[cat];
     return own ? own[kind === 'conj' ? CONJ_AS[f] : kind][f] : (T.asp[kind][f] || T.asp[CONJ_AS[f]][f]).replace('{s}', T.subj[cat]);
@@ -218,9 +240,9 @@ export function natalCats(n, t, at) {
       else lead += W.mixed.replace('{pos}', top(1, 2)).replace('{neg}', top(-1, 2)) + T.so[cat];
     }
     const paras = [lead];
-    const p2 = [...style, ...digTxt].join('');
+    const p2 = [...style, ...digTxt, houseLine(cat, R)].join('');
     if (p2) paras.push(p2);
-    // 宮裡的行星和宮主星寫在「宮位」一段，這裡只算進結論
+    // 宮位細節寫在「宮位」一區，這裡只用一句綜合說法
     // 相位寫成一段：先寫跟結論同方向的，再用「不過／好在」接另一邊，別類主場的用「另外」帶過
     const asp = [];
     const sgn = tone === 'hard' ? -1 : 1;
@@ -298,14 +320,17 @@ export function houseParas(n, t) {
   });
 }
 /** 主要相位：每組一小段：兩顆星的關係、通常怎麼表現、順和要留意的一面 */
+// 表現句多半省略主詞；接在關係句後面時補上「你」，開頭輪流換；本身已有主詞的不動
+const HAS_SUBJ = /^(想要的|想法和|想做的事|自我和|表達和|想被愛|情緒和|想法和情緒|熱情和|感情中|擴張和|想要自由|交友圈|該穩定|一邊想|細節|現實和|力氣|信念和|靈感|感情能|心裡的自己|說的話|個人特質|家庭和|工作|喜歡的工作|事業是|事業有|職涯|學習和人脈|眼神和|外表和|氣質|親和力|情緒界線|情緒來得)/;
 export function aspectParas(asp, t) {
-  let r = 0, w = 0, g = 0, s = 0;
+  let r = 0, w = 0, g = 0, s = 0, u = 0;
+  const subj = (x) => (HAS_SUBJ.test(x) ? x : (x.startsWith('生在') ? '你' : ['你', '通常你', '平常的你'][u++ % 3]) + x);
   return asp.map((a) => {
     const key = `${a.a}-${a.b}`, kind = a.name === '合' ? 'conj' : (a.name === '六合' || a.name === '三分') ? 'soft' : 'hard';
     const how = t.pair[key]?.[kind] || t.aspect[a.name].replace('{a}', t.keyword[a.a]).replace('{b}', t.keyword[a.b]);
     const parts = [];
     if (t.aspRel[key]) parts.push(rotate(t.aspRel[key], ['，這一組看', '，兩顆星放在一起，看的是', '，這組相位關係到'], r++));
-    parts.push(how);
+    parts.push(subj(how));
     // 六合、三分寫的是順的一面，補上要留意的；四分、對沖補上好的一面；合相補上要留意的
     let tip = t.aspTip[key]?.[kind];
     if (tip) {
