@@ -1,10 +1,11 @@
 // 運勢分頁
 //   #/fortune                         總覽：上方切換星座／八字／紫微；本命、流年、流月三層
 //   #/fortune/natal/(astro|bazi|ziwei) 本命解讀
+//   #/fortune/year/(astro|bazi|ziwei)/年 某一年（流年）的頁面，可以往前往後翻
 //   #/fortune/month/(astro|bazi|ziwei)/日期 某個月（流月）的頁面，可以往前往後翻
 import { allEntries } from '../db.js';
 import { h, fill, openSheet, confirmSheet, toast, ymd } from '../util.js';
-import { getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSystem, setHouseSystem, zwHuaParas } from '../systems.js';
+import { getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSystem, setHouseSystem, zwHuaParas, signed } from '../systems.js';
 import { climateOf, element, zhiElement, wangShuai, godWeights, GROUP, groupElement, judgeOf, dayunAt, HIDE, whyText, favIntro, edgeText, natalRelations, shenshaZhi, tenGod as tenGodRaw } from '../bazi.js';
 import { signName, degMin, HOUSE_SYSTEMS, SIGNS, signOf, ZH, natalSummary, orbText, ELEMENTS, MODES, elementOf } from '../astro.js';
 import { PLACES } from '../places.js';
@@ -17,7 +18,6 @@ import { go, back } from '../nav.js';
 const SYS_KEY = 'tarot-fortune-sys';
 const getSys = () => { const v = localStorage.getItem(SYS_KEY); return v === 'bazi' || v === 'ziwei' ? v : 'astro'; };
 const NAME = { astro: '星座', bazi: '八字', ziwei: '紫微' };
-const yearSel = {};
 
 const natalCache = {};
 const natalTexts = (id) => {
@@ -34,6 +34,7 @@ export async function render(root, params, path) {
   if (path.startsWith('/fortune/natal/')) return natalPage(root, params[0]);
   if (path.startsWith('/fortune/decade/')) return decadePage(root, params[0], Number(params[1]));
   if (path.startsWith('/fortune/month/')) return monthPage(root, params[0], params[1]);
+  if (path.startsWith('/fortune/year/')) return yearPage(root, params[0], Number(params[1]));
   return overview(root);
 }
 
@@ -102,56 +103,45 @@ async function overview(root) {
       if (id !== 'astro') parts.push(h('div', { class: 'list', style: { marginBottom: '8px' } },
         h('button', { class: 'item', onclick: () => (id === 'bazi' ? openGlossary(sys.chart, t) : openZwGlossary(sys.chart, t)) },
           h('div', {}, h('div', {}, `${NAME[id]}名詞`), h('div', { class: 'muted small' }, id === 'bazi' ? '日主、十神、喜用、忌神是什麼，先看這裡' : '十二宮、主星、四化、大限是什麼，先看這裡')), h('span', { class: 'chev' }, '›'))));
-      parts.push(id === 'astro' ? astroNatalCard(sys.chart) : id === 'bazi' ? baziNatalCard(sys.chart, t, sys.texts) : ziweiNatalCard(sys.chart, t),
-        h('div', { class: 'list', style: { marginTop: '8px' } },
-          h('button', { class: 'item', onclick: () => go(`/fortune/natal/${id}`) },
-            h('span', {}, ({ astro: '看本命解讀（行星落座、落宮、相位）', bazi: '看本命解讀（喜忌、格局、四柱、大運）', ziwei: '看本命解讀（十二宮、生年四化、大限）' })[id]), h('span', { class: 'chev' }, '›'))));
+      const card = id === 'astro' ? astroNatalCard(sys.chart, t) : id === 'bazi' ? baziNatalCard(sys.chart, t, sys.texts) : ziweiNatalCard(sys.chart, t);
+      card.append(moreBtn('看完整本命', ({ astro: '行星、相位、六類', bazi: '喜忌、格局、四柱、六類', ziwei: '十二宮、生年四化、六類' })[id], () => go(`/fortune/natal/${id}`)));
+      parts.push(card);
     }
 
-    if (sys.chart) parts.push(...decadeSection(id, sys, t, draw));
+    const once = onceOnPage();
+    if (sys.chart) parts.push(...decadeSection(id, sys, t, draw, once));
 
-    // 2 流年
+    // 3 流年：今年的等級、重點、12 個月長條；內文和六類在流年頁
     const thisYear = yearOf(id, sys, now);
-    const y = yearSel[id] ?? thisYear;
-    const yr = sys.year(y);
-    const yearHead = secTitle('流年', y === thisYear ? '今年' : '');
-    parts.push(yearHead,
-      h('div', { class: 'panel stack', style: { gap: '8px' } },
-        h('div', { class: 'cal-head', style: { margin: 0 } },
-          h('button', { class: 'arrow', 'aria-label': '上一年', onclick: () => { yearSel[id] = y - 1; draw(); } }, '‹'),
-          h('div', { class: 'title center', style: { cursor: 'default' } }, yr.title, h('div', { class: 'muted small' }, yr.sub)),
-          h('button', { class: 'arrow', 'aria-label': '下一年', onclick: () => { yearSel[id] = y + 1; draw(); } }, '›')),
-        yr.level ? h('div', { class: 'row' }, dots(yr.level), h('strong', {}, yr.level.name), h('span', { class: 'muted small' }, id === 'bazi' ? '流年' : '今年慢行星')) : null,
-        yr.summary ? summaryBox(yr.summary, yr.basis) : null,
-        ...(sys.noScore ? [] : [yearBars(yr.periods, entries, yr.barLabel, (p) => go(monthPath(id, p))),
-          muted(`點長條看那個月。往上加分、往下扣分${yr.periods.some((p) => p.score !== undefined) ? '' : '（設定生日後才有）'}；底下是月份和那段時間抽牌的則數。`)]),
-        ...yr.paras.map((x) => para(x)),
-        ...catBlocks(yr),
-        ...(sys.noScore ? [zwMonthList(yr.periods, entries, (p) => go(monthPath(id, p))),
-          muted('點月份看那個月。月份照農曆，日期是西曆起訖；右邊是那段時間抽牌的則數。')] : [])));
+    const yr = sys.year(thisYear);
+    const yearHead = secTitle('流年', '今年');
+    parts.push(yearHead, secCard({
+      head: cardHead(yr.title, yr.sub),
+      level: yr.level, levelNote: id === 'bazi' ? '流年' : id === 'astro' ? '今年慢行星' : '',
+      summary: once(yr.summary),
+      body: sys.noScore ? [] : [yearBars(yr.periods, entries, yr.barLabel, (p) => go(monthPath(id, p))),
+        muted(`點長條看那個月，往上加分、往下扣分${yr.periods.some((p) => p.score !== undefined) ? '' : '（設定生日後才有）'}；底下是月份和那段時間抽牌的則數。`)],
+      more: ['看完整流年', sys.noScore ? '十二個月、六類' : '六類', () => go(`/fortune/year/${id}/${thisYear}`)],
+    }));
 
-    // 3 流月
+    // 4 流月：本月的等級和重點
     const cur = sys.periodAt(now);
-    const monthHead = secTitle('流月', sys.noScore ? '點月份或下面這列' : '點長條或下面這列');
-    parts.push(monthHead,
-      h('div', { class: 'list' },
-        h('button', { class: 'item', style: { background: 'var(--teal-tint)' }, onclick: () => go(monthPath(id, cur)) },
-          h('div', {}, h('div', { style: { color: 'var(--teal)' } }, `本月：${cur.title}`), h('div', { class: 'muted small' }, id === 'astro' ? cur.sub : cur.range)),
-          h('span', { class: 'spacer' }),
-          cur.level ? h('span', { class: 'row small' }, dots(cur.level), cur.level.name) : cur.badge ? huaLabel(cur) : null,
-          h('span', { class: 'chev' }, '›'))),
+    const cd = sys.detail(cur);
+    const monthHead = secTitle('流月', '本月');
+    parts.push(monthHead, secCard({
+      head: cardHead(cur.title, id === 'astro' ? cur.sub : cur.range),
+      level: cur.level,
+      badge: !cur.level && cur.badge ? huaLabel(cur) : null,
+      summary: once(cd.summary),
+      more: ['看完整流月', '六類、這個月的紀錄', () => go(monthPath(id, cur))],
+    }),
       h('div', { class: 'list', style: { marginTop: '18px' } },
         h('button', { class: 'item', onclick: () => rulesSheet(sys, t) }, h('span', {}, '怎麼算的'), h('span', { class: 'chev' }, '›'))),
       h('p', { class: 'muted small', style: { margin: '10px 4px 24px' } }, `${sys.noScore ? '解讀' : '等級'}是固定規則算出來的參考，不是準確預測。要在日記的月曆、年度上顯示運勢，可以用日記右上角的按鈕。`));
     fill(page, ...parts);
-    // 最上面的「今年」「本月」：跳到這一頁的流年、流月。翻到別的年份時，按「今年」會先翻回今年
+    // 最上面的「今年」「本月」：跳到這一頁的流年、流月
     fill(jumps,
-      h('button', { class: 'btn', 'aria-label': '跳到今年的流年', onclick: async () => {
-        if (y === thisYear) { scrollToHead(yearHead); return; }
-        delete yearSel[id];
-        const head = await draw();
-        if (head) scrollToHead(head);
-      } }, '今年', h('span', { 'aria-hidden': 'true' }, '↓')),
+      h('button', { class: 'btn', 'aria-label': '跳到今年的流年', onclick: () => scrollToHead(yearHead) }, '今年', h('span', { 'aria-hidden': 'true' }, '↓')),
       h('button', { class: 'btn', 'aria-label': '跳到本月的流月', onclick: () => scrollToHead(monthHead) }, '本月', h('span', { 'aria-hidden': 'true' }, '↓')));
     jumps.hidden = false;
     runPendingJump();
@@ -169,6 +159,29 @@ function scrollToHead(el) {
 function secTitle(t, sub) {
   return h('div', { class: 'section-title', style: { display: 'flex', alignItems: 'baseline', gap: '10px' } },
     h('span', { style: { color: 'var(--primary)', fontSize: '15px' } }, t), sub ? h('span', { class: 'muted small' }, sub) : null);
+}
+
+/** 運勢頁幾張卡的重點放在一起看：同一句建議前面寫過，後面就不再寫 */
+function onceOnPage() {
+  const said = new Set();
+  // 整句一樣就拿掉；只有「壓力在…」「比較順的是…」這種分句一樣，改成「壓力也在…」，因為那是這段時間自己的情況
+  return (txt) => txt && txt.split(/(?<=[。！])/).filter((x) => { const k = x.trim(); if (k.length < 10) return true; if (said.has(k)) return false; said.add(k); return true; })
+    .map((x) => x.split(/(?<=；)/).map((c) => { const k = c.replace(/[；。！]$/, ''); if (k.length < 8) return c; const hit = said.has('§' + k); said.add('§' + k); return hit ? c.replace(/^([^「」，]{1,8}?)(在|是)「/, '$1也$2「') : c; }).join('')).join('');
+}
+/** 卡片最上面的標題：跟本命卡同一種字 */
+const cardHead = (title, sub) => h('div', {}, h('div', { class: 'serif', style: { fontSize: '17px', color: 'var(--teal)' } }, title), sub ? h('div', { class: 'muted small' }, sub) : null);
+/** 卡片最下面的「看完整…」：每一段同一個位置、同一種樣子 */
+const moreBtn = (label, sub, onclick) => h('button', { class: 'more-btn', onclick },
+  h('span', {}, h('span', { class: 'lab' }, label), sub ? h('span', { class: 'muted small' }, sub) : null), h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
+/** 運勢頁每一段的卡片：標題、等級（有計分才有）、重點、圖或表，最下面「看完整…」 */
+function secCard({ head, level, levelNote, badge, summary, body = [], more }) {
+  return h('div', { class: 'panel stack', style: { gap: '10px' } },
+    head || null,
+    level ? h('div', { class: 'row' }, dots(level), h('strong', {}, level.name), levelNote ? h('span', { class: 'muted small' }, levelNote) : null) : null,
+    badge || null,
+    summary ? summaryBox(summary) : null,
+    ...body,
+    more ? moreBtn(...more) : null);
 }
 
 function birthRow(birth, redraw) {
@@ -192,11 +205,19 @@ function bigThree(n) {
   return [`太陽${signName(sun.lon)}`, n.hasTime ? `月亮${signName(moon.lon)}` : null, n.asc !== null ? `上升${signName(n.asc)}` : null].filter(Boolean).join('・');
 }
 
-function astroNatalCard(n) {
+/** 星盤上方的一句白話：太陽星座說你是什麼樣的人 */
+function astroLead(n, t) {
+  const sn = SIGNS[signOf(n.bodies[0].lon)];
+  const txt = t.sign.Sun[sn].split('。')[0];
+  return `太陽星座看的是你的核心個性。你的太陽在${sn}座：${txt}。`;
+}
+
+function astroNatalCard(n, t) {
   const s = natalSummary(n);
   const topHouse = Object.entries(s.houses).sort((a, b) => b[1] - a[1])[0];
   return h('div', { class: 'panel stack', style: { gap: '10px' } },
     h('div', { class: 'serif', style: { fontSize: '17px', color: 'var(--teal)' } }, bigThree(n)),
+    para(astroLead(n, t)),
     h('div', { class: 'muted small' }, `元素分布（${s.total} 顆行星${n.hasTime ? '' : '，沒有出生時間不算月亮'}）`),
     bars(ELEMENTS.map((e) => ({ el: e, v: s.el[e] }))),
     para('模式：' + MODES.map((m) => `${m} ${s.mode[m]}`).join('・')),
@@ -244,7 +265,7 @@ const fillT = (x, o) => Object.entries(o).reduce((a, [k, v]) => a.replaceAll(`{$
 function gejuParas(c, t) {
   const G = c.gejuA, F = t.gejuFull, mz = c.pillars[1].zhi;
   const out = [];
-  if (c.special) out.push(`你的命盤符合${c.geju}的條件，喜忌跟著${c.geju}走，不另外看調候（見上面「${c.geju}和喜用忌神」）。`);
+  if (c.special) out.push(`你的命盤符合${c.geju}的條件，喜忌跟著${c.geju}走，不另外看調候（見上面「${c.geju}、喜用和忌神」）。`);
   out.push(fillT(F.how[G.how], { mz, hide: G.hide.join('、'), gan: G.base.gan, gan0: G.hide[0], god: G.base.god, pos: G.base.at ? POS_NAME[G.base.at.key] : '', name: G.name, luTail: F.luTail[G.base.god] || '' })
 );
   if (!c.special) out.push(`${G.name}的特質：${t.geju[G.name]}`);
@@ -356,11 +377,11 @@ function flash(el) {
   el.classList.add('flash');
   setTimeout(() => el.classList.remove('flash'), 1800);
 }
-function jumpTo(id, e) {
+async function jumpTo(id, e) {
   const re = new RegExp(e.jump);
   const el = findText(document.getElementById('view'), re);
   if (el) { flash(el); return; }
-  const target = e.where === 'overview' ? '/fortune' : `/fortune/natal/${id}`;
+  const target = e.where === 'overview' ? '/fortune' : e.where === 'year' ? `/fortune/year/${id}/${yearOf(id, await loadSystem(id), new Date())}` : `/fortune/natal/${id}`;
   if (location.hash.replace(/^#/, '') === target) { toast('這一頁沒有寫到，可以看流年或流月。'); return; }
   pendingJump = re;
   if (e.where === 'overview') localStorage.setItem(SYS_KEY, id);
@@ -423,45 +444,46 @@ function rulesSheet(sys, t) {
 
 // ---------------- 十年：八字大運、紫微大限、星座十年行運 ----------------
 const DEC_NAME = { bazi: '大運', ziwei: '大限', astro: '十年行運' };
-function decadeSection(id, sys, t, redraw) {
-  const c = sys.chart, ft = sys.texts;
-  const out = [secTitle(DEC_NAME[id], id === 'astro' ? '未來十年' : '一生每十年')];
+/** 運勢頁的十年：目前這十年的重點和總圖，按鈕進十年頁 */
+function decadeSection(id, sys, t, redraw, once = (x) => x) {
+  const ft = sys.texts;
+  const out = [secTitle(DEC_NAME[id], id === 'astro' ? '未來十年' : '目前這十年')];
   if (id === 'astro') {
-    const y0 = new Date().getFullYear();
-    out.push(h('div', { class: 'list' }, h('button', { class: 'item', onclick: () => go('/fortune/decade/astro/0') },
-      h('div', {}, h('div', {}, `未來十年行運（${y0}–${y0 + 9}）`), h('div', { class: 'muted small' }, '慢行星走到哪一宮、跟本命的重要相位')), h('span', { class: 'chev' }, '›'))));
+    const d = sys.decade(), yNow = new Date().getFullYear();
+    out.push(secCard({
+      head: cardHead(`${d.title}`, d.sub),
+      summary: once(d.summary),
+      body: [scoreBars(d.years.map((yr) => ({ ...yr, m: String(yr.y), cur: yr.y === yNow, aria: `${yr.y} 年，${yr.level.name}${yr.y === yNow ? '，今年' : ''}` })), (yr) => openYear('astro', yr.y), { label: '未來十年每一年的參考分數' }),
+        muted(ft.decBarsHint)],
+      more: ['看完整十年行運', '慢行星時間表、六類', () => go('/fortune/decade/astro/0')],
+    }));
     return out;
   }
   const rows = sys.decades();
-  const intro = id === 'bazi' ? ft.dyIntro : ft.decIntro;
   if (!rows) {
-    out.push(h('div', { class: 'panel stack' }, muted(intro), para(id === 'bazi' ? ft.dyNone : ft.noGender), h('button', { class: 'btn primary block', onclick: () => editBirth(redraw) }, '填性別')));
+    out.push(h('div', { class: 'panel stack' }, muted(id === 'bazi' ? ft.dyIntro : ft.decIntro), para(id === 'bazi' ? ft.dyNone : ft.noGender), h('button', { class: 'btn primary block', onclick: () => editBirth(redraw) }, '填性別')));
     return out;
   }
-  const head = [];
-  if (id === 'bazi') {
-    head.push(para(`你的大運${c.dayun.forward ? '順排' : '逆排'}，${c.dayun.list[0].startYear} 年（虛歲 ${c.dayun.list[0].startAge}）起運，每十年在 ${c.dayun.startMonth}/${c.dayun.startDay} 前後換運。`));
-    if (c.dayun.list[0].startAge > 1) head.push(muted(ft.dyBefore.replace('{y}', c.dayun.list[0].startYear).replace('{a}', c.dayun.list[0].startAge).replace('{gz}', c.pillars[1].gan + c.pillars[1].zhi)));
-  } else head.push(para(`你是${c.yinyang}，大限${c.forward ? '順時針' : '逆時針'}走，${c.ju} 歲起限，每宮十年（虛歲）。`));
-  const life = id === 'bazi' ? [
-    h('div', { class: 'cat-head', style: { marginTop: '4px' } }, h('strong', {}, '一生總圖')),
-    muted(ft.lifeIntro),
-    lifeBars(rows, (r) => go(`/fortune/decade/bazi/${r.k}`)),
-    muted(ft.lifeHint),
-  ] : [];
-  if (id === 'ziwei') {
-    out.push(h('div', { class: 'panel stack', style: { gap: '8px' } }, muted(intro), ...head,
-      h('div', { class: 'cat-head', style: { marginTop: '4px' } }, h('strong', {}, '一生大限一覽')),
-      muted(ft.lifeIntro),
-      zwDecadeTable(rows, (r) => go(`/fortune/decade/ziwei/${r.k}`))));
-    return out;
-  }
-  out.push(h('div', { class: 'panel stack', style: { gap: '8px' } }, muted(intro), ...head, ...life,
-    h('details', { class: 'tl' }, h('summary', {}, `看每步大運的十神（${rows.length} 步）`), h('div', { class: 'list', style: { margin: 0 } }, ...rows.map((r) => h('button', { class: 'item', style: r.current ? { background: 'var(--teal-tint)' } : null, onclick: () => go(`/fortune/decade/${id}/${r.k}`) },
-      h('div', {}, h('div', { style: r.current ? { color: 'var(--teal)' } : null }, `${r.title}`, r.current ? h('span', { class: 'badge', style: { marginLeft: '6px' } }, '目前') : null),
-        h('div', { class: 'muted small' }, `${r.years}・${r.ages}`), h('div', { class: 'muted small' }, r.tag)),
-      h('span', { class: 'spacer' }), h('span', { class: 'chev' }, '›')))))));
+  const r = rows.find((x) => x.current) || rows[0];
+  const d = sys.decade(r.k);
+  out.push(secCard({
+    head: cardHead(r.current ? d.title : `${d.title}（還沒${id === 'bazi' ? '起運' : '起限'}）`, d.sub),
+    summary: once(d.summary),
+    body: id === 'bazi' ? [h('div', { class: 'cat-head' }, h('strong', {}, '一生總圖')), muted(ft.lifeIntro), lifeBars(rows, (x) => go(`/fortune/decade/bazi/${x.k}`)), muted(ft.lifeHint)]
+      : [h('div', { class: 'cat-head' }, h('strong', {}, '一生大限一覽')), muted(ft.lifeIntro), zwDecadeTable(rows, (x) => go(`/fortune/decade/ziwei/${x.k}`))],
+    more: [`看完整${DEC_NAME[id]}`, id === 'bazi' ? '這十年的流年、六類' : '大限命盤、這十年的流年、六類', () => go(`/fortune/decade/${id}/${r.k}`)],
+  }));
   return out;
+}
+
+/** 十年頁最下面：大運、大限怎麼排（一生都一樣，所以放在這裡） */
+function decadeHow(id, sys) {
+  const c = sys.chart, ft = sys.texts;
+  const lines = id === 'bazi'
+    ? [ft.dyIntro, `你的大運${c.dayun.forward ? '順排' : '逆排'}，${c.dayun.list[0].startYear} 年（虛歲 ${c.dayun.list[0].startAge}）起運，每十年在 ${c.dayun.startMonth}/${c.dayun.startDay} 前後換運。`,
+      c.dayun.list[0].startAge > 1 ? ft.dyBefore.replace('{y}', c.dayun.list[0].startYear).replace('{a}', c.dayun.list[0].startAge).replace('{gz}', c.pillars[1].gan + c.pillars[1].zhi) : null]
+    : [ft.decIntro, `你是${c.yinyang}，大限${c.forward ? '順時針' : '逆時針'}走，${c.ju} 歲起限，每宮十年（虛歲）。`];
+  return block(`${DEC_NAME[id]}怎麼排`, ...lines.filter(Boolean).map((x, i) => (i ? para(x) : muted(x))));
 }
 
 async function decadePage(root, id, k) {
@@ -499,10 +521,11 @@ async function decadePage(root, id, k) {
       ...catBlocks(d)),
     ...(id === 'bazi' ? [] : [h('div', { class: 'section-title', style: { color: 'var(--primary)', fontSize: '15px' } }, '這十年的流年'),
       h('div', { class: 'panel', style: { padding: '8px 10px' } }, zwYears(d.years, yNow, openYr)), muted(sys.texts.decYearsHint)]),
+    ...decadeHow(id, sys),
     h('div', { style: { height: '24px' } }));
 }
 
-function openYear(id, y) { yearSel[id] = y; localStorage.setItem(SYS_KEY, id); pendingJump = /^流年/; go('/fortune'); }
+function openYear(id, y) { go(`/fortune/year/${id}/${y}`); }
 
 /** 紫微：十年一覽，每年流年化祿、化忌落在本命哪一宮、算哪一類 */
 function zwYears(years, yNow, onPick) {
@@ -1115,6 +1138,48 @@ async function monthPage(root, id, dateStr) {
       h('button', { class: 'arrow', 'aria-label': '下個月', onclick: () => go(monthPath(id, next), { replace: true }) }, '›')),
     h('div', { class: 'stack' }, ...periodBody(sys, p, entries)),
     h('div', { style: { height: '24px' } }));
+}
+
+// ---------------- 流年頁 ----------------
+async function yearPage(root, id, y) {
+  const page = h('div', {}, h('p', { class: 'center muted' }, '計算中…'));
+  let glossFn = null;
+  const nav = navbar('流年', id !== 'astro' ? { label: '名詞', onclick: () => glossFn && glossFn() } : null);
+  root.append(nav, page);
+  async function draw() {
+    let birth, sys, entries;
+    try { ({ birth, sys, entries } = await loadAll(id)); } catch (err) { failed(page); return; }
+    if (id !== 'astro' && sys.chart) natalTexts(id).then((t) => { glossFn = () => (id === 'ziwei' ? openZwGlossary(sys.chart, t) : openGlossary(sys.chart, t)); }).catch(() => {});
+    if (id === 'ziwei' && !sys.chart) {
+      fill(page, h('div', { class: 'panel stack', style: { marginTop: '12px' } }, para(sys.texts.noTime), h('button', { class: 'btn primary block', onclick: () => editBirth(draw) }, birth?.date ? '填出生時間' : '設定生日和時間')));
+      return;
+    }
+    const yr = sys.year(y);
+    const thisYear = yearOf(id, sys, new Date());
+    nav.querySelector('.title').textContent = `${NAME[id]}・${y} 年`;
+    fill(page,
+      h('div', { class: 'cal-head' },
+        h('button', { class: 'arrow', 'aria-label': '上一年', onclick: () => go(`/fortune/year/${id}/${y - 1}`, { replace: true }) }, '‹'),
+        h('div', { class: 'title center', style: { cursor: 'default' } }, yr.title, h('div', { class: 'muted small' }, yr.sub)),
+        h('button', { class: 'arrow', 'aria-label': '下一年', onclick: () => go(`/fortune/year/${id}/${y + 1}`, { replace: true }) }, '›')),
+      h('div', { class: 'panel stack', style: { gap: '10px' } },
+        y === thisYear ? h('span', { class: 'badge', style: { alignSelf: 'flex-start' } }, '今年') : null,
+        yr.level ? h('div', { class: 'row' }, dots(yr.level), h('strong', {}, yr.level.name), h('span', { class: 'muted small' }, id === 'bazi' ? '流年' : '今年慢行星'), yr.score !== undefined ? h('span', { class: 'muted small' }, `分數 ${signed(yr.score)}`) : null) : null,
+        yr.summary ? summaryBox(yr.summary, yr.basis) : null,
+        ...(sys.noScore ? [] : [yearBars(yr.periods, entries, yr.barLabel, (p) => go(monthPath(id, p))),
+          muted(`點長條看那個月，往上加分、往下扣分${yr.periods.some((p) => p.score !== undefined) ? '' : '（設定生日後才有）'}；底下是月份和那段時間抽牌的則數。`)]),
+        yr.view ? h('div', { class: 'gloss-skip' }, ziweiGrid(sys.chart, { decIdx: yr.view.decIdx, flow: yr.view })) : null,
+        yr.view ? h('div', { class: 'muted small gloss-skip', style: { lineHeight: 1.6 } }, `淡綠底是這一年的流年命宮，框起來的「年祿」「年忌」是流年四化；淡紅底是本命命宮${yr.view.decIdx >= 0 ? '，綠框是現在的大限' : ''}。`) : null,
+        ...yr.paras.map((x) => para(x)),
+        ...catBlocks(yr),
+        !sys.chart ? h('button', { class: 'btn primary block', onclick: () => editBirth(draw) }, '設定生日') : null),
+      ...(sys.noScore ? [h('div', { class: 'section-title', style: { color: 'var(--primary)', fontSize: '15px' } }, '十二個月'),
+        h('div', { class: 'panel', style: { padding: '8px 10px' } }, zwMonthList(yr.periods, entries, (p) => go(monthPath(id, p)))),
+        muted('點月份看那個月。月份照農曆，日期是西曆起訖；右邊是那段時間抽牌的則數。')] : []),
+      h('div', { style: { height: '24px' } }));
+    runPendingJump();
+  }
+  draw();
 }
 
 // ---------------- 出生資料 ----------------

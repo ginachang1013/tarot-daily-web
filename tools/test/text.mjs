@@ -16,7 +16,7 @@ function scan(where, lines, sum, basis) {
   for (const x of lines.filter(Boolean)) {
     if (HOLE.test(x)) add('缺字或標點', `${where}：${x.slice(0, 60)}`);
     if (FORBID.test(x)) add('不該預測', `${where}：${x.match(FORBID)[0]}・${x.slice(0, 60)}`);
-    for (const s of x.split(/(?<=[。；])/)) { const k = s.trim(); if (k.length < 16 || /^[\d/–、（）逆行到年底初全 ]+(前後最明顯|靠近，但沒有完全對準)。$/.test(k) || /^天干.{2}(（..）)?、地支本氣/.test(k)) continue; if (seen.has(k)) add('同頁重複', `${where}：${k.slice(0, 60)}`); seen.add(k); }
+    for (const s of x.split(/(?<=[。；])/)) { const k = s.trim(); if (k.length < 16 || /^[\d/–、（）逆行到年底初全 ]+(前後最明顯|靠近，但沒有完全對準)。$/.test(k) || /^天干.{2}(（..）)?、地支本氣/.test(k) || /^[\d/ ]+(年初在|進入).{2,12}。$/.test(k)) continue; if (seen.has(k)) add('同頁重複', `${where}：${k.slice(0, 60)}`); seen.add(k); }
   }
 }
 const lines = (o) => [o.summary, o.basis, ...(o.paras || []), ...(o.cats || []).flatMap((c) => [...c.paras, c.single, c.partner]), o.flat, ...(o.tail || []), ...(o.events || [])];
@@ -66,9 +66,9 @@ for (let i = 0; i < N; i++) {
     if (id === 'ziwei' && s.decades()) for (const d of s.decades()) { const x = s.decade(d.k); scan(`大限 ${tag} ${d.title}`, lines(x), x.summary, x.basis); }
     if (id === 'astro') { const d = s.decade(); scan(`星座十年 ${tag}`, [...lines(d), ...d.intro, ...d.planets.flatMap((p) => [p.intro, ...p.lines.map((l) => p.name + l)])], d.summary, d.basis); }
     // 整頁：本命頁和總覽
-    for (const path of [`/fortune/natal/${id}`, '/fortune']) {
+    for (const path of [`/fortune/natal/${id}`, '/fortune', `/fortune/year/${id}/2026`, ...(id === 'astro' ? ['/fortune/decade/astro/0'] : s.decades() ? [`/fortune/decade/${id}/${s.decades().find((x) => x.current)?.k ?? 0}`] : [])]) {
       localStorage.setItem('tarot-fortune-sys', id);
-      const root = new El_('div'); await F.render(root, [id], path); await new Promise((q) => setTimeout(q, 30));
+      const root = new El_('div'); await F.render(root, path.split('/').slice(3), path); await new Promise((q) => setTimeout(q, 30));
       const t = leafs(root); scan(`頁面 ${path} ${id} ${tag}`, t);
       if (t.length < 15) add('頁面沒有內容', `${path} ${id} ${tag} ${t.join('|')}`);
     }

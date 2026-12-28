@@ -21,6 +21,7 @@ const routes = [
   [/^\/fortune\/natal\/(astro|bazi|ziwei)$/, 'fortune', () => import('./views/fortune.js')],
   [/^\/fortune\/month\/(astro|bazi|ziwei)\/(\d{4}-\d{2}-\d{2})$/, 'fortune', () => import('./views/fortune.js')],
   [/^\/fortune\/decade\/(astro|bazi|ziwei)\/(\d+)$/, 'fortune', () => import('./views/fortune.js')],
+  [/^\/fortune\/year\/(astro|bazi|ziwei)\/(\d{4})$/, 'fortune', () => import('./views/fortune.js')],
 ];
 
 // 不讓頁面被放大。iOS 的 Safari 不理會 user-scalable=no，所以把捏合手勢擋掉；

@@ -90,6 +90,10 @@ body.fullscreen #tabbar { display: none; }
 .jump-row { display: flex; gap: 8px; margin-top: 8px; }
 .jump-row[hidden] { display: none; }
 .jump-row .btn { flex: 1; font-size: 15px; background: transparent; border: 1px solid var(--divider); color: var(--primary); }
+.more-btn { display: flex; align-items: center; gap: 10px; width: calc(100% + 32px); margin: 4px -16px -14px; padding: 13px 16px; min-height: 48px; border: 0; border-top: 1px solid var(--divider); border-radius: 0 0 16px 16px; background: none; color: var(--primary); text-align: left; cursor: pointer; font-size: 16px; }
+.more-btn > span:first-child { display: flex; flex-direction: column; gap: 2px; }
+.more-btn .chev { margin-left: auto; color: var(--ink2); }
+.more-btn:active { background: var(--sunken); }
 .jump-target { scroll-margin-top: calc(var(--safe-top) + 12px); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
