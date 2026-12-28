@@ -200,7 +200,7 @@ export function natalCats(n, t, at) {
     if (R.ruler) {
       const { rb } = R.ruler;
       parts.push(rb.house === hn ? HL.rSelf.replace('{P}', rb.zh).replace('{h}', hn).replace('{n}', nn)
-        : HL.rOther[hlN.r++ % HL.rOther.length].replace('{P}', rb.zh).replace('{x}', rb.house).replace('{n}', nn).replace('{d}', t.domain[rb.house]));
+        : HL.rOther[hlN.r++ % HL.rOther.length].replace('{P}', rb.zh).replace('{x}', rb.house).replace('{n}', nn).replace('{d}', (cat !== '感情' && HL.dom[rb.house]) || t.domain[rb.house]));
     }
     return parts.length ? HL.open[hlN.open++ % HL.open.length] + parts.join('；') + '。' : '';
   };
