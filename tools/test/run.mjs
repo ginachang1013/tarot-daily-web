@@ -2,7 +2,7 @@
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 const dir = fileURLToPath(new URL('.', import.meta.url));
-const parts = [['refs.mjs'], ['books.mjs'], ['quick.mjs'], ['jump.mjs'], ['spread.mjs', 'bazi'], ['spread.mjs', 'page'], ['spread.mjs', 'astro'], ['text.mjs', '1', '6'], ['text.mjs', '2', '6'], ['text.mjs', '3', '6'], ['natcat.mjs', '300', '21']];
+const parts = [['refs.mjs'], ['books.mjs'], ['quick.mjs'], ['jump.mjs'], ['spread.mjs', 'bazi'], ['spread.mjs', 'page'], ['spread.mjs', 'astro'], ['text.mjs', '1', '6'], ['text.mjs', '2', '6'], ['text.mjs', '3', '6'], ['natcat.mjs', '300', '21'], ['natplanet.mjs', '200', '7']];
 const res = await Promise.all(parts.map((p) => new Promise((ok) => { const c = spawn(process.execPath, [dir + p[0], ...p.slice(1)]); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; }); c.on('close', (code) => ok({ p, out, code })); })));
 for (const { p, out } of res) console.log(`— ${p.join(' ')}\n${out}`);
 const bad = res.filter((x) => x.code).length;

@@ -8,7 +8,7 @@ import { getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSyst
 import { climateOf, element, zhiElement, wangShuai, godWeights, GROUP, groupElement, judgeOf, dayunAt, HIDE, whyText, favIntro, edgeText, natalRelations, shenshaZhi, tenGod as tenGodRaw } from '../bazi.js';
 import { signName, degMin, HOUSE_SYSTEMS, SIGNS, signOf, ZH, natalSummary, orbText, ELEMENTS, MODES, elementOf } from '../astro.js';
 import { PLACES } from '../places.js';
-import { natalCats, RULER } from '../astro-natcat.js';
+import { natalCats, RULER, dignity } from '../astro-natcat.js';
 import { dots, yearBars, periodBody, summaryBox, zwMonthList, huaLabel, catBlocks, scoreBars, lifeBars } from './period-sheet.js';
 import * as Z from '../ziwei.js';
 import { ziweiGrid, pn } from './ziwei-chart.js';
@@ -585,19 +585,33 @@ function item(head, ...lines) {
   return h('div', { class: 'stack', style: { gap: '4px' } }, head, ...lines.filter(Boolean));
 }
 
-/** 一顆行星的落座和落宮寫成一段：星座說特質，宮位說用在哪裡、怎麼表現（依星座的元素） */
+/** 一顆行星的落座和落宮寫成一段：星座說特質，宮位說用在哪裡、怎麼表現（依星座的元素），
+ *  再補入廟、入旺、落陷、失勢和逆行在生活裡的意思（術語第一次出現時說明） */
 let rulerSaid = false; // 「守護」第一次出現時說明
+const glossSaid = new Set();
 function natalPlanetText(t, b) {
   let sign = t.sign[b.key][SIGNS[signOf(b.lon)]];
   if (!rulerSaid && sign.includes('在自己守護的星座')) { sign = sign.replace('在自己守護的星座', '在自己守護的星座' + t.rulerNote); rulerSaid = true; }
-  if (!b.house) return sign;
-  return `${sign}落在第 ${b.house} 宮，${t.houseEl[b.key][b.house][elementOf(b.lon)]}`;
+  let out = b.house ? `${sign}落在第 ${b.house} 宮，${t.houseEl[b.key][b.house][elementOf(b.lon)]}` : sign;
+  const d = dignity(b.key, b.lon);
+  // 落座句已經寫了守護的，不再重複
+  if (d && t.planetDig[b.key] && !/守護/.test(sign)) {
+    let g = glossSaid.has(d) ? '' : t.digGloss[d];
+    if (g && d === 'dom' && !rulerSaid) { g += t.rulerNote; rulerSaid = true; }
+    glossSaid.add(d);
+    out += `${b.zh}在${SIGNS[signOf(b.lon)]}座是${t.digTerm[d]}${g}，所以${t.planetDig[b.key][d === 'dom' || d === 'exa' ? 'strong' : 'weak']}。`;
+  }
+  if (b.retro && t.retroText[b.key]) {
+    const g = glossSaid.has('retro') ? '' : t.retroGloss; glossSaid.add('retro');
+    out += `出生時${b.zh}逆行${g}，${t.retroText[b.key]}。`;
+  }
+  return out;
 }
 
 // 現代守護星，依牡羊座到雙魚座
 
 function astroNatal(n, t, redraw, at) {
-  rulerSaid = false;
+  rulerSaid = false; glossSaid.clear();
   const out = [];
   const pos = (lon) => `${signName(lon)} ${degMin(lon)}`;
   if (n.notes.length) out.push(h('div', { class: 'stack', style: { gap: '6px', marginTop: '12px' } }, ...n.notes.map((x) => h('div', { class: 'warn' }, x))));

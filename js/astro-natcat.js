@@ -196,9 +196,9 @@ export function natalCats(n, t, at) {
       if (!ps.length) continue;
       ps.forEach((x) => digSaid.set(x.k, (digSaid.get(x.k) || 0) + 1));
       const L = ps.map((x) => `${NAME[x.k]}在${sign(body(x.k).lon)}座`).join('、'), all = ps.length > 1 ? '都' : '';
-      // 第一次寫完整解釋，之後換不同說法，同一頁不寫出一模一樣的句子
+      // 行星段已經解釋過這些術語，這裡簡短帶過；輪流換說法，同一頁不寫出一模一樣的句子
       const nth = digTypeSaid.get(d) || 0; digTypeSaid.set(d, nth + 1);
-      const opts = (nth ? [...T.digShort[d].slice((nth - 1) % 3), ...T.digShort[d].slice(0, (nth - 1) % 3)] : [T.dig[d]]).map((x) => x.replace('{L}', L).replace('{all}', all));
+      const opts = [...T.digShort[d].slice(nth % 3), ...T.digShort[d].slice(0, nth % 3)].map((x) => x.replace('{L}', L).replace('{all}', all));
       const pick = opts.find((x) => !digDone.has(x));
       if (pick) { digDone.add(pick); digTxt.push(pick); }
     }
