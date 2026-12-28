@@ -1,11 +1,12 @@
 // 離線快取。這個檔案由 tools/make-sw.py 產生，不要直接改。
-const VERSION = '474262fe68';
+const VERSION = '67b73422e9';
 const CACHE = 'tarot-diary-' + VERSION;
 const FILES = [
   './',
   'index.html',
   'manifest.webmanifest',
   'css/app.css',
+  'js/astro-natcat.js',
   'js/astro.js',
   'js/backup.js',
   'js/bazi.js',

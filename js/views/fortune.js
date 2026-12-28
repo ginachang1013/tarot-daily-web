@@ -8,6 +8,7 @@ import { getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSyst
 import { climateOf, element, zhiElement, wangShuai, godWeights, GROUP, groupElement, judgeOf, dayunAt, HIDE, whyText, favIntro, edgeText, natalRelations, shenshaZhi, tenGod as tenGodRaw } from '../bazi.js';
 import { signName, degMin, HOUSE_SYSTEMS, SIGNS, signOf, ZH, natalSummary, orbText, ELEMENTS, MODES, elementOf } from '../astro.js';
 import { PLACES } from '../places.js';
+import { natalCats, RULER } from '../astro-natcat.js';
 import { dots, yearBars, periodBody, summaryBox, zwMonthList, huaLabel, catBlocks, scoreBars, lifeBars } from './period-sheet.js';
 import * as Z from '../ziwei.js';
 import { ziweiGrid, pn } from './ziwei-chart.js';
@@ -594,13 +595,11 @@ function natalPlanetText(t, b) {
 }
 
 // 現代守護星，依牡羊座到雙魚座
-const RULER = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Pluto', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
 
 function astroNatal(n, t, redraw, at) {
   rulerSaid = false;
   const out = [];
   const pos = (lon) => `${signName(lon)} ${degMin(lon)}`;
-  const venusT = at.cat.venusSign[elementOf(n.bodies.find((b) => b.key === 'Venus').lon)];
   if (n.notes.length) out.push(h('div', { class: 'stack', style: { gap: '6px', marginTop: '12px' } }, ...n.notes.map((x) => h('div', { class: 'warn' }, x))));
 
   // 三大星座與天頂
@@ -647,33 +646,30 @@ function astroNatal(n, t, redraw, at) {
       para(t.pair[`${a.a}-${a.b}`]?.[a.name === '合' ? 'conj' : (a.name === '六合' || a.name === '三分') ? 'soft' : 'hard'] || t.aspect[a.name].replace('{a}', t.keyword[a.a]).replace('{b}', t.keyword[a.b])))),
     !asp.length ? muted('容許度內沒有主要相位。') : null));
 
-  // 宮位
-  if (n.cusps) {
-    const seg = h('div', { class: 'seg', role: 'tablist' }, ...HOUSE_SYSTEMS.map(([k, name]) => h('button', {
-      class: getHouseSystem() === k ? 'on' : '', role: 'tab', 'aria-selected': String(getHouseSystem() === k),
-      onclick: () => { if (getHouseSystem() !== k) { setHouseSystem(k); redraw(); } },
-    }, name)));
-    const houseItem = (i) => {
-        const c = n.cusps[i];
-        const inside = n.bodies.filter((b) => b.house === i + 1 && (b.key !== 'Moon' || n.hasTime)).map((b) => b.zh);
-        const rk = RULER[signOf(c)];
-        const rb = n.bodies.find((b) => b.key === rk);
-        const R = t.ruler;
-        const rl = rb?.house ? `宮主星${ZH[rk]}落在第 ${rb.house} 宮：${rb.house === i + 1 ? R.self.replace('{subj}', R.subj[i + 1]) : R.subj[i + 1] + R.via[rb.house]}。` : null;
-        return item(h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } },
-          h('strong', {}, `第 ${i + 1} 宮`), h('span', {}, `宮頭 ${pos(c)}`), inside.length ? h('span', { class: 'small', style: { color: 'var(--teal)' } }, inside.join('、')) : null),
-        muted(t.houseIntro[i + 1]), rl ? para(rl) : null);
-    };
-    out.push(...block('宮位',
-      seg,
-      n.system !== getHouseSystem() ? muted(`目前用${HOUSE_SYSTEMS.find(([k]) => k === n.system)[1]}。`) : null,
-      muted(t.ruler.intro),
-      ...t.cat.order.flatMap(([cat, hs]) => [
-        h('div', { class: 'cat-block' }, h('div', { class: 'cat-head' }, h('span', { class: 'cat-name' }, cat), h('span', { class: 'cat-by gloss-skip' }, hs.map((x) => `第 ${x} 宮`).join('、')))),
-        ...hs.map((x) => houseItem(x - 1)),
-        cat === '感情' ? loveTails(venusT) : null,
-      ])));
-  } else out.push(...block('感情', muted(t.cat.noHouse), para(venusT.t), loveTails(venusT)));
+  // 六類：綜合整張星盤
+  const seg = n.cusps ? h('div', { class: 'seg', role: 'tablist' }, ...HOUSE_SYSTEMS.map(([k, name]) => h('button', {
+    class: getHouseSystem() === k ? 'on' : '', role: 'tab', 'aria-selected': String(getHouseSystem() === k),
+    onclick: () => { if (getHouseSystem() !== k) { setHouseSystem(k); redraw(); } },
+  }, name))) : null;
+  const houseItem = (x, main) => {
+    const c = n.cusps[x.n - 1], rk = RULER[signOf(c)], rb = n.bodies.find((b) => b.key === rk), R = t.ruler;
+    const rl = !main && rb?.house ? `宮主星${ZH[rk]}落在第 ${rb.house} 宮：${rb.house === x.n ? R.self.replace('{subj}', R.subj[x.n]) : R.subj[x.n] + R.via[rb.house]}。` : null;
+    return item(h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } },
+      h('strong', {}, `第 ${x.n} 宮`), h('span', {}, `宮頭 ${pos(c)}`), x.inside.length ? h('span', { class: 'small', style: { color: 'var(--teal)' } }, x.inside.join('、')) : null),
+    muted(t.houseIntro[x.n]), rl ? para(rl) : null);
+  };
+  const cats = natalCats(n, t, at);
+  out.push(...block('六類',
+    seg,
+    seg && n.system !== getHouseSystem() ? muted(`目前用${HOUSE_SYSTEMS.find(([k]) => k === n.system)[1]}。`) : null,
+    muted(t.nc.intro),
+    n.cusps ? null : muted(t.nc.noHouse),
+    ...cats.flatMap((c) => {
+      const [blk] = catBlocks({ cats: [c] });
+      if (c.houses.length) blk.append(h('details', { class: 'tl' }, h('summary', {}, `看宮位細節（${c.houses.map((x) => `第 ${x.n} 宮`).join('、')}）`),
+        h('div', { class: 'stack', style: { gap: '8px', paddingTop: '6px' } }, ...c.houses.map((x) => houseItem(x, x.n === c.main)))));
+      return [blk];
+    })));
   out.push(h('div', { style: { height: '24px' } }));
   return out;
 }
