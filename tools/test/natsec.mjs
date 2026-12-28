@@ -35,12 +35,12 @@ for (let i = 0; i < N; i++) {
     noH++;
     if (!/算不出宮位/.test(houses)) add('沒時間沒寫原因', tag);
   }
-  // 相位：每組至少兩句
+  // 相位：每組至少三句（關係、表現、順和要留意的一面）
   const A = S.natalSummary(s.chart).aspects.slice(0, 10);
   const ap = L.slice(iA, iC).filter((x) => x.length > 20 && !/^相位是/.test(x));
   if (ap.length !== A.length) add('相位數量對不上', `${tag} ${ap.length}/${A.length}`);
   for (const p of ap) if (p.split('。').filter(Boolean).length < 2) add('相位只有一句', `${tag} ${p}`);
-  if (A.length >= 4 && ap.filter((p) => p.split('。').filter(Boolean).length >= 3).length < Math.min(4, A.length)) add('重要相位沒寫長', tag);
+  for (const p of ap) if (p.split('。').filter(Boolean).length < 3) add('相位少於三句', `${tag} ${p}`);
   // 整頁同句、只差星名的句型（宮位、相位、六類之間）
   const seen = new Map(), shapes = new Map();
   for (const [sec, txt] of [['行星', L.slice(iP, iH).join('')], ['宮位', houses], ['相位', asps], ['六類', cats]]) {
@@ -51,7 +51,7 @@ for (let i = 0; i < N; i++) {
     }
   }
 }
-for (const k of ['段落順序', '缺字或標點', '不該預測', '六類還有宮位細節', '少了宮', '宮的內文太少', '宮只有一句', '空宮說明重複', '沒時間沒寫原因', '相位數量對不上', '相位只有一句', '重要相位沒寫長', '同頁重複', '只差星名的句型重複'])
+for (const k of ['段落順序', '缺字或標點', '不該預測', '六類還有宮位細節', '少了宮', '宮的內文太少', '宮只有一句', '空宮說明重複', '沒時間沒寫原因', '相位數量對不上', '相位只有一句', '相位少於三句', '同頁重複', '只差星名的句型重複'])
   check(`星座本命宮位和相位 ${k}（${N} 張盤，${withH} 張有宮位）`, !prob[k], prob[k] ? `${prob[k].length} 個，例如 ${prob[k].slice(0, 3).join('；')}` : '');
 check('星座本命 有測到沒宮位的盤', noH > 0);
 done();

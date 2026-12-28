@@ -297,17 +297,14 @@ export function houseParas(n, t) {
     return { n: hn, cusp, inside: inside.map((b) => b.zh), text: out.join('') };
   });
 }
-/** 主要相位：每組一小段。重要的（越緊、牽涉太陽月亮上升天頂）先說兩顆星的關係，每組都寫怎麼表現、順和要留意的一面 */
-const ASP_W = { Sun: 3, Moon: 3, ASC: 2.5, MC: 2.5, Mercury: 2, Venus: 2, Mars: 2, Jupiter: 1.5, Saturn: 1.5, Uranus: 1, Neptune: 1, Pluto: 1 };
+/** 主要相位：每組一小段：兩顆星的關係、通常怎麼表現、順和要留意的一面 */
 export function aspectParas(asp, t) {
-  const imp = (a) => ASP_W[a.a] + ASP_W[a.b] + (a.orb < 1 ? 2 : a.orb < 2 ? 1.5 : a.orb < 3 ? 1 : a.orb < 5 ? 0.5 : 0) + (['合', '四分', '對沖'].includes(a.name) ? 0.5 : 0);
-  const top = new Set([...asp].sort((x, y) => imp(y) - imp(x)).slice(0, asp.length <= 4 ? asp.length : 4));
   let r = 0, w = 0, g = 0, s = 0;
   return asp.map((a) => {
     const key = `${a.a}-${a.b}`, kind = a.name === '合' ? 'conj' : (a.name === '六合' || a.name === '三分') ? 'soft' : 'hard';
     const how = t.pair[key]?.[kind] || t.aspect[a.name].replace('{a}', t.keyword[a.a]).replace('{b}', t.keyword[a.b]);
     const parts = [];
-    if (top.has(a) && t.aspRel[key]) parts.push(rotate(t.aspRel[key], ['，這一組看', '，兩顆星放在一起，看的是', '，這組相位關係到'], r++));
+    if (t.aspRel[key]) parts.push(rotate(t.aspRel[key], ['，這一組看', '，兩顆星放在一起，看的是', '，這組相位關係到'], r++));
     parts.push(how);
     // 六合、三分寫的是順的一面，補上要留意的；四分、對沖補上好的一面；合相補上要留意的
     let tip = t.aspTip[key]?.[kind];
