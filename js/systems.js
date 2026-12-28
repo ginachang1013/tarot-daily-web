@@ -73,7 +73,7 @@ export function periodYear(id, p) {
 const SKIP = new Set(['periods', 'view', 'raw', 'h', 'hs', 'ms', 's', 'start', 'end', 'years']);
 /** 把解讀裡的「今年」換成年份：看的不是今年時用 */
 export function sayYear(o, label) {
-  if (typeof o === 'string') return o.replaceAll('今年', label);
+  if (typeof o === 'string') return o.replace(/(?<=[\p{Script=Han}A-Za-z0-9])今年/gu, ` ${label}`).replaceAll('今年', label);
   if (Array.isArray(o)) return o.map((x) => sayYear(x, label));
   if (!o || typeof o !== 'object' || Object.getPrototypeOf(o) !== Object.prototype) return o;
   const out = {};

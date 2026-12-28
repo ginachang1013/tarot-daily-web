@@ -33,7 +33,7 @@ for (let i = 0; i < N; i++) {
     for (const y of [2026, 2027 + (i % 4)]) {
       const Y = s.year(y); scan(`${id} ${tag} ${y}`, lines(Y), Y.summary, Y.basis);
       const cur = P.periodYear(id, s.periodAt(new Date()));
-      const other = (o, yy) => yy !== cur && JSON.stringify(lines(o)).includes('今年');
+      const other = (o, yy) => yy !== cur && /今年|[\p{Script=Han}]\d{4} 年/u.test(JSON.stringify(lines(o)));
       if (other(Y, y)) add('別的年份寫今年', `${id} ${tag} ${y}`);
       for (const p of Y.periods.filter((_, k) => k % 4 === i % 4)) {
         const d = s.detail(p); scan(`${id} ${tag} ${d.title}`, lines(d), d.summary, d.basis);
