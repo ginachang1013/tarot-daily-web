@@ -183,7 +183,7 @@ export function natalCats(n, t, at) {
     // 結論偏一邊、另一邊也不小時，說清楚怎麼並存
     else if (tone === 'good' && neg >= 1.5) paras.push(T.goodBut[cat].replace('{x}', top(R.sig.filter((x) => x.w < 0))));
     else if (tone === 'hard' && pos >= 1.5) paras.push(T.hardBut[cat].replace('{x}', top(R.sig.filter((x) => x.w > 0))));
-    const out = { key: cat, by: (hasH ? T.by : T.byNoHouse)[cat], paras, houses: R.houses, main: hasH ? C.main : null };
+    const out = { key: cat, by: cat === '自我' && !n.hasTime ? T.byNoTimeSelf : (hasH ? T.by : T.byNoHouse)[cat], paras, houses: R.houses, main: hasH ? C.main : null };
     if (cat === '感情') {
       // 單身、有伴：看最影響金星和第 7 宮的土星、外行星或木星，沒有就看金星元素
       const hit = ['Saturn', 'Pluto', 'Uranus', 'Neptune', 'Jupiter'].find((p) => aspects.some((a) => (a.a === 'Venus' && a.b === p) || (a.b === 'Venus' && a.a === p)) || bodies.some((b) => b.key === p && b.house === 7));
