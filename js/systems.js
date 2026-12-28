@@ -59,7 +59,7 @@ function astroBag() {
 /** 句子的第一個短句（結論用） */
 const gistOf = (x) => x.replace(/^[^：]*：/, '').split(/[，；。]/)[0];
 /** 有壓力的相位：結論要寫它要留意的那一半（「機會變多，但容易承諾太多」寫後半）；整句沒有要留意的地方，結論就不把它當壓力 */
-const CAUTION = /但|留意|容易|小心|別|壓力|受限|拉扯|考驗|累|疲|誤會|卡|失控|過頭|衝突|調整|放下|波動|起伏|不安|摩擦|吃力|拖延|混亂|打亂/;
+const CAUTION = /但|留意|容易|小心|別|壓力|受限|拉扯|考驗|累|疲|誤會|卡|失控|過頭|衝突|調整|放下|波動|起伏|不安|摩擦|吃力|拖延|混亂|打亂|猶豫|不想|勉強|衝動|爭執|心煩|急躁|強勢|太硬|太在意|難兼顧|患得患失/;
 function toneGist(sentence, tone) {
   const first = sentence.replace(/^[^：]*：/, '').split('。')[0];
   if (tone >= 0) return { tone, gist: gistOf(first) };
@@ -745,7 +745,7 @@ async function makeAstro() {
     const m1 = sp.length && sp[0].from ? sp[0].from.getMonth() + 1 : 1, m2 = sp.length && sp[sp.length - 1].to ? sp[sp.length - 1].to.getMonth() + 1 : 12;
     return { text: AC.near, retro: false, ...mLabel(m1, m2) };
   };
-  const tailOfHit = (h) => (h.slow ? AC.tail[h.body === 'Jupiter' ? 'soft' : h.body] || AC.tail.soft : AC.tail[h.nature === 'hard' ? 'hard' : 'soft']);
+  const tailOfHit = (h) => (h.slow ? AC.tail[h.body === 'Jupiter' ? (h.pts < 0 ? 'hard' : 'soft') : h.body] || AC.tail.soft : AC.tail[h.nature === 'hard' ? 'hard' : 'soft']);
   const loveFlat = (key) => ({ s: pickOf(AC.loveFlatS, key), p: pickOf(AC.loveFlatP, key) });
   const venusRetro = (from, to) => {
     // 這段時間裡金星逆行的期間（起點可能在更早）
@@ -797,10 +797,12 @@ async function makeAstro() {
       const extraV = allFast.filter((x) => !fast.includes(x) && (x.body === 'Venus' || x.point === 'Venus') && LOVE_RANK[other(x)] !== undefined).sort((a, b) => LOVE_RANK[other(a)] - LOVE_RANK[other(b)]).slice(0, 2).sort((a, b) => a.date - b.date);
       moreFastV = extraV.length;
       for (const h of [...fast.filter((x) => catOfHit(x) === '感情'), ...extraV].sort((a, b) => a.date - b.date)) {
-        bag.add('感情', hitItem(h, xun(h.date), `${hitLabel(h)}${h.body === 'Venus' ? '' : whereNow(h)}：${hitSentence(h)}`));
-        const tl = tailOfHit(h); bag.love(tl.s, tl.p, 3 - Math.min(2.9, Math.abs(h.pts || 0)));
+        const it = hitItem(h, xun(h.date), `${hitLabel(h)}${h.body === 'Venus' ? '' : whereNow(h)}：${hitSentence(h)}`);
+        bag.add('感情', it);
+        // 單身、有伴跟結論同一個方向：結論不當壓力的相位不拿來寫
+        if (it.tone) { const tl = tailOfHit(h); bag.love(tl.s, tl.p, 3 - Math.min(2.9, Math.abs(h.pts || 0))); }
       }
-      for (const h of slowNew) { const c = catOfHit(h); bag.add(c, hitItem(h, WHOLE_M, `${hitLabel(h)}（這個月開始，會持續好幾個月）：${hitSentence(h)}`)); if (c === '感情') { const tl = tailOfHit(h); bag.love(tl.s, tl.p, 1); } }
+      for (const h of slowNew) { const c = catOfHit(h), it = hitItem(h, WHOLE_M, `${hitLabel(h)}（這個月開始，會持續好幾個月）：${hitSentence(h)}`); bag.add(c, it); if (c === '感情' && it.tone) { const tl = tailOfHit(h); bag.love(tl.s, tl.p, 1); } }
       // 金星這個月大多在哪一宮（沒有宮位就看星座的元素）
       const vMid = S.lonOf(A, 'Venus', new Date(p.y, p.mo, 15));
       if (hasH()) {
@@ -944,8 +946,9 @@ async function makeAstro() {
         for (const h of [...ys.items].sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts))) {
           const c = catOfHit(h), when = yearDates(h, y);
           if (when.retro) retro = true;
-          bag.add(c, hitItem(h, when, `${hitLabel(h)}：${hitSentence(h)}${when.text}`));
-          if (c === '感情') { const tl = tailOfHit(h); bag.love(tl.s, tl.p, 2); }
+          const it = hitItem(h, when, `${hitLabel(h)}：${hitSentence(h)}${when.text}`);
+          bag.add(c, it);
+          if (c === '感情' && it.tone) { const tl = tailOfHit(h); bag.love(tl.s, tl.p, 2); }
         }
         if (retro) paras.push(t.retroNote);
         const vr = venusRetro(new Date(y, 0, 1), new Date(y + 1, 0, 1));

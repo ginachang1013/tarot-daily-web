@@ -23,6 +23,7 @@ function scan(where, lines, sum, basis) {
 // 星座行運六類：每類要有結論和建議，行星和日期收在依據；結論寫到的時間要在依據裡，句型不能每類都一樣
 const SUM_KEYS = ['偏順', '整體有助力', '助力比壓力多', '比較費力', '要多花點力氣', '有順也有累', '起伏比較明顯', '起伏最大', '沒有特別順', '大致平穩'];
 const POS_KEYS = /^[^，：]*(偏順|整體有助力|助力比壓力多)/, NEG_KEYS = /^[^，：]*(比較費力|要多花點力氣)/;
+const ATX = JSON.parse((await import('node:fs')).readFileSync(new URL('../../data/astro-texts.json', import.meta.url), 'utf8'));
 function astroCats(where, o, kind) {
   const cs = (o.cats || []).filter((c) => !c.flat);
   if (/前後最明顯|沒有完全對準/.test(JSON.stringify(o.cats || []))) add('星座六類舊寫法', where);
@@ -42,6 +43,7 @@ function astroCats(where, o, kind) {
       for (const x of head.match(/上旬|中旬|下旬/g) || []) if (!ws.includes(x) && !ws.includes('整個月')) add('星座結論的時間不在依據裡', `${where} ${c.key}：${c.head[0].slice(0, 60)}`);
       for (const d of (c.head[0].match(/原因是.*$/)?.[0] || '').match(/\d{1,2}\/\d{1,2}/g) || []) if (!c.basis.some((g) => g.lines.some((l) => l.includes(d)))) add('星座結論的時間不在依據裡', `${where} ${c.key} ${d}`);
     }
+    if (c.key === '感情' && ((POS_KEYS.test(c.head[0]) && c.single === ATX.cat.tail.hard.s) || (NEG_KEYS.test(c.head[0]) && c.single === ATX.cat.tail.soft.s))) add('單身有伴和結論相反', `${where}：${c.head[0].slice(0, 40)}・${c.single}`);
     if (kind === 'decade') for (const g of c.basis) for (const l of g.lines) if (/^.{2,3}走第 \d+ 宮/.test(l) && /\d{4}\//.test(l)) add('宮位重複寫精確日期', `${where} ${l.slice(0, 40)}`);
     for (const g of c.basis) if (new Set(g.lines).size !== g.lines.length) add('同頁重複', `${where} ${c.key} 依據重複`);
   }
@@ -111,6 +113,6 @@ for (let i = 0; i < N; i++) {
     for (const x of s.rules) if (HOLE.test(x)) add('缺字或標點', x.slice(0, 50));
   }
 }
-for (const k of ['缺字或標點', '不該預測', '同頁重複', '重點夾術語', '重點缺依據', '流年漏寫相位', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '換運日期', '頁面沒有內容', '別的年份寫今年', '星座六類舊寫法', '星座六類缺結論或依據', '星座結論的時間不在依據裡', '宮位重複寫精確日期', '星座結論句型都一樣', '星座結論和分數相反'])
+for (const k of ['缺字或標點', '不該預測', '同頁重複', '重點夾術語', '重點缺依據', '流年漏寫相位', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '換運日期', '頁面沒有內容', '別的年份寫今年', '星座六類舊寫法', '星座六類缺結論或依據', '星座結論的時間不在依據裡', '宮位重複寫精確日期', '星座結論句型都一樣', '星座結論和分數相反', '單身有伴和結論相反'])
   check(`${k}（第 ${seed} 組，${pages} 頁）`, !issues[k], issues[k] ? `${issues[k].length} 個，例如 ${[...new Set(issues[k])].slice(0, 4).join('；')}` : '');
 done();
