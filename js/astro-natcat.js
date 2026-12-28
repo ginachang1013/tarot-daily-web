@@ -198,9 +198,9 @@ export function natalCats(n, t, at) {
       const L = ps.map((x) => `${NAME[x.k]}在${sign(body(x.k).lon)}座`).join('、'), all = ps.length > 1 ? '都' : '';
       // 行星段已經解釋過這些術語，這裡簡短帶過；輪流換說法，同一頁不寫出一模一樣的句子
       const nth = digTypeSaid.get(d) || 0; digTypeSaid.set(d, nth + 1);
-      const opts = [...T.digShort[d].slice(nth % 3), ...T.digShort[d].slice(0, nth % 3)].map((x) => x.replace('{L}', L).replace('{all}', all));
-      const pick = opts.find((x) => !digDone.has(x));
-      if (pick) { digDone.add(pick); digTxt.push(pick); }
+      // 每種說法整頁只用一次（行星段已經寫過每顆星的入廟落陷，用完就不再寫）
+      const pick = [...T.digShort[d].slice(nth % 3), ...T.digShort[d].slice(0, nth % 3)].find((x) => !digDone.has(x));
+      if (pick) { digDone.add(pick); digTxt.push(pick.replace('{L}', L).replace('{all}', all)); }
     }
     const pos = R.sig.filter((x) => x.w > 0).reduce((a, x) => a + x.w, 0);
     const neg = -R.sig.filter((x) => x.w < 0).reduce((a, x) => a + x.w, 0);
