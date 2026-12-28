@@ -539,7 +539,7 @@ function astroDecade(d, t) {
   out.push(...block('慢行星走到哪裡', muted('點「看時間表」展開每顆行星換星座、換宮位的日期。'), ...d.planets.flatMap((p) => [h('div', { style: { borderTop: '1px solid var(--divider)' } }),
     item(h('strong', {}, p.name), muted(p.intro),
       h('details', { class: 'tl' }, h('summary', {}, `看時間表（${p.lines.length} 筆）`), h('div', { class: 'stack', style: { gap: '6px', paddingTop: '4px' } }, ...p.lines.map((x) => para(x)))))])));
-  out.push(...block('六類行運', muted('依你本命的點和宮位分成六類，每類照日期排列。'), ...catBlocks(d)));
+  out.push(...block('六類行運', muted('依你本命的點和宮位分成六類，每類先寫結論和建議，點「時間與依據」看是哪顆行星、哪一天。'), ...catBlocks(d)));
   out.push(h('div', { style: { height: '24px' } }));
   return out;
 }

@@ -26,7 +26,11 @@ export function catBlocks(d, { small = true } = {}) {
       h('div', { class: 'cat-head' }, h('span', { class: 'cat-name' }, c.key), c.by ? h('span', { class: 'cat-by gloss-skip' }, c.by) : null),
       ...c.paras.map(line),
       c.single ? h('div', { class: `cat-who ${cls}` }, h('span', { class: 'who' }, '單身'), h('span', {}, c.single)) : null,
-      c.partner ? h('div', { class: `cat-who ${cls}` }, h('span', { class: 'who' }, '有伴'), h('span', {}, c.partner)) : null)),
+      c.partner ? h('div', { class: `cat-who ${cls}` }, h('span', { class: 'who' }, '有伴'), h('span', {}, c.partner)) : null,
+      // 星座行運：行星和日期收在「時間與依據」，依時間分段
+      c.basis?.length ? h('details', { class: 'tl cat-basis' }, h('summary', {}, `時間與依據（${c.n} 項）`),
+        h('div', { class: 'stack', style: { gap: '8px', paddingTop: '2px' } }, ...c.basis.map((g) => h('div', { class: cls, style: { lineHeight: 1.7 } },
+          h('div', { class: 'basis-when' }, g.when), ...g.lines.map((x) => h('div', {}, x)))))) : null)),
     d.flat ? h('div', { class: 'cat-flat small' }, d.flat) : null,
     ...(d.tail || []).length ? [h('div', { class: 'cat-block' }, ...d.tail.map(line))] : [],
   ];

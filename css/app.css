@@ -479,6 +479,8 @@ details summary { cursor: pointer; }
 .tl summary::before { content: '▸'; margin-right: 6px; }
 .tl[open] summary::before { content: '▾'; }
 .tl summary::-webkit-details-marker { display: none; }
+.cat-basis { margin-top: 2px; }
+.cat-basis .basis-when { color: var(--teal); font-weight: 600; }
 .bz-dist.wide .bz-bar { grid-template-columns: 62px 1fr 32px; }
 .fold { margin: 10px 0 0; }
 .fold > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 16px; background: var(--card); border-radius: 16px; color: var(--primary); font-size: 15px; }
