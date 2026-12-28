@@ -9,7 +9,7 @@ import { getBirth, setBirth, loadSystem, resetSystems, LEVEL_TABLE, getHouseSyst
 import { climateOf, element, zhiElement, wangShuai, godWeights, GROUP, groupElement, judgeOf, dayunAt, HIDE, whyText, favIntro, edgeText, natalRelations, shenshaZhi, tenGod as tenGodRaw } from '../bazi.js';
 import { signName, degMin, HOUSE_SYSTEMS, SIGNS, signOf, ZH, natalSummary, orbText, ELEMENTS, MODES, elementOf } from '../astro.js';
 import { PLACES } from '../places.js';
-import { natalCats, RULER, dignity } from '../astro-natcat.js';
+import { natalCats, dignity, houseParas, aspectParas } from '../astro-natcat.js';
 import { dots, yearBars, periodBody, summaryBox, zwMonthList, huaLabel, catBlocks, scoreBars, lifeBars } from './period-sheet.js';
 import * as Z from '../ziwei.js';
 import { ziweiGrid, pn } from './ziwei-chart.js';
@@ -644,6 +644,19 @@ function astroNatal(n, t, redraw, at) {
       return item(head, muted(t.planetIntro[b.key]), para(natalPlanetText(t, b)));
     })));
 
+  // 宮位：每一宮一段，宮頭星座、宮裡的行星、宮主星落在哪
+  const seg = n.cusps ? h('div', { class: 'seg', role: 'tablist' }, ...HOUSE_SYSTEMS.map(([k, name]) => h('button', {
+    class: getHouseSystem() === k ? 'on' : '', role: 'tab', 'aria-selected': String(getHouseSystem() === k),
+    onclick: () => { if (getHouseSystem() !== k) { setHouseSystem(k); redraw(); } },
+  }, name))) : null;
+  out.push(...block('宮位', ...(n.cusps ? [seg,
+    seg && n.system !== getHouseSystem() ? muted(`目前用${HOUSE_SYSTEMS.find(([k]) => k === n.system)[1]}。`) : null,
+    muted(t.houses.intro), ...houseParas(n, t).map(({ n: hn, cusp, inside, text }) => item(
+      h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } },
+        h('strong', {}, `第 ${hn} 宮`), h('span', {}, `宮頭 ${pos(cusp)}`),
+        h('span', { class: 'small', style: { color: inside.length ? 'var(--teal)' : 'var(--muted)' } }, inside.length ? inside.join('、') : t.houses.empty)),
+      muted(t.houseIntro[hn]), para(text)))] : [muted(t.houses.noHouse)])));
+
   // 元素與模式
   const s = natalSummary(n);
   const hi = (obj) => { const max = Math.max(...Object.values(obj)); return Object.keys(obj).filter((k) => obj[k] === max && max >= 4); };
@@ -662,35 +675,17 @@ function astroNatal(n, t, redraw, at) {
   const asp = s.aspects.slice(0, 10);
   out.push(...block('主要相位',
     muted(t.aspectIntro),
-    ...asp.map((a) => item(
+    ...aspectParas(asp, t).map(({ a, text }) => item(
       h('div', { class: 'row', style: { gap: '6px' } }, h('strong', {}, `${ZH[a.a]} ${a.name} ${ZH[a.b]}`), h('span', { class: 'muted small' }, `差 ${orbText(a.orb)}`)),
-      para(t.pair[`${a.a}-${a.b}`]?.[a.name === '合' ? 'conj' : (a.name === '六合' || a.name === '三分') ? 'soft' : 'hard'] || t.aspect[a.name].replace('{a}', t.keyword[a.a]).replace('{b}', t.keyword[a.b])))),
+      para(text))),
     !asp.length ? muted('容許度內沒有主要相位。') : null));
 
   // 六類：綜合整張星盤
-  const seg = n.cusps ? h('div', { class: 'seg', role: 'tablist' }, ...HOUSE_SYSTEMS.map(([k, name]) => h('button', {
-    class: getHouseSystem() === k ? 'on' : '', role: 'tab', 'aria-selected': String(getHouseSystem() === k),
-    onclick: () => { if (getHouseSystem() !== k) { setHouseSystem(k); redraw(); } },
-  }, name))) : null;
-  const houseItem = (x, main) => {
-    const c = n.cusps[x.n - 1], rk = RULER[signOf(c)], rb = n.bodies.find((b) => b.key === rk), R = t.ruler;
-    const rl = !main && rb?.house ? `宮主星${ZH[rk]}落在第 ${rb.house} 宮：${rb.house === x.n ? R.self.replace('{subj}', R.subj[x.n]) : R.subj[x.n] + R.via[rb.house]}。` : null;
-    return item(h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } },
-      h('strong', {}, `第 ${x.n} 宮`), h('span', {}, `宮頭 ${pos(c)}`), x.inside.length ? h('span', { class: 'small', style: { color: 'var(--teal)' } }, x.inside.join('、')) : null),
-    muted(t.houseIntro[x.n]), rl ? para(rl) : null);
-  };
   const cats = natalCats(n, t, at);
   out.push(...block('六類',
-    seg,
-    seg && n.system !== getHouseSystem() ? muted(`目前用${HOUSE_SYSTEMS.find(([k]) => k === n.system)[1]}。`) : null,
     muted(t.nc.intro),
     n.cusps ? null : muted(t.nc.noHouse),
-    ...cats.flatMap((c) => {
-      const [blk] = catBlocks({ cats: [c] });
-      if (c.houses.length) blk.append(h('details', { class: 'tl' }, h('summary', {}, `看宮位細節（${c.houses.map((x) => `第 ${x.n} 宮`).join('、')}）`),
-        h('div', { class: 'stack', style: { gap: '8px', paddingTop: '6px' } }, ...c.houses.map((x) => houseItem(x, x.n === c.main)))));
-      return [blk];
-    })));
+    ...cats.flatMap((c) => catBlocks({ cats: [c] }))));
   out.push(h('div', { style: { height: '24px' } }));
   return out;
 }

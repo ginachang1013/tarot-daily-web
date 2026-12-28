@@ -104,12 +104,11 @@ export function natalCats(n, t, at) {
       if (hasH && n.mc !== null) style.push(T.style.mc[el('MC')].replace('{sign}', sign(n.mc)));
       else style.push(T.style.workSun[el('Sun')]);
     } else if (cat === '財務') {
-      if (hasH) style.push(T.style.money[elementOf(n.cusps[1])].replace('{sign}', sign(n.cusps[1])));
-      else style.push(T.style.venusMoney[el('Venus')]);
+      // 第 2 宮宮頭寫在「宮位」，這裡看金星
+      style.push(T.style.venusMoney[el('Venus')]);
     } else if (cat === '人際') style.push(T.style.talk[el('Mercury')]);
     else if (cat === '健康') {
-      style.push(T.style.energy[el('Mars')]);
-      if (hasH) style.push(T.style.routine[elementOf(n.cusps[5])].replace('{sign}', sign(n.cusps[5])));
+      style.push(T.style.energy[el('Mars')]); // 第 6 宮宮頭寫在「宮位」
     } else if (cat === '自我') {
       const a = el('Sun'), b = el('Moon'), c = n.asc !== null ? elementOf(n.asc) : null;
       if (!b) style.push(T.style.selfSun[a]);
@@ -181,7 +180,7 @@ export function natalCats(n, t, at) {
 
   // 第二階段：照畫面順序組文字
   const glossed = new Set(), digSaid = new Map(), digTypeSaid = new Map();
-  let emptySaid = 0, moreN = 0;
+  let moreN = 0;
   const digDone = new Set();
   const aspText = (cat, { f, name }) => {
     const kind = aspKind(name, f), own = T.catAsp[cat];
@@ -221,9 +220,7 @@ export function natalCats(n, t, at) {
     const paras = [lead];
     const p2 = [...style, ...digTxt].join('');
     if (p2) paras.push(p2);
-    const house = R.house.map((x) => (x.empty ? (emptySaid++ ? '' : T.empty.replace('{h}', x.empty)) : x.replace('）：', '），').replace('也在這一宮：', '也在這一宮，'))).filter(Boolean);
-    if (R.ruler) house.push(R.ruler.text);
-    if (house.length) paras.push(house.join(''));
+    // 宮裡的行星和宮主星寫在「宮位」一段，這裡只算進結論
     // 相位寫成一段：先寫跟結論同方向的，再用「不過／好在」接另一邊，別類主場的用「另外」帶過
     const asp = [];
     const sgn = tone === 'hard' ? -1 : 1;
@@ -257,5 +254,69 @@ export function natalCats(n, t, at) {
       Object.assign(out, { single: tl.s, partner: tl.p });
     }
     return out;
+  });
+}
+
+// 同一頁重複出現的連接詞輪流換，避免每段長得一樣
+const rotate = (txt, words, k) => txt.replace(words[0], words[k % words.length]);
+/** 宮位：每宮一段（宮頭、宮裡的行星、宮主星），不重複行星段已經寫過的落宮解讀 */
+export function houseParas(n, t) {
+  const H = t.houses, R = t.ruler;
+  const GROUP_OF = { Sun: 'lum', Moon: 'lum', Venus: 'ben', Jupiter: 'ben', Mars: 'mal', Saturn: 'mal', Pluto: 'mal', Mercury: 'mer', Uranus: 'out', Neptune: 'out' };
+  const bodies = n.bodies.filter((b) => b.key !== 'Moon' || n.hasTime);
+  const rulerSeen = {};
+  let open = 0, rk0 = 0, self = 0;
+  const toneN = {}, viaSeen = new Set();
+  return n.cusps.map((cusp, i) => {
+    const hn = i + 1, inside = bodies.filter((b) => b.house === hn);
+    const out = [];
+    // 宮頭：第 1 宮就是上升，普拉西度制的第 10 宮就是天頂，上面已經寫過
+    if (hn === 1) out.push(Math.abs(cusp - n.asc) < 0.01 ? H.asc : H.ascWhole);
+    else if (hn === 10 && n.mc !== null && signOf(cusp) === signOf(n.mc) && Math.abs(cusp - n.mc) < 0.01) out.push(H.mc);
+    else out.push(H.cusp[hn][elementOf(cusp)]);
+    if (inside.length) {
+      const g = new Set(inside.map((b) => GROUP_OF[b.key]));
+      const tone = g.has('ben') && g.has('mal') ? 'mix' : g.has('ben') ? 'ben' : g.has('mal') ? 'mal' : g.has('lum') ? 'lum' : g.has('mer') && g.has('out') ? 'merOut' : g.has('mer') ? 'mer' : 'out';
+      const L = inside.map((b) => b.zh).join('、');
+      const tn = toneN[tone] = (toneN[tone] || 0) + 1, tl = H.tone[tone];
+      out.push(H.open[open++ % H.open.length].replace('{L}', L) + (inside.length >= 3 ? H.stellium.replace('{n}', inside.length) : '') + '，' + tl[(tn - 1) % tl.length] + (g.has('lum') && tone !== 'lum' ? H.tone.lumTail : '') + '。');
+    }
+    const rk = RULER[signOf(cusp)], rb = n.bodies.find((b) => b.key === rk);
+    if (rb?.house) {
+      const P = ZH[rk] + (hn === 1 ? H.chartRuler : '');
+      let x;
+      if (rulerSeen[rk] && rulerSeen[rk] === rb.house) x = H.sameHome.replace('{P}', ZH[rk]).replace(/\{x\}/g, rb.house).replace('{subj}', R.subj[hn]);
+      else if (rulerSeen[rk]) x = H.same.replace('{P}', ZH[rk]).replace('{subj}', R.subj[hn]).replace('{prev}', rulerSeen[rk]).replace('{x}', rb.house);
+      else if (rb.house === hn) x = H.self[self++ % H.self.length].replace('{P}', P).replace('{subj}', R.subj[hn]);
+      else if (viaSeen.has(rb.house)) x = H.viaAgain.replace('{P}', P).replace(/\{x\}/g, rb.house).replace('{subj}', R.subj[hn]).replace('{d}', t.domain[rb.house]);
+      else x = H.ruler[rk0++ % H.ruler.length].replace('{P}', P).replace('{x}', rb.house).replace('{subj}', R.subj[hn]).replace('{via}', R.via[rb.house]);
+      rulerSeen[rk] = rulerSeen[rk] || hn;
+      if (rb.house !== hn) viaSeen.add(rb.house);
+      out.push(x);
+    }
+    return { n: hn, cusp, inside: inside.map((b) => b.zh), text: out.join('') };
+  });
+}
+/** 主要相位：每組一小段。重要的（越緊、牽涉太陽月亮上升天頂）先說兩顆星的關係，每組都寫怎麼表現、順和要留意的一面 */
+const ASP_W = { Sun: 3, Moon: 3, ASC: 2.5, MC: 2.5, Mercury: 2, Venus: 2, Mars: 2, Jupiter: 1.5, Saturn: 1.5, Uranus: 1, Neptune: 1, Pluto: 1 };
+export function aspectParas(asp, t) {
+  const imp = (a) => ASP_W[a.a] + ASP_W[a.b] + (a.orb < 1 ? 2 : a.orb < 2 ? 1.5 : a.orb < 3 ? 1 : a.orb < 5 ? 0.5 : 0) + (['合', '四分', '對沖'].includes(a.name) ? 0.5 : 0);
+  const top = new Set([...asp].sort((x, y) => imp(y) - imp(x)).slice(0, asp.length <= 4 ? asp.length : 4));
+  let r = 0, w = 0, g = 0, s = 0;
+  return asp.map((a) => {
+    const key = `${a.a}-${a.b}`, kind = a.name === '合' ? 'conj' : (a.name === '六合' || a.name === '三分') ? 'soft' : 'hard';
+    const how = t.pair[key]?.[kind] || t.aspect[a.name].replace('{a}', t.keyword[a.a]).replace('{b}', t.keyword[a.b]);
+    const parts = [];
+    if (top.has(a) && t.aspRel[key]) parts.push(rotate(t.aspRel[key], ['，這一組看', '，兩顆星放在一起，看的是', '，這組相位關係到'], r++));
+    parts.push(how);
+    // 六合、三分寫的是順的一面，補上要留意的；四分、對沖補上好的一面；合相補上要留意的
+    let tip = t.aspTip[key]?.[kind];
+    if (tip) {
+      if (kind === 'soft') tip = ['不過', '只是', '但'][s++ % 3] + tip;
+      if (tip.includes('要留意的是')) tip = rotate(tip, ['要留意的是', '比較要小心的是', '需要注意的是'], w++);
+      if (tip.startsWith('好處是')) tip = rotate(tip, ['好處是', '好的一面是', '往好處看，'], g++);
+      parts.push(tip);
+    }
+    return { a, text: parts.join('') };
   });
 }
