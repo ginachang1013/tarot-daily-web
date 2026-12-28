@@ -1,12 +1,10 @@
-// 運勢頁最上面的「今年」「本月」：三套都要跳到對的標題；排不出紫微時不顯示。
 // 運勢頁四段都是同一種卡片，最下面一顆「看完整…」，按了進對的頁；流年頁可以翻上一年、下一年。
-// 名詞的「看分析」都要找得到段落。
+// 十年頁點某一年要進那一年的流年頁。名詞的「看分析」都要找得到段落。
 import { sys, place, check, done, El_ } from './env.mjs';
 El_.prototype.addEventListener = function (k, f) { if (k === 'click') this.click = f; };
-let hit = null, gone = null;
+let gone = null;
 globalThis.location = globalThis.location || { hash: '' };
 Object.defineProperty(globalThis.location, 'hash', { set(v) { gone = v.replace(/^#/, ''); }, get() { return ''; }, configurable: true });
-El_.prototype.scrollIntoView = function (o) { hit = { text: this.textContent, block: o.block }; };
 const F = await import(new URL('../../js/views/fortune.js', import.meta.url));
 const wait = () => new Promise((q) => setTimeout(q, 60));
 const find = (root, label) => root.querySelectorAll('*').find((e) => e.attrs['aria-label'] === label);
@@ -17,11 +15,8 @@ for (const [who, birth] of [['完整生日', full], ['沒填時間', { date: '19
     const root = new El_('div'); await F.render(root, [], '/fortune'); await wait();
     const seg = root.querySelectorAll('*').filter((e) => e.attrs.role === 'tab')[['astro', 'bazi', 'ziwei'].indexOf(id)];
     seg.click?.(); await wait();
-    const row = root.querySelector('.jump-row'), name = `${who}，${id}`;
-    if (id === 'ziwei' && !birth?.time) { check(`${name}：不顯示按鈕`, row.hidden === true); continue; }
-    check(`${name}：顯示兩個按鈕`, row.hidden === false && row.children.length === 2);
-    await find(root, '跳到今年的流年').click(); check(`${name}：今年`, hit?.text === '流年今年' && hit.block === 'start', hit?.text); hit = null;
-    await find(root, '跳到本月的流月').click(); check(`${name}：本月`, /^流月/.test(hit?.text) && hit.block === 'start', hit?.text); hit = null;
+    const name = `${who}，${id}`;
+    if (id === 'ziwei' && !birth?.time) { check(`${name}：只有填時間的說明`, !root.querySelectorAll('*').some((e) => e.classList.contains('more-btn')) && /填出生時間|設定生日和時間/.test(root.textContent)); continue; }
     const mores = root.querySelectorAll('*').filter((e) => e.classList.contains('more-btn')).map((b) => b.textContent.replace(/›$/, ''));
     const want = birth ? ['看完整本命', ...(birth.gender || id === 'astro' ? ['看完整' + { astro: '十年行運', bazi: '大運', ziwei: '大限' }[id]] : []), '看完整流年', '看完整流月'] : ['看完整流年', '看完整流月'];
     check(`${name}：看完整按鈕`, want.every((w, i) => mores[i]?.startsWith(w)) && mores.length === want.length, mores.join('｜'));
@@ -30,6 +25,13 @@ for (const [who, birth] of [['完整生日', full], ['沒填時間', { date: '19
     const yp = new El_('div'); await F.render(yp, [id, gone.split('/').pop()], gone); await wait();
     check(`${name}：流年頁有內容和上下年`, !!find(yp, '上一年') && !!find(yp, '下一年') && (birth ? yp.textContent.length > 200 : yp.textContent.includes('設定生日')), yp.textContent.slice(0, 60));
   }
+}
+// 十年頁點某一年：進那一年的流年頁
+for (const [id, path] of [['bazi', '/fortune/decade/bazi/3'], ['astro', '/fortune/decade/astro/0']]) {
+  await sys(id, full);
+  const r = new El_('div'); await F.render(r, path.split('/').slice(3), path); await wait();
+  gone = null; const bar = r.querySelectorAll('*').find((e) => /^20\d\d /.test(e.attrs['aria-label'] || '') && e.click); bar?.click(); await wait();
+  check(`${id} 十年頁點某一年進流年頁`, /^\/fortune\/year\/\w+\/20\d\d$/.test(gone || ''), gone);
 }
 // 名詞的「看分析」：到 where 指的那一頁要找得到段落（本命頁、運勢頁、今年的流年頁）
 import { readFileSync } from 'fs';
