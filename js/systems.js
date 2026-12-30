@@ -1029,7 +1029,7 @@ async function makeAstro() {
     // 有順有卡的月份：同一組行星的放一句
     const grp = new Map();
     for (const i of MX) { const m = mixOf(i), k = `${m.p}|${m.n}`; if (!grp.has(k)) grp.set(k, { m, is: [] }); grp.get(k).is.push(i); }
-    const mixS = [...grp.values()].map(({ m, is }) => DP.rhythmMix.replace('{a}', area).replace('{ms}', lab0(is)).replace('{pos}', m.p).replace('{neg}', m.n)).join('');
+    const mixS = [...grp.values()].map(({ m, is }, k) => DP.rhythmMix.replace('{a}在 ', k ? '' : `${area}在 `).replace('{ms}', lab0(is)).replace('{pos}', m.p).replace('{neg}', m.n)).join('');
     return (r ? r.replace('{p}', labS(P, 1)).replace('{n}', labS(N, -1)).replace('{a}', area) : '') + mixS;
   };
   /** 把加長的小段接到每一類：結論、主軸、時間怎麼走、節奏、具體做法 */
