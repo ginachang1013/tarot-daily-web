@@ -1327,7 +1327,7 @@ async function makeAstro() {
     // 主線：分量夠的難題優先（課題），否則取最重的
     const full = kind === 'decade' ? 10 : 12, ew = (f) => f.x.w * (0.6 + 0.4 * Math.min(f.x.r && f.x.when !== AC.whole[kind] ? f.x.r[1] - f.x.r[0] + 1 : full, full) / full);
     const byE = [...cards].sort((p, q) => ew(q) - ew(p)), top = byE[0], negTop = byE.find((f) => sgn(f) < 0);
-    const theme = negTop && top && ew(negTop) >= 0.55 * ew(top) ? negTop : top; if (process.env.DBG) console.error(c, kind, byE.slice(0, 4).map((f) => `${f.card.th.slice(0, 8)}:${ew(f).toFixed(2)}:${sgn(f)}`).join(" | "));
+    const theme = negTop && top && ew(negTop) >= 0.55 * ew(top) ? negTop : top;
     const used = new Set();
     let tTone = 0;
     if (theme) {
