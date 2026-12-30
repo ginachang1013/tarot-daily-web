@@ -1140,7 +1140,7 @@ async function makeAstro() {
     const usedW = [...used].map((x) => `${roughW(x, kind)}|${Math.sign(cardOf(x)?.tone || x.tone || 0)}`);
     const turns0 = facts.filter((f) => !used.has(f.x) && narrow(f.x, kind) && turnOf(f.x, c, f.card) && !usedW.includes(`${roughW(f.x, kind)}|${Math.sign(f.card?.tone || f.x.tone || 0)}`)).slice(0, 3).sort((p, q) => p.x.r[0] - q.x.r[0] || (p.x.r[1] - q.x.r[1]) || (p.x.d || 0) - (q.x.d || 0));
     const turns = [];
-    for (const f of turns0) { const t1 = turnOf(f.x, c, f.card).replace(/。$/, '').replace(/^這段時間/, ''), o = turns.find((y) => y.t === t1), w1 = roughW(f.x, kind), o2 = turns.find((y) => y.w.length === 1 && y.w[0] === w1); if (o) o.w.push(w1); else if (o2) o2.t += `，同時${t1.replace(/^這幾天/, '').replace(o2.t.includes('先緩一緩') ? '先緩一緩' : '\u0000', '也晚點再做')}`; else turns.push({ t: t1, w: [w1] }); }
+    for (const f of turns0) { const t1 = turnOf(f.x, c, f.card).replace(/。$/, '').replace(/^這段時間/, ''), o = turns.find((y) => y.t === t1), w1 = roughW(f.x, kind), sg1 = Math.sign(f.card?.tone || f.x.tone || f.x.face || 0), o2 = turns.find((y) => y.w.length === 1 && y.w[0] === w1); if (o) o.w.push(w1); else if (o2 && o2.sg === sg1) continue; else if (o2) o2.t += `，同時${t1.replace(/^這幾天/, '').replace(o2.t.includes('先緩一緩') ? '先緩一緩' : '\u0000', '也晚點再做')}`; else turns.push({ t: t1, w: [w1], sg: sg1 }); }
     if (turns.length) {
       const ts = turns.map((f, j) => pickU(j ? PR.turn2 : PR.turn1, k + j).replace('{w}', [...new Set(f.w)].join('和')).replace('{t}', f.t));
       if (!main) out.push(PR.quiet[kind].replace('{a}', a));
