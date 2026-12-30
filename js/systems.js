@@ -375,6 +375,16 @@ async function makeBazi() {
     if (j0 === 'unfav' && j1 === 'unfav') put('健康', -1, '天干地支都是忌神'); if (j0 === 'fav' && j1 === 'fav') put('健康', 1, '天干地支都是喜用');
     return { m, v };
   });
+  const B_EL = ['木', '火', '土', '金', '水'];
+  /** 調候：生在冬天或夏天、命盤偏冷或偏熱的人，這段時間的干支有沒有帶到需要的五行 */
+  const tiaoLine = (gz, w) => {
+    const T = chart.tiaohou; if (!gz || !T) return '';
+    const els = [B.element(gz[0]), B.zhiElement(gz[1])], opp = T.season === 'cold' ? '水' : '火';
+    const has = els.includes(T.el), op = !has && els.every((e) => e === opp);
+    if (!has && !op) return '';
+    const X = DD.tiao, base = X.line.replace('{season}', X.season[T.season]).replace('{feel}', X.feel[T.season]).replace('{el}', T.el);
+    return base + (has ? X.has.replace('{good}', X.good[T.season]) : X.opp.replace('{oel}', opp).replace('{bad}', X.bad[T.season])).replace('{w}', w).replace('{gz}', gz).replace('{el}', T.el);
+  };
   /** 每一類比較順、比較費力的月份（或年份）：最多各三個；流年重點框也用這份，兩邊才不會講不一樣 */
   const rhythmSets = (tally) => Object.fromEntries(CATS.map((c) => {
     const ord = (a, z) => (a.m.start ? a.m.start - z.m.start : a.m.y - z.m.y);
@@ -418,7 +428,8 @@ async function makeBazi() {
       const gs = [pos[0] && gistB(pos[0].x, 1), neg[0] && gistB(neg[0].x, -1)].filter((g) => g && g.length >= 6 && head.includes(g));
       const cut = (t) => gs.flatMap((g) => [g, g.replace(/^(三合|半合).的力量/, '這股力量')]).reduce((a, g) => a.replace(`，${g}。`, '。').replace(`${g}，`, '').replace(`。${g}。`, '。'), t);
       c.paras = c.paras.map((t) => (typeof t === 'string' ? cut(t) : t)).filter((t) => typeof t !== 'string' || t.replace(/^[^：]*：/, '').trim());
-      c.paras = [head, `${DD.bgLabel}：${bgB(c.key)}`, ...(dyl ? [dyl] : []), ...c.paras, ...(tally ? [`${dy ? DD.rhythmYLabel : DD.rhythmLabel}：${rhythmB(c.key, tally, !!dy)}`] : []), `${DD.todoLabel}：${DD.todo[c.key][ty]}`];
+      const th = c.key === '健康' ? tiaoLine(kind === '流年' && y ? B.GANS[(y + 56) % 10] + B.ZHIS[(y + 56) % 12] : dy ? dy.gz : null, WHEN[kind]) : '';
+      c.paras = [head, `${DD.bgLabel}：${bgB(c.key)}`, ...(dyl ? [dyl] : []), ...(th ? [th] : []), ...c.paras, ...(tally ? [`${dy ? DD.rhythmYLabel : DD.rhythmLabel}：${rhythmB(c.key, tally, !!dy)}`] : []), `${DD.todoLabel}：${DD.todo[c.key][ty]}`];
     }
     return cats;
   };
@@ -437,6 +448,13 @@ async function makeBazi() {
     const dp = dayunPart(y), G = B.gejuFlowState(chart, B.GANS[(y + 56) % 10] + B.ZHIS[(y + 56) % 12]);
     const gj = G && DD.gejuY[G.k] ? DD.gejuY[G.k] : '';
     const main = dp ? DD.sumMain.replace('{dy}', dp.d.gz).replace('{half}', dp.half).replace('{lv}', dp.level.name).replace('{geju}', gj) : DD.sumNoDy.replace('{geju}', gj);
+    const ygz = B.GANS[(y + 56) % 10] + B.ZHIS[(y + 56) % 12];
+    let rel = '';
+    if (dp) {
+      const dz = dp.d.gz, zr = B.zhiRel(ygz[1], dz[1]), ke = (a, b) => (B_EL.indexOf(B.element(a)) + 2) % 5 === B_EL.indexOf(B.element(b));
+      rel = ygz === dz ? DD.dyRel.fuyin : zr === 'chong' && (ke(ygz[0], dz[0]) || ke(dz[0], ygz[0])) ? DD.dyRel.tkdc : zr ? DD.dyRel[zr] : '';
+      rel = rel.replace('{gz}', ygz).replace('{dgz}', dz).replace('{yz}', ygz[1]).replace('{dz}', dz[1]);
+    }
     const tl = monthTally(y), sets = rhythmSets(tl);
     // 標的類別只用「每個月的節奏」裡也列了這個月的那一類
     const topC = (i, sg) => CATS.filter((c) => (sg > 0 ? sets[c].P : sets[c].N).some((x) => x === tl[i])).sort((a, z) => (tl[i].v[z].v - tl[i].v[a].v) * sg)[0];
@@ -445,7 +463,7 @@ async function makeBazi() {
     const good = arr.filter((x) => x.p.level.dots >= 4).sort((a, z) => z.p.score - a.p.score).slice(0, 2).sort((a, z) => a.i - z.i);
     const bad = arr.filter((x) => x.p.level.dots <= 2).sort((a, z) => a.p.score - z.p.score).slice(0, 2).sort((a, z) => a.i - z.i);
     const key = good.length && bad.length ? DD.sumKey.replace('{p}', good.map((x) => lab(x, 1)).join('和')).replace('{n}', bad.map((x) => lab(x, -1)).join('和')) : good.length ? DD.sumKeyP.replace('{p}', good.map((x) => lab(x, 1)).join('和')) : bad.length ? DD.sumKeyN.replace('{n}', bad.map((x) => lab(x, -1)).join('和')) : '';
-    return [main, key].filter(Boolean);
+    return [main + rel, key].filter(Boolean);
   };
   /** 一組干支（流年或流月）的解讀：開頭的底色、六類、最後的補充。kind = '流年' | '流月' */
   function paras(s, kind, { yearGz, y } = {}) {
