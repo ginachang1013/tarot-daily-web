@@ -191,11 +191,13 @@ const PG = {
     first: { up: ['{w}會比較好過：{t}。', '{w}是比較順的時候：{t}。'], down: ['{w}要多留意：{t}。', '{w}比較吃力：{t}。'], sameN: ['{w}也要多留意：{t}。', '另外，{w}{t}。'], sameP: ['{w}也很好用：{t}。', '另外，{w}{t}。'], mid: ['{w}{t}。', '另外，{w}{t}。'] },
     next: { up: ['到了{w}，情況會好一點：{t}。', '{w}則比較順：{t}。', '{w}會更好過一些：{t}。'], down: ['到了{w}，要多留意：{t}。', '{w}則要放慢：{t}。'], sameN: ['{w}也要小心：{t}。', '到了{w}，{t}。'], sameP: ['{w}同樣是好時機：{t}。', '到了{w}，{t}。'], mid: ['到了{w}，{t}。', '{w}則是{t}。'] },
   },
-  sign: { neg: ['最早的訊號通常是{s}。', '可以留意一個徵兆：{s}。', '如果發現{s}，就是該調整的時候。'], pos: ['如果發現{s}，就是好時機。', '當{s}，代表順勢已經出現。', '看到{s}，就可以好好把握。'] },
+  sign: { neg: ['最早的訊號通常是{s}。', '可以留意一個徵兆：{s}。', '如果發現{s}，就是該調整的時候。'], pos: ['如果發現{s}，就是好時機。', '當{s}，代表順勢已經出現。', '看到{s}，就可以好好把握。'], mid: ['當{s}，就是這一塊開始變重要的時候。', '如果發現{s}，代表這一年的主題出現了。', '可以留意一個徵兆：{s}。'] },
 };
 const spG = (x) => x.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2').replace(/(\d)([\p{Script=Han}])/gu, (m, p1, p2) => (p2 === '年' || p2 === '月' || p2 === '日' ? m : `${p1} ${p2}`)).replace(/  +/g, ' ');
+/** 依據裡跟看得到的段落重複的句子拿掉（同一頁不重複） */
+const dedupBasis = (lines, shown) => lines.map((l) => l.split(/(?<=[。；])/).filter((q) => { const k = q.trim().replace(/[。；]$/, ''); return k.length < 8 || !shown.includes(k); }).join('').trim()).filter((l) => l && !/^[^：]{1,8}：$/.test(l));
 /** facts：[{card, w, win, sg}]；evs：[{label, t, sg, ord, r}]（轉折的時間點） */
-function proseGen(a, Y, facts, evs, page) {
+function proseGen(a, Y, facts, evs, page, opt = {}) {
   const k = page.i++, v = (page.seed + k) % 2, pick = (arr, n = k) => arr[(page.seed + n) % arr.length];
   const pickU = (arr, n = k) => { for (let i = 0; i < arr.length; i++) { const x = arr[(page.seed + n + i) % arr.length]; if (!page.tpl.has(x)) { page.tpl.add(x); return x; } } return pick(arr, n); };
   const fs = [...facts].sort((p, q) => q.w - p.w);
@@ -203,30 +205,44 @@ function proseGen(a, Y, facts, evs, page) {
   const theme = negTop && top && negTop.w >= 0.55 * top.w ? negTop : top;
   const out = [];
   const tTone = theme ? theme.sg : 0;
+  const rel = (e) => (!e.sg ? 'mid' : tTone && e.sg !== tTone ? (e.sg > 0 ? 'up' : 'down') : !tTone ? (e.sg > 0 ? 'up' : 'down') : e.sg > 0 ? 'sameP' : 'sameN');
+  const sup = fs.find((f) => f !== theme && f.card.th !== theme?.card.th);
+  // 第一段：課題、平常的樣子、另一個長時間的影響、這一年的背景
   if (theme) {
     const c = theme.card, w = theme.win;
-    out.push(pickU(PG.open).replace('{Y}', Y).replace('{a}', a).replace('{tm}', c.tm) + (w ? pickU(PG.at, k + 1).replace('{w}', w) : '') + c.lk[v % c.lk.length] + (c.lk.length > 1 && !w ? c.lk[1 - v] : ''));
-  }
-  const sup = fs.find((f) => f !== theme && f.card.th !== theme?.card.th);
-  const E = [];
-  if (sup) E.push({ w: sup.win, t: sup.card.lk[0].includes(sup.card.th.slice(0, 4)) ? sup.card.lk[0].replace(/。$/, '') : `${sup.card.th}，${sup.card.lk[0].replace(/。$/, '')}`, sg: sup.sg, r: sup.r || [0, 99], ord: sup.ord ?? -1 });
-  for (const e of evs) {
-    if (E.length >= 3) break;
-    if (E.some((x) => x.t === e.t || (x.w === e.label && x.sg === e.sg))) continue;
-    E.push({ w: e.label, t: e.t, sg: e.sg, r: e.r || [e.ord, e.ord], ord: e.ord });
-  }
-  if (E.length) {
-    const wholeE = E.filter((e) => !e.w), timed = E.filter((e) => e.w).sort((p, q) => p.ord - q.ord);
-    const rel = (e) => (!e.sg ? 'mid' : tTone && e.sg !== tTone ? (e.sg > 0 ? 'up' : 'down') : !tTone ? (e.sg > 0 ? 'up' : 'down') : e.sg > 0 ? 'sameP' : 'sameN');
-    const S = [...wholeE.map((e) => pickU(PG.whole[rel(e)], k + 2).replace('{t}', e.t)),
-      ...timed.map((e, j) => ((timed.slice(0, j).some((q) => q.sg && e.sg && q.sg !== e.sg && q.r[0] === e.r[0] && q.r[1] === e.r[1]) || (theme && theme.win && e.w === theme.win && e.sg && e.sg !== tTone)) ? (e.sg < 0 ? '同一段時間裡，{w}同時有要小心的事：{t}。' : '同一段時間裡，{w}也有好用的地方：{t}。') : pickU(PG.ev[j ? 'next' : 'first'][j && timed[j - 1].sg === e.sg && e.sg ? (e.sg > 0 ? 'sameP' : 'sameN') : rel(e)], k + 3 + j)).replace('{w}', e.w).replace('{t}', e.t))];
-    out.push(S.join(''));
-  }
+    let p1 = pickU(PG.open).replace('{Y}', Y).replace('{a}', a).replace('{tm}', c.tm) + (w ? pickU(PG.at, k + 1).replace('{w}', w) : '') + (c.lk.length > 1 && c.lk[1].startsWith('另') ? c.lk.join('') : c.lk[v % c.lk.length] + (c.lk.length > 1 ? c.lk[1 - v] : ''));
+    if (sup) {
+      const bg = (x) => new Set([...x].slice(0, -1).map((ch, i) => ch + x[i + 1])), tb = bg(sup.card.th), ov = [...tb].filter((q) => sup.card.lk[0].includes(q)).length / Math.max(1, tb.size);
+      const st = ov > 0.3 ? sup.card.lk[0].replace(/。$/, '') : `${sup.card.th}，${sup.card.lk[0].replace(/。$/, '')}`;
+      p1 += sup.win && sup.win !== w ? (sup.sg && sup.sg !== tTone ? (sup.sg > 0 ? `到了${sup.win}，情況會好一點：${st}。` : `到了${sup.win}，要多留意：${st}。`) : `到了${sup.win}，${st}。`)
+        : sup.win && sup.win === w && sup.sg && sup.sg !== tTone ? (sup.sg > 0 ? `同一段時間裡也有好用的地方：${st}。` : `同一段時間裡也有要小心的事：${st}。`)
+          : pickU(PG.whole[rel(sup)], k + 2).replace('{t}', st);
+      const sup2 = fs.find((f) => f !== theme && f !== sup && f.card.th !== theme.card.th && f.card.th !== sup.card.th && !f.win);
+      if (sup2) p1 += pickU(PG.whole[rel(sup2)], k + 4).replace('{t}', `${sup2.card.th}，${sup2.card.lk[0].replace(/。$/, '')}`);
+    }
+    if (opt.ctx) p1 += opt.ctx;
+    out.push(p1);
+  } else if (opt.ctx) out.push(opt.ctx);
+  // 第二段：早期訊號和怎麼做
   if (theme) {
     const here = (t, w) => t.replace(/這段時間/g, w || Y);
-    let p3 = pickU(PG.sign[tTone > 0 ? 'pos' : 'neg'], k + 5).replace('{s}', theme.card.sg).replace('發現你發現', '發現').replace('當你發現', '當') + here(theme.card.dd[v % theme.card.dd.length], theme.win);
-    if (sup && sup.sg && sup.sg === -tTone) p3 += here(sup.card.dd[(page.seed + 1) % sup.card.dd.length], sup.win);
-    out.push(p3);
+    let p2 = pickU(PG.sign[tTone > 0 ? 'pos' : tTone < 0 ? 'neg' : 'mid'], k + 5).replace('{s}', theme.card.sg).replace('發現你發現', '發現').replace('當你發現', '當') + here(theme.card.dd[0], theme.win);
+    if (sup && sup.sg && sup.sg === -tTone) p2 += here(sup.card.dd[(page.seed + 1) % sup.card.dd.length], sup.win);
+    else if (theme.card.dd.length > 1) p2 += here(theme.card.dd[1], theme.win);
+    out.push(p2);
+  }
+  // 第三段：轉折的時間點
+  const E = [];
+  for (const e of evs) {
+    if (E.length >= (opt.cap || 3)) break;
+    if (E.some((x) => x.t === e.t || (x.w === e.label && x.sg === e.sg))) continue;
+    E.push({ w: e.label, t: e.t, sg: e.sg, r: e.r || [e.ord, e.ord], ord: e.ord, peak: e.peak });
+  }
+  if (E.length) {
+    const timed = E.sort((p, q) => p.ord - q.ord);
+    out.push(timed.map((e, j) => (e.peak ? (e.sg < 0 ? '最要小心的是{w}：{t}。' : '最好用的是{w}：{t}。')
+      : (timed.slice(0, j).some((q) => q.sg && e.sg && q.sg !== e.sg && q.r[0] === e.r[0] && q.r[1] === e.r[1]) || (theme && theme.win && e.w === theme.win && e.sg && e.sg !== tTone)) ? (e.sg < 0 ? '同一段時間裡，{w}同時有要小心的事：{t}。' : '同一段時間裡，{w}也有好用的地方：{t}。')
+        : pickU(PG.ev[j ? 'next' : 'first'][j && timed[j - 1].sg === e.sg && e.sg ? (e.sg > 0 ? 'sameP' : 'sameN') : rel(e)], k + 3 + j)).replace('{w}', e.w).replace('{t}', e.t)).join(''));
   }
   return out.map(spG);
 }
@@ -238,7 +254,7 @@ function boxGen(facts, lv, W, seen, areaOf, best, worst) {
   const head = `${W}${lv?.name ? `整體${lv.name}，` : ''}`;
   if (!theme) return { s1: spG(`${head}沒有特別強的助力或壓力，照自己的步調安排就好。`), more: [best || worst ? spG(`${best ? `最好用的是${best}` : ''}${best && worst ? '；' : ''}${worst ? `最要小心的是${worst}` : ''}。`) : ''].filter(Boolean) };
   const c = theme.card, lk = fresh(c.lk), dd = fresh(c.dd), sg = seen.includes(c.sg) ? '' : c.sg;
-  if (best) best = best.replace(`，${c.th}`, theme.sg > 0 ? '，這方面的助力最明顯' : ''); if (worst) worst = worst.replace(`，${c.th}`, theme.sg < 0 ? '，這方面的壓力最重' : '');
+  if (best) best = best.replace(`，${c.th}`, theme.sg > 0 && c.tn ? `，${c.tn}` : ''); if (worst) worst = worst.replace(`，${c.th}`, theme.sg < 0 && c.tn ? `，${c.tn}` : '');
   const s1 = `${head}${theme.sg > 0 ? '助力主要在' : '壓力主要在'}${theme.area || areaOf(theme.c)}${theme.win ? `，${theme.win}最明顯` : ''}：${c.th}。${lk}` + (sg ? `早期的訊號是${sg}${dd ? `；這時候${dd}` : '。'}` : dd ? dd : '');
   const catTh = (cc) => { const cs = fs.filter((f) => f.c === cc), t0 = cs[0], n0 = cs.find((f) => f.sg < 0); return n0 && t0 && n0.w >= 0.55 * t0.w ? n0 : t0; };
   const other = [...new Set(fs.map((f) => f.c))].filter((cc) => cc !== theme.c).map(catTh).filter((f) => f && f.sg === -(theme.sg || 1)).slice(0, 2);
@@ -540,6 +556,7 @@ async function makeBazi() {
     const j0 = B.judgeOf(chart, sgd), j1 = zhiJ({ god: bgd, ch: gz[1] });
     const gods = [[sgd, j0, 2, wins[0]], [bgd, j1, 1, wins[1]]];
     for (const [god, j, w, win] of gods) { const g = B.GROUP[god]; if (j !== 'mid') put(G2CAT[g], `${G2CAT[g]}|${g}|${j}`, w, win, j === 'fav' ? 1 : -1); }
+    if (gods.some(([god]) => B.GROUP[god] === '食傷') && B.judgeOf(chart, '正官') === 'unfav') put('工作', '工作|shiguan|unfav', 2.2, '', -1);
     const gd = gender();
     if (gd === '男' || gd === '女') {
       const spg = gd === '女' ? '官殺' : '財', cg = gd === '女' ? '食傷' : '比劫';
@@ -604,7 +621,7 @@ async function makeBazi() {
         const pick = opts.find((x, i) => !page.tpl.has('q' + i) && (page.tpl.add('q' + i), true)) || opts[0];
         c.paras = [spG(pick), ...proseGen(a, Y, [], evs, page)]; }
       else c.paras = proseGen(AREA[c.key], Y, fs, evs, page);
-      c.basis = [{ when: '依據', lines: old.map(strip) }];
+      c.basis = [{ when: '依據', lines: dedupBasis(old.map(strip), (c.paras || []).join('')) }];
       c.n = old.length;
       c.flat = false;
     }
@@ -889,8 +906,11 @@ async function makeBazi() {
       const okY = years.filter((x) => x.level.dots >= 4).sort((a, z) => z.score - a.score).slice(0, 2).map((x) => x.y).sort(), badY = years.filter((x) => x.level.dots <= 2).sort((a, z) => a.score - z.score).slice(0, 2).map((x) => x.y).sort();
       const ylab = (arr) => `${arr.join('、')} 年`;
       const dMore = okY.length && badY.length ? DD.sumDec.replace('{p}', ylab(okY)).replace('{n}', ylab(badY)) : okY.length ? DD.sumDecP.replace('{p}', ylab(okY)) : badY.length ? DD.sumDecN.replace('{n}', ylab(badY)) : '';
-      const dYrs = years.map((x) => x), bY = dYrs.filter((x) => x.level.dots >= 4).sort((a, z) => z.score - a.score)[0], wY = dYrs.filter((x) => x.level.dots <= 2).sort((a, z) => a.score - z.score)[0];
-      const yWhy = (yy, sg) => { const x = dyTally.find((q) => q.m.y === yy); if (!x) return ''; const c = CATS.map((cc) => ({ cc, v: x.v[cc].v * sg })).sort((a, z) => z.v - a.v)[0]; if (!c || c.v <= 0) return sg > 0 ? '整體比較順' : '整體比較吃力'; const w = x.v[c.cc].why.find(([n]) => Math.sign(n) === sg)?.[1] || ''; const card = BZ[evKey(c.cc, w, sg)]; return card ? card.th : `${AREA_BOX(c.cc)}比較${sg > 0 ? '順' : '吃力'}`; };
+      const dTxt = Object.fromEntries(co.cats.map((c) => [c.key, (c.paras || []).join('')]));
+      const ySaid = (yy, sg) => { const x = dyTally.find((q) => q.m.y === yy); return x && CATS.some((cc) => x.v[cc].v * sg > 0 && (dTxt[cc] || '').includes(`${yy} 年`)); };
+      const bYA = years.filter((x) => x.level.dots >= 4).sort((a, z) => z.score - a.score), wYA = years.filter((x) => x.level.dots <= 2).sort((a, z) => a.score - z.score);
+      const bY = bYA.find((x) => ySaid(x.y, 1)) || bYA[0], wY = wYA.find((x) => ySaid(x.y, -1)) || wYA[0];
+      const yWhy = (yy, sg) => { const x = dyTally.find((q) => q.m.y === yy); if (!x) return ''; const c = CATS.map((cc) => ({ cc, v: x.v[cc].v * sg, hit: (dTxt[cc] || '').includes(`${yy} 年`) })).filter((q) => q.v > 0).sort((a, z) => (z.hit - a.hit) || (z.v - a.v))[0]; if (!c || c.v <= 0) return sg > 0 ? '整體比較順' : '整體比較吃力'; const w = x.v[c.cc].why.find(([n]) => Math.sign(n) === sg)?.[1] || ''; const card = BZ[evKey(c.cc, w, sg)]; return card ? card.th : `${AREA_BOX(c.cc)}比較${sg > 0 ? '順' : '吃力'}`; };
       const hv0 = B.dayunHalves(chart, d.gz), dLv = hv0.frontLevel.dots >= 4 && hv0.backLevel.dots >= 4 ? { dots: 4, name: '偏順' } : hv0.frontLevel.dots <= 2 && hv0.backLevel.dots <= 2 ? { dots: 2, name: '比較費力' } : null;
       const dBox = boxGen(dFacts, dLv, '這十年', co.cats.flatMap((c) => c.paras || []).join(''), AREA_BOX, bY ? `${bY.y} 年${yWhy(bY.y, 1) ? `，${yWhy(bY.y, 1)}` : ''}` : '', wY ? `${wY.y} 年${yWhy(wY.y, -1) ? `，${yWhy(wY.y, -1)}` : ''}` : '');
       return { title: `${d.gz}大運`, sub: `${d.startYear}–${d.endYear}・虛歲 ${d.startAge}–${d.endAge}`, summary: dBox.s1, summaryMore: dBox.more, summaryFold: [...paras.slice(1), summary, ...(dMore ? [dMore.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2')] : [])], basis, paras: paras.slice(0, 1), cats: co.cats, years };
@@ -904,8 +924,11 @@ async function makeBazi() {
       let bMore = ys ? yearMore(y, ms) : [], bFold = [];
       if (pr) {
         const tl = monthTally(y), seen = pr.cats.flatMap((c) => c.paras || []).join('');
-        const why = (p, sg) => { const x = tl.find((q) => +q.m.start === +p.start); if (!x) return ''; const c = CATS.map((cc) => ({ cc, v: x.v[cc].v * sg })).sort((a, z) => z.v - a.v)[0]; if (!c || c.v <= 0) return sg > 0 ? '整體比較順' : '整體比較吃力'; const w = x.v[c.cc].why.find(([n]) => Math.sign(n) === sg)?.[1] || ''; const card = BZ[evKey(c.cc, w, sg)]; return card ? card.th : `${AREA_BOX(c.cc)}比較${sg > 0 ? '順' : '吃力'}`; };
-        const bp = ms.filter((p) => p.level?.dots >= 4).sort((a, z) => z.score - a.score)[0], wp = ms.filter((p) => p.level?.dots <= 2).sort((a, z) => a.score - z.score)[0];
+        const catTxt = Object.fromEntries(pr.cats.map((c) => [c.key, (c.paras || []).join('')]));
+        const why = (p, sg) => { const x = tl.find((q) => +q.m.start === +p.start); if (!x) return ''; const lab = mLab(p.start, y); const cs = CATS.map((cc) => ({ cc, v: x.v[cc].v * sg, hit: (catTxt[cc] || '').includes(lab) })).filter((c) => c.v > 0).sort((a, z) => (z.hit - a.hit) || (z.v - a.v)); const c = cs[0]; if (!c) return sg > 0 ? '整體比較順' : '整體比較吃力'; const w = x.v[c.cc].why.find(([n]) => Math.sign(n) === sg)?.[1] || ''; const card = BZ[evKey(c.cc, w, sg)]; return card ? card.th : `${AREA_BOX(c.cc)}比較${sg > 0 ? '順' : '吃力'}`; };
+        const said = (p, sg) => { const x = tl.find((q) => +q.m.start === +p.start); const lab = mLab(p.start, y); return x && CATS.some((cc) => x.v[cc].v * sg > 0 && (catTxt[cc] || '').includes(lab)); };
+        const bpA = ms.filter((p) => p.level?.dots >= 4).sort((a, z) => z.score - a.score), wpA = ms.filter((p) => p.level?.dots <= 2).sort((a, z) => a.score - z.score);
+        const bp = bpA.find((p) => said(p, 1)) || bpA[0], wp = wpA.find((p) => said(p, -1)) || wpA[0];
         const lab = (p, sg) => p ? `${mLab(p.start, y)}${why(p, sg) ? `，${why(p, sg)}` : ''}` : '';
         const g = boxGen(pr.facts, ys.level, y === new Date().getFullYear() ? '今年' : `${y} 年`, seen, AREA_BOX, lab(bp, 1), lab(wp, -1));
         bFold = [box.summary, ...bMore];
@@ -2002,9 +2025,21 @@ async function makeZiwei() {
       if (pl === pj) continue;
       const x = pl ? l : j, key = pl ? `${pname(l.idx)}|祿` : inCat(c, j.idx) ? `${pname(j.idx)}|忌` : '福德|沖';
       const card = ZS[key]; if (!card) continue;
-      out.push({ key, label: u.label, t: card.tn, sg: pl ? 1 : -1, ord: u.ord, r: [u.ord, u.ord], w: 1 + (x.idx === focusIdx ? 1 : 0) });
+      out.push({ key, label: u.label, t: card.tn, sg: pl ? 1 : -1, ord: u.ord, r: [u.ord, u.ord], w: 1 + (x.idx === focusIdx ? 1 : 0) + (pname(x.idx).replace('宮', '') === (MAIN_PAL[c] === '命' ? '命' : MAIN_PAL[c]) ? 0.5 : 0) - u.ord / 1e15 });
     }
-    return out.sort((p, q) => q.w - p.w).slice(0, 3);
+    out.sort((p, q) => q.w - p.w);
+    const pickE = out.slice(0, 1); const sec = out.find((e) => pickE[0] && e.sg !== pickE[0].sg) || out[1]; if (sec) pickE.push(sec);
+    return pickE;
+  };
+  const zwCard = (c, Y, base, used = new Set()) => {
+    const nm = MAIN_PAL[c], yk = nm === '命' ? base : flowOf(base, nm), cc = ZS[`ctx|${c}|${pname(yk)}`];
+    if (!cc) return null;
+    const own = Z.majorsOf(chart.palaces[yk]), ms = (own.length ? own : Z.majorsOf(chart.palaces[Z.opposite(yk)])).slice(0, 2);
+    const SD = c === '感情' ? D.starLove : D.starDo, sd = [...new Set(ms.map((x) => SD[x.name]).filter(Boolean))].filter((x) => !used.has(x)); sd.forEach((x) => used.add(x));
+    const SHA = { 擎羊: '衝勁太強，容易跟人硬碰硬', 陀羅: '事情容易拖著、卡住', 火星: '脾氣容易一下子上來', 鈴星: '壓力容易悶在心裡', 地空: '想法多，但容易落空', 地劫: '容易有意外的開銷' }, sha = shaOf(yk).map((x) => SHA[x]).filter(Boolean);
+    const good0 = t.advice['祿'][pname(yk)], good = used.has(good0) ? '' : (used.add(good0), good0), W = Y === '這十年' || Y === '這個月' ? Y : '這一年';
+    return { tm: cc.tm, th: cc.lk.replace(/。$/, ''), lk: [cc.lk + (sha.length ? `${W}也要留意：${sha.join('，')}。` : '')], sg: cc.sg,
+      dd: c === '健康' ? ['每週留一兩晚不排事，讓身體休息。'] : [sd.length ? `${sd.join('；')}。` : '照平常的步調安排就好。', good ? `${W}適合${good.replace(/。$/, '')}。` : ''].filter(Boolean), tn: '' };
   };
   const zwCtx = (c, Y, base) => {
     if (c === '感情') { const yi = flowOf(base, '夫妻'); return yi === nIdx('夫妻') ? '' : `${Y}${C.love.theme[pname(yi)].t}`; }
@@ -2013,28 +2048,24 @@ async function makeZiwei() {
     return `${Y}${ZB(c)}的重心跟「${area(pname(yk))}」有關：${C.flow[c].do[pname(yk)]}`;
   };
   const zwRewrite = (cats, { Y, base, facts, units = null, focusIdx = -1, seed = 0, ctx = true }) => {
-    const page = { i: 0, seed: seed % 4, tpl: new Set() };
+    const page = { i: 0, seed: seed % 4, tpl: new Set(), used: new Set() };
     for (const c of cats) {
       const old = (c.paras || []).filter((x) => typeof x === 'string' && x.trim());
-      const fs = facts.filter((f) => f.c === c.key), srt = [...fs].sort((p, q) => q.w - p.w), nT = srt.find((f) => f.sg < 0), thK = (nT && srt[0] && nT.w >= 0.55 * srt[0].w ? nT : srt[0])?.key, evs = units ? zwEvs(c.key, units, focusIdx).filter((e) => e.key === thK || !fs.some((f) => f.key === e.key)).map((e) => (e.key === thK ? { ...e, t: `${e.sg < 0 ? '這股壓力最明顯' : '這股助力最明顯'}，${e.t}` } : e)) : [];
+      const fs = facts.filter((f) => f.c === c.key), srt = [...fs].sort((p, q) => q.w - p.w), nT = srt.find((f) => f.sg < 0), thK = (nT && srt[0] && nT.w >= 0.55 * srt[0].w ? nT : srt[0])?.key, evs = units ? zwEvs(c.key, units, focusIdx).filter((e) => e.key === thK || !fs.some((f) => f.key === e.key)) : [];
       const cx = ctx ? zwCtx(c.key, Y, base) : '';
+      const evs2 = evs.map((e) => (e.key === thK ? { ...e, peak: true } : e));
       let ps;
-      const QT = ['除此之外沒有特別要注意的時候，照平常的步調安排就好。', '其他時候沒有特別的起伏，照自己的步調走就好。', '整段時間大致平穩，不用特別等時機。', '這一塊沒有特別集中的事，按原本的安排走就好。'];
-      const qPick = () => QT.find((x, i) => !page.tpl.has('zq' + i) && (page.tpl.add('zq' + i), true)) || QT[0];
-      const EV = ['除此之外，起伏集中在下面{u}。', '比較明顯的變化在下面{u}。', '要特別注意的是下面{u}。', '時間上，重點在下面{u}。'];
-      const ePick = (u) => (EV.find((x, i) => !page.tpl.has('ze' + i) && (page.tpl.add('ze' + i), true)) || EV[0]).replace('{u}', u);
-      if (!fs.length && !evs.length) ps = [cx ? `${cx}${qPick()}` : (SCQ[c.key] || '{W}這一塊沒有特別的事，照平常的步調就好。').replace('{W}', Y)];
-      else if (!fs.length) { const u = units && units[0]?.y ? '幾年' : '幾個月'; ps = [`${cx ? cx : `${ZB(c.key)}在${Y}沒有長時間的大變化，比較值得注意的是幾個時間點。`}${cx ? ePick(u) : ''}`, ...proseGen(ZA[c.key], Y, [], evs, page)]; }
-      else { ps = proseGen(ZA[c.key], Y, fs, evs, page); if (cx) { if (ps.length >= 3) ps[1] = cx + ps[1]; else ps.splice(1, 0, cx); } }
+      if (fs.length) ps = proseGen(ZA[c.key], Y, fs, evs2, page, { ctx: cx });
+      else { const cd = zwCard(c.key, Y, base, page.used); ps = cd ? proseGen(ZA[c.key], Y, [{ c: c.key, card: cd, w: 0.5, sg: 0, win: '' }], evs2, page) : [(SCQ[c.key] || '{W}這一塊沒有特別的事，照平常的步調就好。').replace('{W}', Y)]; }
       c.paras = ps.map(spG);
-      c.basis = [{ when: '依據', lines: old.map((x) => x.replace(/\u0001.+?\u0001/g, '')) }];
+      c.basis = [{ when: '依據', lines: dedupBasis(old.map((x) => x.replace(/\u0001.+?\u0001/g, '')), ps.join('')) }];
       c.n = old.length;
       c.flat = false;
     }
   };
   const zwBox = (cats, facts, W, base, best, worst) => {
     const g0 = boxGen(facts, null, '', cats.flatMap((c) => c.paras || []).join(''), ZB, best, worst);
-    return { s1: spG(`${W}的重心在「${area(pname(base))}」，${g0.s1.replace(/^，/, '')}`), more: g0.more };
+    return { s1: spG(`${W}的重心在「${pname(base) === '子女' ? '感情和兩個人的相處' : area(pname(base))}」，${g0.s1.replace(/^，/, '')}`), more: g0.more };
   };
   /** 流年重點裡跟大限有關的部分：白話一句，術語放依據 */
   const decLine = (h) => {
@@ -2077,7 +2108,9 @@ async function makeZiwei() {
     const zu = ms.map((m) => ({ hs: m.hua, ord: +m.start, label: `${m.title}（${m.start.getFullYear() !== ly ? `${m.start.getFullYear()}/` : ''}${md(m.start)} 起）` }));
     zwRewrite(cats.cats, { Y: YW, base: h.yearly.idx, facts, units: zu, focusIdx: yj.idx, seed: ly });
     const mLabZ = (u, x, k) => { const c = ZS[`${pname(x.idx)}|${k}`]; return `${zu[units.indexOf(u)].label}${c ? `，${c.th}` : ''}`; };
-    const bU = kp[0] || units.find((u) => facts.some((f) => f.sg > 0 && inCat(f.c, g(u.hs, '祿').idx))), wU = kn[0] || units.find((u) => facts.some((f) => f.sg < 0 && inCat(f.c, g(u.hs, '忌').idx)));
+    const allTxt = cats.cats.flatMap((c) => c.paras || []).join(''), saidU = (u) => allTxt.includes(zu[units.indexOf(u)].label);
+    const bCand = [...kp, ...units.filter((u) => CATS.some((c) => inCat(c, g(u.hs, '祿').idx)))], wCand = [...kn, ...units.filter((u) => CATS.some((c) => inCat(c, g(u.hs, '忌').idx)))];
+    const bU = bCand.find(saidU) || kp[0], wU = wCand.find((u) => saidU(u) && u !== bCand.find(saidU)) || kn[0];
     const zb = zwBox(cats.cats, facts, YW, h.yearly.idx, bU ? mLabZ(bU, g(bU.hs, '祿'), '祿') : '', wU ? mLabZ(wU, g(wU.hs, '忌'), '忌') : '');
     return { ms, h, hs, paras, ...cats, summary: zb.s1, summaryMore: zb.more, summaryFold: [summary0, ...(yMore ? [yMore] : [])], basis };
   }
@@ -2183,7 +2216,9 @@ async function makeZiwei() {
       const sp = sumParts(hs, r.idx);
       const summary = `這十年（${r.ages}，${r.years}）的重心在「${area(p.name)}」${sp.head}。${sp.rest}${t.advice['忌'][pname(dj.idx)].replace(/^今年/, '這十年')}`;
       const yLabZ = (u, k) => { const x = g(u.hs, k), c = ZS[`${pname(x.idx)}|${k}`]; return `${u.y} 年${c ? `，${c.th}` : ''}`; };
-      const dbU = dkp[0] || units.find((u) => dFacts.some((f) => f.sg > 0 && inCat(f.c, g(u.hs, '祿').idx))), dwU = dkn[0] || units.find((u) => dFacts.some((f) => f.sg < 0 && inCat(f.c, g(u.hs, '忌').idx)));
+      const dTxtZ = co.cats.flatMap((c) => c.paras || []).join(''), saidY = (u) => dTxtZ.includes(`${u.y} 年`);
+      const dbC = [...dkp, ...units.filter((u) => CATS.some((c) => inCat(c, g(u.hs, '祿').idx)))], dwC = [...dkn, ...units.filter((u) => CATS.some((c) => inCat(c, g(u.hs, '忌').idx)))];
+      const dbU = dbC.find(saidY) || dkp[0], dwU = dwC.find((u) => saidY(u) && u !== dbU) || dkn[0];
       const db = zwBox(co.cats, dFacts, '這十年', r.idx, dbU ? yLabZ(dbU, '祿') : '', dwU ? yLabZ(dwU, '忌') : '');
       return { title: r.title, sub: `${r.years}・${r.ages}・${p.gan}${p.zhi}`, summary: db.s1, summaryMore: db.more, summaryFold: [summary, ...(dMore ? [dMore.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2')] : [])], basis: `大限命宮在本命${pn(p.name)}；${sp.basis}`, paras, cats: co.cats, years, view: flowView(r.idx, '限', '限', hs, r.idx) };
     },
