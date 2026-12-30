@@ -1548,8 +1548,9 @@ async function makeZiwei() {
       const items = c._t || []; delete c._t;
       const pos = items.filter((x) => x.tone > 0), neg = items.filter((x) => x.tone < 0);
       const ty = pos.length && neg.length ? 'both' : pos.length ? 'pos' : neg.length ? 'neg' : 'mid';
-      const head = D.sum[ty === 'mid' && units ? 'midU' : ty].replace('{w}', when).replace('{a}', AREA_Z[c.key]).replace('{g}', pos[0] ? gistZ(pos[0].x) : '').replace('{n}', neg[0] ? gistZ(neg[0].x) : '');
-      const gs = [pos[0] && gistZ(pos[0].x), neg[0] && gistZ(neg[0].x)].filter((x) => x && x.length >= 4);
+      const duty = ty === 'mid' ? items.find((x) => /化權/.test(x.x) && x.x.includes('：')) : null;
+      const head = D.sum[duty ? 'duty' : ty === 'mid' && units ? 'midU' : ty].replace('{w}', when).replace('{a}', AREA_Z[c.key]).replace('{g}', pos[0] ? gistZ(pos[0].x) : duty ? gistZ(duty.x) : '').replace('{n}', neg[0] ? gistZ(neg[0].x) : '');
+      const gs = [pos[0] && gistZ(pos[0].x), neg[0] && gistZ(neg[0].x), duty && gistZ(duty.x)].filter((x) => x && x.length >= 4);
       const cut = (tx) => gs.reduce((a, gg) => a.replace(`：${when}${gg}，`, '：').replace(`：${gg}，`, '：').replace(`，${gg}。`, '。'), tx);
       const body = (c.flat ? [] : c.paras.map((x) => (typeof x === 'string' ? cut(x) : x)));
       const sf = layer === '大限' && c.key === '自我' ? '' : sfZ(c.key, layer, base, hs, first);
