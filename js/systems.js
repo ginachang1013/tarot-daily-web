@@ -191,7 +191,7 @@ const PG = {
     first: { up: ['{w}會比較好過：{t}。', '{w}是比較順的時候：{t}。'], down: ['{w}要多留意：{t}。', '{w}比較吃力：{t}。'], sameN: ['{w}也要多留意：{t}。', '另外，{w}{t}。'], sameP: ['{w}也很好用：{t}。', '另外，{w}{t}。'], mid: ['{w}{t}。', '另外，{w}{t}。'] },
     next: { up: ['到了{w}，情況會好一點：{t}。', '{w}則比較順：{t}。', '{w}會更好過一些：{t}。'], down: ['到了{w}，要多留意：{t}。', '{w}則要放慢：{t}。'], sameN: ['{w}也要小心：{t}。', '到了{w}，{t}。'], sameP: ['{w}同樣是好時機：{t}。', '到了{w}，{t}。'], mid: ['到了{w}，{t}。', '{w}則是{t}。'] },
   },
-  sign: { neg: ['最早的訊號通常是{s}。', '可以留意一個徵兆：{s}。', '如果發現{s}，就是該調整的時候。'], pos: ['如果發現{s}，就是好時機。', '當{s}，代表順勢已經出現。', '看到{s}，就可以好好把握。'], mid: ['當{s}，就是這一塊開始變重要的時候。', '如果發現{s}，代表這一年的主題出現了。', '可以留意一個徵兆：{s}。'] },
+  sign: { neg: ['最早的訊號通常是{s}。', '可以留意一個徵兆：{s}。', '如果發現{s}，就是該調整的時候。'], pos: ['如果發現{s}，就是好時機，可以趁這時候多推進一點。', '當{s}，就可以趁勢多做一點。', '看到{s}，就可以好好把握。'], mid: ['當{s}，可以這樣安排：', '如果發現{s}，可以這樣調整：', '可以留意一個徵兆：{s}。'] },
 };
 const spG = (x) => x.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2').replace(/(\d)([\p{Script=Han}])/gu, (m, p1, p2) => (p2 === '年' || p2 === '月' || p2 === '日' ? m : `${p1} ${p2}`)).replace(/  +/g, ' ');
 /** 依據裡跟看得到的段落重複的句子拿掉（同一頁不重複） */
@@ -211,14 +211,14 @@ function proseGen(a, Y, facts, evs, page, opt = {}) {
   if (theme) {
     const c = theme.card, w = theme.win;
     let p1 = pickU(PG.open).replace('{Y}', Y).replace('{a}', a).replace('{tm}', c.tm) + (w ? pickU(PG.at, k + 1).replace('{w}', w) : '') + (c.lk.length > 1 && c.lk[1].startsWith('另') ? c.lk.join('') : c.lk[v % c.lk.length] + (c.lk.length > 1 ? c.lk[1 - v] : ''));
+    const sup2 = sup && fs.find((f) => f !== theme && f !== sup && f.sg === tTone && f.card.th !== theme.card.th && f.card.th !== sup.card.th && !f.win);
+    if (sup2) { p1 = pickU(PG.open).replace('{Y}', Y).replace('{a}', a).replace('{tm}', c.tm) + (w ? pickU(PG.at, k + 1).replace('{w}', w) : '') + c.lk[0]; page.tpl.add('x'); p1 += pickU(PG.whole[rel(sup2)], k + 4).replace('{t}', `${sup2.card.th}，${sup2.card.lk[0].replace(/。$/, '')}`); }
     if (sup) {
       const bg = (x) => new Set([...x].slice(0, -1).map((ch, i) => ch + x[i + 1])), tb = bg(sup.card.th), ov = [...tb].filter((q) => sup.card.lk[0].includes(q)).length / Math.max(1, tb.size);
       const st = ov > 0.3 ? sup.card.lk[0].replace(/。$/, '') : `${sup.card.th}，${sup.card.lk[0].replace(/。$/, '')}`;
       p1 += sup.win && sup.win !== w ? (sup.sg && sup.sg !== tTone ? (sup.sg > 0 ? `到了${sup.win}，情況會好一點：${st}。` : `到了${sup.win}，要多留意：${st}。`) : `到了${sup.win}，${st}。`)
         : sup.win && sup.win === w && sup.sg && sup.sg !== tTone ? (sup.sg > 0 ? `同一段時間裡也有好用的地方：${st}。` : `同一段時間裡也有要小心的事：${st}。`)
           : pickU(PG.whole[rel(sup)], k + 2).replace('{t}', st);
-      const sup2 = fs.find((f) => f !== theme && f !== sup && f.card.th !== theme.card.th && f.card.th !== sup.card.th && !f.win);
-      if (sup2) p1 += pickU(PG.whole[rel(sup2)], k + 4).replace('{t}', `${sup2.card.th}，${sup2.card.lk[0].replace(/。$/, '')}`);
     }
     if (opt.ctx) p1 += opt.ctx;
     out.push(p1);
@@ -247,13 +247,13 @@ function proseGen(a, Y, facts, evs, page, opt = {}) {
   return out.map(spG);
 }
 /** 重點框：課題、樣子、訊號、做法，另一面，最好用和最要小心的時候 */
-function boxGen(facts, lv, W, seen, areaOf, best, worst) {
+function boxGen(facts, lv, W, seen, areaOf, best, worst, opt = {}) {
   const fresh = (arr) => arr.find((x) => !seen.includes(x.replace(/。$/, ''))) || '';
   const fs = [...facts].sort((p, q) => q.w - p.w), neg = fs.find((f) => f.sg < 0), pos = fs.find((f) => f.sg > 0);
   const theme = lv && lv.dots <= 2 ? neg || pos : lv && lv.dots >= 4 ? pos || neg : neg && fs[0] && neg.w >= 0.55 * fs[0].w ? neg : fs[0];
   const head = `${W}${lv?.name ? `整體${lv.name}，` : ''}`;
   if (!theme) return { s1: spG(`${head}沒有特別強的助力或壓力，照自己的步調安排就好。`), more: [best || worst ? spG(`${best ? `最好用的是${best}` : ''}${best && worst ? '；' : ''}${worst ? `最要小心的是${worst}` : ''}。`) : ''].filter(Boolean) };
-  const c = theme.card, lk = fresh(c.lk), dd = fresh(c.dd), sg = seen.includes(c.sg) ? '' : c.sg;
+  const c = theme.card, lk = fresh(c.lk), dd = fresh(c.dd), sg = opt.sign || !seen.includes(c.sg) ? c.sg : '';
   if (best) best = best.replace(`，${c.th}`, theme.sg > 0 && c.tn ? `，${c.tn}` : ''); if (worst) worst = worst.replace(`，${c.th}`, theme.sg < 0 && c.tn ? `，${c.tn}` : '');
   const s1 = `${head}${theme.sg > 0 ? '助力主要在' : '壓力主要在'}${theme.area || areaOf(theme.c)}${theme.win ? `，${theme.win}最明顯` : ''}：${c.th}。${lk}` + (sg ? `早期的訊號是${sg}${dd ? `；這時候${dd}` : '。'}` : dd ? dd : '');
   const catTh = (cc) => { const cs = fs.filter((f) => f.c === cc), t0 = cs[0], n0 = cs.find((f) => f.sg < 0); return n0 && t0 && n0.w >= 0.55 * t0.w ? n0 : t0; };
@@ -2038,10 +2038,10 @@ async function makeZiwei() {
     if (!cc) return null;
     const own = Z.majorsOf(chart.palaces[yk]), ms = (own.length ? own : Z.majorsOf(chart.palaces[Z.opposite(yk)])).slice(0, 2);
     const SD = c === '感情' ? D.starLove : D.starDo, sd = [...new Set(ms.map((x) => SD[x.name]).filter(Boolean))].filter((x) => !used.has(x)); sd.forEach((x) => used.add(x));
-    const SHA = { 擎羊: '衝勁太強，容易跟人硬碰硬', 陀羅: '事情容易拖著、卡住', 火星: '脾氣容易一下子上來', 鈴星: '壓力容易悶在心裡', 地空: '想法多，但容易落空', 地劫: '容易有意外的開銷' }, sha = shaOf(yk).map((x) => SHA[x]).filter(Boolean);
+    const SHA = { 擎羊: '衝勁太強，容易跟人硬碰硬', 陀羅: '事情容易拖著、卡住', 火星: '脾氣容易一下子上來', 鈴星: '壓力容易悶在心裡，表面沒事卻睡不好', 地空: '計畫想得多，真正做到的少，容易白忙一場', 地劫: '容易有意外的開銷' }, sha = shaOf(yk).map((x) => SHA[x]).filter(Boolean);
     const good0 = t.advice['祿'][pname(yk)], good = used.has(good0) ? '' : (used.add(good0), good0), W = Y === '這十年' || Y === '這個月' ? Y : '這一年';
-    return { tm: cc.tm, th: cc.lk.replace(/。$/, ''), lk: [cc.lk + (sha.length ? `${W}也要留意：${sha.join('，')}。` : '')], sg: cc.sg,
-      dd: c === '健康' ? ['每週留一兩晚不排事，讓身體休息。'] : [sd.length ? `${sd.join('；')}。` : '照平常的步調安排就好。', good ? `${W}適合${good.replace(/。$/, '')}。` : ''].filter(Boolean), tn: '' };
+    return { tm: cc.tm, th: cc.lk.replace(/。$/, ''), lk: [cc.lk + (sha.length ? `${W}也要留意：${sha.join('；')}。` : '')], sg: cc.sg,
+      dd: [cc.dd || '照平常的步調安排就好。'], tn: '' };
   };
   const zwCtx = (c, Y, base) => {
     if (c === '感情') { const yi = flowOf(base, '夫妻'); return yi === nIdx('夫妻') ? '' : `${Y}${C.love.theme[pname(yi)].t}`; }
@@ -2051,13 +2051,14 @@ async function makeZiwei() {
   };
   const zwRewrite = (cats, { Y, base, facts, units = null, focusIdx = -1, seed = 0, ctx = true }) => {
     const page = { i: 0, seed: seed % 4, tpl: new Set(), used: new Set() };
+    if (!facts.some((f) => f.key === '感情|peach') && Z.majorsOf(chart.palaces[flowOf(base, '夫妻')]).some((x) => x.name === '貪狼' || x.name === '廉貞')) facts.push({ c: '感情', key: '感情|peach', card: ZS['感情|peach'], w: 0.8, win: '', sg: 1 });
     for (const c of cats) {
       const old = (c.paras || []).filter((x) => typeof x === 'string' && x.trim());
       const fs = facts.filter((f) => f.c === c.key), srt = [...fs].sort((p, q) => q.w - p.w), nT = srt.find((f) => f.sg < 0), thK = (nT && srt[0] && nT.w >= 0.55 * srt[0].w ? nT : srt[0])?.key, evs = units ? zwEvs(c.key, units, focusIdx).filter((e) => e.key === thK || !fs.some((f) => f.key === e.key)) : [];
       const cx = ctx ? zwCtx(c.key, Y, base) : '';
       const evs2 = evs.map((e) => (e.key === thK ? { ...e, peak: true } : e));
       let ps;
-      if (fs.length) ps = proseGen(ZA[c.key], Y, fs, evs2, page, { ctx: cx });
+      if (fs.length) ps = proseGen(ZA[c.key], Y, fs, evs2, page);
       else { const cd = zwCard(c.key, Y, base, page.used); ps = cd ? proseGen(ZA[c.key], Y, [{ c: c.key, card: cd, w: 0.5, sg: 0, win: '' }], evs2, page) : [(SCQ[c.key] || '{W}這一塊沒有特別的事，照平常的步調就好。').replace('{W}', Y)]; }
       c.paras = ps.map(spG);
       c.basis = [{ when: '依據', lines: dedupBasis(old.map((x) => x.replace(/\u0001.+?\u0001/g, '')), ps.join('')) }];
@@ -2066,8 +2067,8 @@ async function makeZiwei() {
     }
   };
   const zwBox = (cats, facts, W, base, best, worst) => {
-    const g0 = boxGen(facts, null, '', cats.flatMap((c) => c.paras || []).join(''), ZB, best, worst);
-    return { s1: spG(`${W}的重心在「${pname(base) === '子女' ? '感情和兩個人的相處' : area(pname(base))}」，${g0.s1.replace(/^，/, '')}`), more: g0.more };
+    const g0 = boxGen(facts, null, '', cats.flatMap((c) => c.paras || []).join(''), ZB, best, worst, { sign: true });
+    return { s1: spG(`${W}最花心思的是${pname(base) === '子女' ? '感情和兩個人的相處' : area(pname(base))}的事，${g0.s1.replace(/^，/, '')}`), more: g0.more };
   };
   /** 流年重點裡跟大限有關的部分：白話一句，術語放依據 */
   const decLine = (h) => {
