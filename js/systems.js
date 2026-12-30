@@ -385,6 +385,10 @@ async function makeBazi() {
       // 流年：這幾年的大運如果也落在這一類，寫一句底色
       const dp = kind === '流年' && y ? dayunPart(y) : null, dg = dp ? (dp.front ? dp.d.stemGod : dp.d.branchGod) : null;
       const dyl = dg && G2CAT[B.GROUP[dg]] === c.key ? DD.dyLine.replace('{gz}', dp.d.gz).replace('{half}', dp.half).replace('{god}', dg).replace('{j}', DD.jWord[B.judgeOf(chart, dg)].replace(/（.*）/, '')).replace('{a}', DD.area[c.key]).replace('{tw}', DD.dyTone[B.judgeOf(chart, dg)]) : '';
+      // 結論已經寫了的半句，下面的段落不再講一次
+      const gs = [pos[0] && gistB(pos[0].x, 1), neg[0] && gistB(neg[0].x, -1)].filter((g) => g && g.length >= 6 && head.includes(g));
+      const cut = (t) => gs.reduce((a, g) => a.replace(`，${g}。`, '。').replace(`${g}，`, '').replace(`。${g}。`, '。'), t);
+      c.paras = c.paras.map((t) => (typeof t === 'string' ? cut(t) : t)).filter((t) => typeof t !== 'string' || t.replace(/^[^：]*：/, '').trim());
       c.paras = [head, `${DD.bgLabel}：${bgB(c.key)}`, ...(dyl ? [dyl] : []), ...c.paras, ...(tally ? [`${dy ? DD.rhythmYLabel : DD.rhythmLabel}：${rhythmB(c.key, tally, !!dy)}`] : []), `${DD.todoLabel}：${DD.todo[c.key][ty]}`];
     }
     return cats;
