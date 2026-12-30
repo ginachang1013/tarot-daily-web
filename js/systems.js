@@ -258,10 +258,12 @@ function boxGen(facts, lv, W, seen, areaOf, best, worst) {
   const s1 = `${head}${theme.sg > 0 ? '助力主要在' : '壓力主要在'}${theme.area || areaOf(theme.c)}${theme.win ? `，${theme.win}最明顯` : ''}：${c.th}。${lk}` + (sg ? `早期的訊號是${sg}${dd ? `；這時候${dd}` : '。'}` : dd ? dd : '');
   const catTh = (cc) => { const cs = fs.filter((f) => f.c === cc), t0 = cs[0], n0 = cs.find((f) => f.sg < 0); return n0 && t0 && n0.w >= 0.55 * t0.w ? n0 : t0; };
   const other = [...new Set(fs.map((f) => f.c))].filter((cc) => cc !== theme.c).map(catTh).filter((f) => f && f.sg === -(theme.sg || 1)).slice(0, 2);
+  const same = [...new Set(fs.map((f) => f.c))].filter((cc) => cc !== theme.c).map(catTh).find((f) => f && theme.sg && f.sg === theme.sg && f.card.th !== c.th);
+  const s1b = same ? (theme.sg < 0 ? `${same.area || areaOf(same.c)}也要多花一點力氣：${same.card.th}。` : `${same.area || areaOf(same.c)}也比較順：${same.card.th}。`) : '';
   for (const f of other) { if (best) best = best.replace(`，${f.card.th}`, `，${areaOf(f.c)}最順`); if (worst) worst = worst.replace(`，${f.card.th}`, `，${areaOf(f.c)}最吃力`); }
   const p2 = other.length ? (theme.sg < 0 ? `另一方面，${other[0].area || areaOf(other[0].c)}比較順：${other[0].card.th}。` : `要留意的是${other[0].area || areaOf(other[0].c)}：${other[0].card.th}。`) + (other[1] ? `${other[1].area || areaOf(other[1].c)}也${theme.sg < 0 ? '是，' : '要多花一點心思，'}${other[1].card.th}。` : '') : '';
   const p3 = best || worst ? `${best ? `最好用的是${best}` : ''}${best && worst ? '；' : ''}${worst ? `最要小心的是${worst}` : ''}。` : '';
-  return { s1: spG(s1), more: [p2, p3].filter(Boolean).map(spG) };
+  return { s1: spG(s1 + s1b), more: [p2, p3].filter(Boolean).map(spG) };
 }
 
 async function makeBazi() {
@@ -556,7 +558,7 @@ async function makeBazi() {
     const j0 = B.judgeOf(chart, sgd), j1 = zhiJ({ god: bgd, ch: gz[1] });
     const gods = [[sgd, j0, 2, wins[0]], [bgd, j1, 1, wins[1]]];
     for (const [god, j, w, win] of gods) { const g = B.GROUP[god]; if (j !== 'mid') put(G2CAT[g], `${G2CAT[g]}|${g}|${j}`, w, win, j === 'fav' ? 1 : -1); }
-    if (gods.some(([god]) => B.GROUP[god] === '食傷') && B.judgeOf(chart, '正官') === 'unfav') put('工作', '工作|shiguan|unfav', 2.2, '', -1);
+    if (gods.some(([god]) => B.GROUP[god] === '食傷') && B.judgeOf(chart, '正官') === 'unfav') put('工作', '工作|shiguan|unfav', 1.9, '', -1);
     const gd = gender();
     if (gd === '男' || gd === '女') {
       const spg = gd === '女' ? '官殺' : '財', cg = gd === '女' ? '食傷' : '比劫';
