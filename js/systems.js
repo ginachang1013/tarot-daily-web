@@ -2068,7 +2068,7 @@ async function makeZiwei() {
   };
   const zwBox = (cats, facts, W, base, best, worst) => {
     const g0 = boxGen(facts, null, '', cats.flatMap((c) => c.paras || []).join(''), ZB, best, worst, { sign: true });
-    return { s1: spG(`${W}最花心思的是${pname(base) === '子女' ? '感情和兩個人的相處' : area(pname(base))}的事，${g0.s1.replace(/^，/, '')}`), more: g0.more };
+    return { s1: spG(`${W}最花心思的是${pname(base) === '子女' ? '感情和兩個人的相處' : area(pname(base))}，${g0.s1.replace(/^，/, '')}`), more: g0.more };
   };
   /** 流年重點裡跟大限有關的部分：白話一句，術語放依據 */
   const decLine = (h) => {
