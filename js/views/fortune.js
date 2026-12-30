@@ -529,9 +529,17 @@ function zwDecadeTable(rows, onPick) {
       h('span', { class: 'y' }, r.title.replace('大限', ''), h('small', {}, `${r.ages}${r.current ? '・目前' : ''}`), h('small', {}, r.years)), cell('祿', r.lu), cell('忌', r.ji))));
 }
 
+/** 流年頁的慢行星：每顆一句代表什麼，換座換宮的日期收在「看時間表」 */
+function slowTable(planets) {
+  return [h('div', { class: 'section-title', style: { margin: '4px 0 0', color: 'var(--primary)' } }, '慢行星走到哪裡'),
+    ...planets.flatMap((p) => [h('div', { style: { borderTop: '1px solid var(--divider)' } }),
+      item(h('strong', {}, p.name), muted(p.intro),
+        h('details', { class: 'tl' }, h('summary', {}, `看時間表（${p.lines.length} 筆）`), h('div', { class: 'stack', style: { gap: '6px', paddingTop: '4px' } }, ...p.lines.map((x) => para(x)))))])];
+}
+
 function astroDecade(d, t) {
   const out = [h('div', { class: 'cal-head' }, h('span', {}), h('div', { class: 'title center', style: { cursor: 'default' } }, d.title, h('div', { class: 'muted small' }, d.sub)), h('span', {}))];
-  out.push(h('div', { class: 'panel stack', style: { gap: '8px' } }, summaryBox(d.summary, d.basis), ...d.intro.map((x, i) => (i ? muted(x) : para(x)))));
+  out.push(h('div', { class: 'panel stack', style: { gap: '8px' } }, summaryBox(d.summary, d.basis, d.summaryMore || []), ...d.intro.map((x, i) => (i ? muted(x) : para(x)))));
   const yNow = new Date().getFullYear();
   out.push(...block('每年的起伏',
     scoreBars(d.years.map((yr) => ({ ...yr, m: String(yr.y), cur: yr.y === yNow, aria: `${yr.y} 年，${yr.level.name}${yr.y === yNow ? '，今年' : ''}` })), (yr) => openYear('astro', yr.y), { label: '未來十年每一年的參考分數' }),
@@ -1144,12 +1152,13 @@ async function yearPage(root, id, y) {
       h('div', { class: 'panel stack', style: { gap: '10px' } },
         y === thisYear ? h('span', { class: 'badge', style: { alignSelf: 'flex-start' } }, '今年') : null,
         yr.level ? h('div', { class: 'row' }, dots(yr.level), h('strong', {}, yr.level.name), h('span', { class: 'muted small' }, id === 'bazi' ? '流年' : y === thisYear ? '今年慢行星' : '這一年慢行星'), yr.score !== undefined ? h('span', { class: 'muted small' }, `分數 ${signed(yr.score)}`) : null) : null,
-        yr.summary ? summaryBox(yr.summary, yr.basis) : null,
+        yr.summary ? summaryBox(yr.summary, yr.basis, yr.summaryMore || []) : null,
         ...(sys.noScore ? [] : [yearBars(yr.periods, entries, yr.barLabel, (p) => go(monthPath(id, p))),
           muted(`點長條看那個月，往上加分、往下扣分${yr.periods.some((p) => p.score !== undefined) ? '' : '（設定生日後才有）'}；底下是月份和那段時間抽牌的則數。`)]),
         yr.view ? h('div', { class: 'gloss-skip' }, ziweiGrid(sys.chart, { decIdx: yr.view.decIdx, flow: yr.view })) : null,
         yr.view ? h('div', { class: 'muted small gloss-skip', style: { lineHeight: 1.6 } }, `淡綠底是這一年的流年命宮，框起來的「年祿」「年忌」是流年四化；淡紅底是本命命宮${yr.view.decIdx >= 0 ? '，綠框是現在的大限' : ''}。`) : null,
         ...yr.paras.map((x) => para(x)),
+        ...(yr.planets ? slowTable(yr.planets) : []),
         ...catBlocks(yr),
         !sys.chart ? h('button', { class: 'btn primary block', onclick: () => editBirth(draw) }, '設定生日') : null),
       ...(sys.noScore ? [h('div', { class: 'section-title', style: { color: 'var(--primary)', fontSize: '15px' } }, '十二個月'),

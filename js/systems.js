@@ -109,7 +109,7 @@ function astroCat(c, its, C, { scope, kind, key, whyLove, lab }) {
     if (gr) gr.lines.push(x.text); else groups.push({ when: x.when, g: x.g, lines: [x.text] });
   }
   const sp = (x) => x.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2').replace(/(\d)([\p{Script=Han}])/gu, (m, a, b) => (b === '年' || b === '月' || b === '日' ? m : `${a} ${b}`));
-  return { head: [sp(head), sp(adv)], basis: groups.map(({ when, lines }) => ({ when, lines })), n: its.length };
+  return { head: [sp(head), sp(adv)], basis: groups.map(({ when, lines }) => ({ when, lines })), n: its.length, pr: P.rs, nr: N.rs, sp };
 }
 /** 六類輸出：有依據的寫結論和建議，沒有的寫一句 flat */
 function astroOut(bag, C, by, flatOf, opt) {
@@ -118,7 +118,7 @@ function astroOut(bag, C, by, flatOf, opt) {
     const M = bag.m[c];
     if (!M.items.length) return { key: c, by: by[c], paras: [flatOf(c)], single: M.single, partner: M.partner, flat: true };
     const r = astroCat(c, M.items, C, { ...opt, whyLove: opt.kind === 'month' && c === '感情' });
-    return { key: c, by: by[c], paras: r.head, head: r.head, basis: r.basis, n: r.n, single: M.single, partner: M.partner, flat: false };
+    return { key: c, by: by[c], paras: r.head, head: r.head, basis: r.basis, n: r.n, single: M.single, partner: M.partner, flat: false, _x: { its: M.items, pr: r.pr, nr: r.nr, sp: r.sp } };
   });
   const rest = CATS.filter((c) => !keep.includes(c));
   return { cats, flat: rest.length && opt.monthFlat ? opt.monthFlat.replace('{list}', rest.join('、')) : null };
@@ -663,7 +663,8 @@ async function makeAstro() {
       return `${md(d.date)} ${d.back ? '逆行退回' : again ? '再次進入' : '進入'}${what}`;
     });
     const route = moves.length ? `${name}年初在${at(sp.start)}，${moves.join('，')}。` : `${name}全年在${at(sp.start)}。`;
-    if (!sp.hasHouses) return { route: `${route}${t.slow[sp.body]}。`, houses: [] };
+    const lines = moves.length ? [`年初在${at(sp.start)}。`, ...moves.map((x) => `${x}。`)] : [`全年在${at(sp.start)}。`];
+    if (!sp.hasHouses) return { route: `${route}${t.slow[sp.body]}。`, lines, houses: [] };
     // 每一宮待的期間（逆行進出同一宮會有好幾段）
     const segs = [];
     let cur = { h: sp.start.house, from: null };
@@ -677,7 +678,7 @@ async function makeAstro() {
       const when = sg.length === 1 && !sg[0].from && !sg[0].to ? `${name}全年在第 ${h} 宮` : `${name}在第 ${h} 宮，${sg.map(span).join('、')}`;
       return { h, text: `${when}：${t.transitHouse[sp.body][h]}`, m1: sg[0].from ? sg[0].from.getMonth() + 1 : 1, m2: sg[sg.length - 1].to ? sg[sg.length - 1].to.getMonth() + 1 : 12 };
     });
-    return { route, houses };
+    return { route, lines, houses };
   };
   /** 開頭的總結：把相位依碰到的本命點分成順和有壓力兩邊，各挑最重的兩個生活面向 */
   const areaSplit = (hits) => {
@@ -731,7 +732,7 @@ async function makeAstro() {
   const houseTone = (b) => (b === 'Jupiter' ? 1 : b === 'Saturn' ? -1 : 0);
   const houseW = (b) => (b === 'Jupiter' || b === 'Saturn' ? 1 : 0.5);
   const hitWhy = (h) => `${h.slow ? '' : md(h.date) + ' '}${S.ZH[h.body]}${h.pts > 0 ? `跟你的${S.ZH[h.point]}形成順的角度` : h.pts < 0 ? `跟你的${S.ZH[h.point]}形成有壓力的角度` : `跟你的${S.ZH[h.point]}合在一起`}`;
-  const hitItem = (h, when, text) => ({ ...when, d: +(h.date || 0), ...toneGist(hitSentence(h), Math.sign(h.pts || 0)), w: Math.abs(h.pts || 0) + 0.01, text, why: hitWhy(h) });
+  const hitItem = (h, when, text) => ({ ...when, d: +(h.date || 0), ...toneGist(hitSentence(h), Math.sign(h.pts || 0)), w: Math.abs(h.pts || 0) + 0.01, text, why: hitWhy(h), first: hitSentence(h).split('。')[0] });
   // 先看碰到的本命點；碰到太陽、月亮、上升這種代表自己的點時，快行星的火星、水星依行星本身歸類
   const catOfHit = (h) => (h.body === 'Venus' || h.point === 'Venus' ? '感情' : ['Sun', 'Moon', 'ASC'].includes(h.point) && !h.slow && h.body === 'Mars' ? '健康' : ['Sun', 'Moon', 'ASC'].includes(h.point) && !h.slow && h.body === 'Mercury' ? '人際' : AC.point[h.point]);
   const ANG = { 合: 0, 六合: 60, 四分: 90, 三分: 120, 對沖: 180 };
@@ -739,7 +740,7 @@ async function makeAstro() {
   const yearDates = (h, y) => {
     const pt = natal.points.find((x) => x.key === h.point);
     const ds = pt ? S.exactDates(A, h.body, pt.lon, ANG[h.aspect], new Date(y, 0, 1), new Date(y + 1, 0, 1)) : [];
-    if (ds.length) return { text: `最強在 ${ds.map((d) => `${md(d.date)}${d.retro ? '（逆行）' : ''}`).join('、')}。`, retro: ds.some((d) => d.retro), ...mLabel(ds[0].date.getMonth() + 1, ds[ds.length - 1].date.getMonth() + 1) };
+    if (ds.length) return { text: `最強在 ${ds.map((d) => `${md(d.date)}${d.retro ? '（逆行）' : ''}`).join('、')}。`, ex: ds.map((d) => md(d.date)).join('、'), retro: ds.some((d) => d.retro), ...mLabel(ds[0].date.getMonth() + 1, ds[ds.length - 1].date.getMonth() + 1) };
     // 還沒到最準：寫進到容許度內的那幾個月
     const sp = h.spans || [];
     const m1 = sp.length && sp[0].from ? sp[0].from.getMonth() + 1 : 1, m2 = sp.length && sp[sp.length - 1].to ? sp[sp.length - 1].to.getMonth() + 1 : 12;
@@ -763,6 +764,121 @@ async function makeAstro() {
     return astroOut(bag, AC, by, (c) => fl[c].replace('{when}', when), { all, monthFlat: AC.monthFlat, scope: when, kind, key, lab: LAB[kind] });
   };
   const retroLine = (r) => `金星${r.from ? ` ${md(r.from)} 起` : '這段時間'}逆行${r.to ? `，${md(r.to)} 恢復順行` : ''}：感情和花費容易反覆，適合重新想想自己真正喜歡什麼。`;
+
+  // ---- 加長：每類在結論後面加「主軸、時間怎麼走、節奏、具體做法」，重點框加主軸、時間和最該把握的月份 ----
+  const DP = t.deep;
+  const RULER = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Pluto', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
+  const TRAD = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
+  const VDIG = { 1: '入廟', 6: '入廟', 11: '入旺', 7: '落陷', 0: '落陷', 5: '失勢' };
+  const body0 = (k) => natal?.bodies.find((x) => x.key === k);
+  /** 本命背景一句：這一類的宮頭星座和宮主星落在哪一宮（感情看金星） */
+  const bgLine = (c) => {
+    if (c === '感情') {
+      const v = body0('Venus'), sg = S.signOf(v.lon), dig = VDIG[sg] ? DP.dig[VDIG[sg]] : '';
+      return (hasH() && v.house ? DP.bgVenus : DP.bgVenusNoH).replace('{sign}', S.SIGNS[sg]).replace('{h}', v.house).replace('{s}', AC.short[v.house]).replace('{dig}', dig);
+    }
+    if (!hasH()) return '';
+    const h = DP.home[c], sg = S.signOf(natal.cusps[h - 1]), r = RULER[sg], rb = body0(r);
+    if (!rb?.house) return '';
+    return (rb.house === h ? DP.bgSelf : DP.bg).replace('{h}', h).replace('{s}', AC.short[h]).replace('{sign}', S.SIGNS[sg]).replace('{r}', S.ZH[r]).replace('{rh}', rb.house).replaceAll('{rs}', AC.short[rb.house]).replace('{a}', AC.area[c]);
+  };
+  /** 小限：每年依年齡輪到一宮（從上升星座算整宮），那一宮星座的傳統守護星是年主星 */
+  const prof = (y) => {
+    if (!natal?.asc || !b?.date) return null;
+    const [by, bm, bd] = b.date.split('-').map(Number), age = y - by;
+    if (age < 1) return null;
+    const hB = (age % 12) + 1;
+    return { bd: `${bm}/${bd}`, a: ((age - 1) % 12) + 1, b: hB, lord: TRAD[(S.signOf(natal.asc) + hB - 1) % 12] };
+  };
+  /** 一段時間的日月食和水星逆行，各落在你的第幾宮 */
+  const skyIn = (from, to) => {
+    const evs = [];
+    for (let d = new Date(from.getFullYear(), from.getMonth(), 1); d < to; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) evs.push(...events(d.getFullYear(), d.getMonth()));
+    if (!hasH()) return { ecl: [], mr: [] };
+    const ecl = evs.filter((e) => e.kind === 'eclipse').map((e) => { const h = natal.house(S.lonOf(A, 'Moon', e.date)); return { date: e.date, solar: e.label.startsWith('日食'), h, c: AC.house[h] }; });
+    const mr = [];
+    let cur = S.skyAt(A, from).retro.includes('Mercury') ? { from: null } : null;
+    for (const e of evs.filter((x) => x.body === 'Mercury')) { if (e.kind === 'retro') cur = { from: e.date }; else if (cur) { mr.push({ ...cur, to: e.date }); cur = null; } }
+    if (cur) mr.push({ ...cur, to: null });
+    for (const r of mr) { r.h = natal.house(S.lonOf(A, 'Mercury', r.from || from)); r.c = AC.house[r.h]; }
+    return { ecl, mr };
+  };
+  /** 日月食、水星逆行放進六類：依據寫一行，「時間怎麼走」寫它的意思 */
+  const addSky = (bag, sky, lab, a0 = '年初', z0 = '年底') => {
+    for (const r of sky.mr) {
+      const a = r.from ? md(r.from) : a0, z = r.to ? md(r.to) : z0;
+      bag.add(r.c, { ...lab(r.from || null, r.to || null), d: +(r.from || 0), tone: 0, w: 0.15, sky: 'retro', text: `${a}–${z} 水星逆行（第 ${r.h} 宮）`, gist: DP.retroWhat[r.c].split('，')[0], flowR: { a, z, h: r.h, c: r.c } });
+    }
+    for (const e of sky.ecl) {
+      const k = DP.eclipseKind[e.solar ? 'solar' : 'lunar'];
+      bag.add(e.c, { ...lab(e.date, e.date), d: +e.date, tone: 0, w: 0.15, sky: 'eclipse', text: `${md(e.date)} ${k}（第 ${e.h} 宮）`, gist: gistOf(t.lunation[e.solar ? 'new' : 'full'][e.h]), flowE: { d: md(e.date), k, h: e.h, x: t.lunation[e.solar ? 'new' : 'full'][e.h] } });
+    }
+  };
+  const venusFlow = (r, a0 = '年初', z0 = '年底') => `${r.from ? md(r.from) : a0}–${r.to ? md(r.to) : z0} 金星逆行（從地球看金星往回走），喜歡什麼、想花錢在哪裡容易反覆；大筆消費和重要的感情決定，等順行後再定。`;
+  const LABEL_RE = /^(今年的主軸|這十年的主軸|這一年的主軸|這十年的走向|時間怎麼走|每個月的節奏|每一年的節奏|具體做法|最該把握|最該留意)/;
+  const listM = (ms, unit) => (ms.length ? `${ms.sort((a, z) => a - z).join('、')} ${unit}` : '');
+  /** 一類的「時間怎麼走」：照時間排，整段期間的放到主軸 */
+  const flowOf = (its, whole, told, max = 6, ex = true) => {
+    const sorted = [...its].sort((a, z) => (a.d || 0) - (z.d || 0) || a.g - z.g);
+    const pickN = new Set([...its].filter((x) => x.when !== whole && !x.cyc).sort((a, z) => z.w - a.w).slice(0, max));
+    const out = [];
+    for (const x of sorted) {
+      if (!pickN.has(x) || x.cyc) continue;
+      if (x.flowText) { out.push(x.flowText); continue; }
+      if (x.flowR) { const pl = told.has('retro') ? '' : DP.retroPlain; told.add('retro'); out.push(DP.retro.replace('{a}', x.flowR.a).replace('{b}', x.flowR.z).replace('{tag}', houseTag(x.flowR.h)).replace('{plain}', pl).replace('{x}', DP.retroWhat[x.flowR.c])); continue; }
+      if (x.flowE) { const pl = told.has('ecl') ? '' : DP.eclipsePlain; told.add('ecl'); out.push(pl + DP.eclipse.replace('{d}', x.flowE.d).replace('{k}', x.flowE.k).replace('{tag}', houseTag(x.flowE.h)).replace('{x}', x.flowE.x.replace(/。$/, '')) + '。'); continue; }
+      if (x.house) { out.push(`${x.when}${x.house.b}走你的${houseTag(x.house.h)}：${x.house.th.split('。')[0]}。`); continue; }
+      if (x.why) { out.push(`${x.when}${x.why}${x.ex && ex ? `，最強在 ${x.ex} 前後` : ''}：${x.first}。`); continue; }
+      out.push(x.text.endsWith('。') ? x.text : `${x.text}。`);
+    }
+    return out.join('');
+  };
+  /** 節奏：每一段（月或年）這一類的分數加總，挑最順、最費力的幾段；跟結論相反的那幾段不列 */
+  const rhythmOf = (vals, pr, nr, unit, T, area, base = 1) => {
+    const inR = (i, rs) => rs.some((r) => r[0] <= i && i <= r[1]);
+    const idx = vals.map((v, i) => ({ v, i: i + base }));
+    const P = idx.filter((x) => x.v >= 1 && !inR(x.i, nr)).sort((a, z) => z.v - a.v).slice(0, 3).map((x) => x.i);
+    const N = idx.filter((x) => x.v <= -1 && !inR(x.i, pr)).sort((a, z) => a.v - z.v).slice(0, 3).map((x) => x.i);
+    const lab = (ms) => (unit === '年' ? `${ms.sort((a, z) => a - z).join('、')} 年` : listM(ms, unit));
+    const r = P.length && N.length ? T[0] : P.length ? T[1] : N.length ? T[2] : T[3];
+    return r.replace('{p}', lab(P)).replace('{n}', lab(N)).replace('{a}', area);
+  };
+  /** 把加長的小段接到每一類：結論、主軸、時間怎麼走、節奏、具體做法 */
+  const deepen = (cats, kind, { mains = {}, vals = {}, rhythmT, unitR, base = 1 }) => {
+    const L = DP.label[kind], told = new Set(), whole = AC.whole[kind];
+    for (const c of cats) {
+      if (c.flat || !c._x) { delete c._x; continue; }
+      const { its, pr, nr, sp } = c._x;
+      const main = [bgLine(c.key).replace('今年', kind === 'decade' ? '這十年' : '今年'), ...(mains[c.key] || []),
+        ...its.filter((x) => x.when === whole && !x.sky).sort((a, z) => z.w - a.w).slice(0, 2).map((x) => (x.house ? `${x.house.b}${kind === 'decade' ? '這十年' : '整年'}走你的${houseTag(x.house.h)}：${x.house.th.split('。')[0]}。` : `${x.why}：${x.first}。`))].filter(Boolean).join('');
+      const flow = flowOf(its, whole, told, kind === 'year' ? 6 : 4, kind !== 'decade');
+      const todo = [c.head[1], its.some((x) => x.flowR) ? DP.todoRetro[c.key] : '', its.some((x) => x.flowE) ? DP.todoEclipse[c.key] : ''].filter(Boolean).join('');
+      const paras = [c.head[0]];
+      if (L.main && main) paras.push(`${L.main}：${sp(main)}`);
+      if (flow) paras.push(`${L.flow}：${sp(flow)}`);
+      if (L.rhythm && vals[c.key]) paras.push(`${L.rhythm}：${rhythmOf(vals[c.key], pr, nr, unitR, rhythmT, AC.area[c.key], base)}`);
+      paras.push(`${L.todo}：${sp(todo)}`);
+      c.paras = paras;
+      delete c._x;
+    }
+    return cats;
+  };
+  /** 這一年每一類每個月的行運分數 */
+  const catMonths = (y) => {
+    const out = Object.fromEntries(CATS.map((c) => [c, Array(12).fill(0)]));
+    for (let mo = 0; mo < 12; mo++) { const p = period(y, mo); if (p.s) for (const h of p.s.items) out[catOfHit(h)][mo] += h.pts || 0; }
+    return out;
+  };
+  /** 人生週期（木星回歸、土星四分自己…）在這段時間精準的日期 */
+  const cyclesIn = (from, to) => (natal ? S.slowDecade(A, natal, from, to, ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto']).aspects.filter((a) => a.cycle) : []);
+  /** full：重點框寫完整的說明；short：六類只寫名稱、要留意的那半句和本命位置，免得同一頁寫兩次 */
+  const cycleLine = (a, full = true, dfmt = md) => {
+    const nb = body0(a.body), dates = dfmt === 'ym' ? a.passes.map((p, i) => (i && a.passes[i - 1].date.getFullYear() === p.date.getFullYear() ? `${p.date.getMonth() + 1} 月` : `${p.date.getFullYear()} 年 ${p.date.getMonth() + 1} 月`)).join('、') : a.passes.map((p) => dfmt(p.date)).join('、'), tx = t.decade.cycle[`${a.body}-${a.angle}`];
+    const own = nb?.house && a.angle === 0 ? DP.cycleOwn.replace('{b}', S.ZH[a.body]).replace('{tag}', houseTag(nb.house)).replace('{s}', AC.short[nb.house]) : '';
+    if (full) return `${dates} 前後是${tx}`;
+    const [name, rest] = tx.split('：');
+    return `${dates} 前後是${name}，${rest.replace(/。$/, '').split('，').pop()}。${own}`;
+  };
   return {
     id: 'astro', name: '星座', hasChart: !!natal, chart: natal, texts: t, levelTables: [['流年', S.YEAR_LEVELS], ['流月', S.MONTH_LEVELS]],
     periodsInMonth: (y, mo) => [period(y, mo)],
@@ -813,15 +929,23 @@ async function makeAstro() {
         bag.add('感情', { ...WHOLE_M, tone: 0, w: 0.3, venus: true, text: V.t, gist: gistOf(rest), why: `金星這個月走在${el}象星座` }); bag.love(V.s, V.p, 6);
       }
       const vr = venusRetro(p.start, p.end);
-      if (vr) { bag.add('感情', { ...(vr.from && vr.from >= p.start ? xun(vr.from) : WHOLE_M), d: +(vr.from || p.start), tone: -1, w: 1, text: retroLine(vr), gist: '感情和花費容易反覆', why: '金星逆行' }); bag.love(AC.tail.retro.s, AC.tail.retro.p, 0); }
+      if (vr) { bag.add('感情', { ...(vr.from && vr.from >= p.start ? xun(vr.from) : WHOLE_M), d: +(vr.from || p.start), tone: -1, w: 1, text: retroLine(vr), gist: '感情和花費容易反覆', why: '金星逆行', flowText: venusFlow(vr, '月初', '月底') }); bag.love(AC.tail.retro.s, AC.tail.retro.p, 0); }
       for (const e of evs.filter((x) => (x.kind === 'new' || x.kind === 'full') && hasH())) {
         const hs = natal.house(S.lonOf(A, 'Moon', e.date)), lt = t.lunation[e.kind][hs];
-        bag.add(AC.house[hs], { ...xun(e.date), d: +e.date, tone: 0, w: 0.2, text: `${md(e.date)} ${e.kind === 'new' ? '新月' : '滿月'}在你的${houseTag(hs)}：${lt}`, gist: gistOf(lt), why: '' });
+        bag.add(AC.house[hs], { ...xun(e.date), d: +e.date, tone: 0, w: 0.2, text: `${md(e.date)} ${e.kind === 'new' ? '新月' : '滿月'}在你的${houseTag(hs)}：${lt}`, gist: gistOf(lt), why: '', flowText: `${md(e.date)} ${e.kind === 'new' ? '新月' : '滿月'}落在你的${houseTag(hs)}，${lt}` });
       }
       if (moreFast - moreFastV > 0) tail.push(`另外還有 ${moreFast - moreFastV} 組比較小的快行星相位，列在計分明細。`);
       if (slowOld.length) tail.push(`從前幾個月延續的背景：${slowOld.map(hitLabel).join('、')}。這幾組影響比較長，解讀在流年。`);
       tail.push(...retroParas(evs, p.y, p.mo).filter((x) => !x.startsWith('金星')));
+      const msky = skyIn(p.start, p.end);
+      addSky(bag, { mr: msky.mr.map((r) => ({ ...r, to: r.to && r.to < p.end ? r.to : null })), ecl: [] }, (a) => (a && a >= p.start ? xun(a) : WHOLE_M), '月初', '月底');
       const co = catOut(bag, '這個月', false, p.id, 'month');
+      deepen(co.cats, 'month', {});
+      // 重點框加一句：這個月最適合主動、要放慢的日子
+      const dayOf = (arr) => arr.map((h) => `${md(h.date)} 前後（${AC.area[catOfHit(h)]}）`).join('、');
+      const goodD = allFast.filter((h) => h.pts > 0).sort((a, z) => z.pts - a.pts).slice(0, 2).sort((a, z) => a.date - z.date);
+      const badD = allFast.filter((h) => h.pts < 0).sort((a, z) => a.pts - z.pts).slice(0, 2).sort((a, z) => a.date - z.date);
+      const mMore = goodD.length && badD.length ? DP.mKey.replace('{p}', dayOf(goodD)).replace('{n}', dayOf(badD)) : goodD.length ? DP.mKeyP.replace('{p}', dayOf(goodD)) : badD.length ? DP.mKeyN.replace('{n}', dayOf(badD)) : '';
       const rs = ['Mercury', 'Venus', 'Mars'].filter((b) => evs.some((e) => e.body === b) || S.skyAt(A, new Date(p.y, p.mo, 1)).retro.includes(b));
       const byBody = new Map();
       for (const h of slowNew) { if (!byBody.has(h.body)) byBody.set(h.body, []); if (!byBody.get(h.body).includes(h.point)) byBody.get(h.body).push(h.point); }
@@ -830,7 +954,7 @@ async function makeAstro() {
       const ar = areaSplit(p.s.items), wl = whyLevel(p.s, [...fast, ...extraV, ...slowNew]);
       const summary = `這個月整體${p.s.level.name}。${ar.text || '沒有特別強的助力或壓力。'}${wl.text}${sn}${rs.length ? rs.map((b) => t.retroShort[b]).join('；') + '。' : ''}${t.sumAdvice[p.s.level.name]}`;
       const basis = [...ar.basis, ...wl.basis, ...(byBody.size ? [`這個月開始的影響：${slowNew.map(hitLabel).slice(0, 3).join('、')}`] : []), ...(rs.length ? [`${rs.map((b) => S.ZH[b]).join('、')}逆行`] : [])].join('；') || '這個月沒有明顯的相位';
-      return { ...base, note: natal?.cusps ? t.monthNote : t.monthNote.replace(/，括號是[^。]*。/, '。'), level: p.s.level, score: p.s.score, summary, basis, paras: [], cats: co.cats, flat: co.flat, tail, items: withBase(p.s) };
+      return { ...base, note: natal?.cusps ? t.monthNote : t.monthNote.replace(/，括號是[^。]*。/, '。'), level: p.s.level, score: p.s.score, summary, summaryMore: mMore ? [mMore.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2')] : [], basis, paras: [], cats: co.cats, flat: co.flat, tail, items: withBase(p.s) };
     },
     dayMarks(y, mo) {
       const marks = new Map();
@@ -890,7 +1014,9 @@ async function makeAstro() {
         usedAsp.add(ak);
         const tone = a.cycle ? (a.body === 'Jupiter' ? 1 : -1) : cls === 'soft' || (a.body === 'Jupiter' && cls === 'conj') ? 1 : a.body === 'Jupiter' ? 0 : -1;
         const w = a.cycle ? 1 : a.body === 'Jupiter' || a.body === 'Saturn' ? 2 : 1.5;
-        items.push({ date: a.passes[0].date, cat, it: { ...yLabel(a.passes[0].date.getFullYear(), a.passes[a.passes.length - 1].date.getFullYear()), d: +a.passes[0].date, tone, w, text: `${label}：${body}最強在 ${dates}。`, gist: a.cycle ? text.split('，').pop().replace(/。$/, '') : gistOf(D.pt[a.body === 'Jupiter' || cls === 'soft' ? 'easy' : 'hard'][a.point]) }, love: !a.cycle && a.point === 'Venus' ? AC.tail[a.body === 'Jupiter' || cls === 'soft' ? 'soft' : a.body] : null });
+        const plainAng = a.cycle ? '' : cls === 'soft' ? '形成順的角度' : cls === 'conj' ? '合在一起' : a.body === 'Jupiter' ? '形成有張力的角度' : '形成有壓力的角度';
+        const fx = a.cycle ? { why: text.split('：')[0], first: text.split('：')[1].replace(/。$/, '').split('，').pop() } : { why: `${S.ZH[a.body]}跟你的${S.ZH[a.point]}${plainAng}`, first: body.split('。')[0] };
+        items.push({ date: a.passes[0].date, cat, it: { ...yLabel(a.passes[0].date.getFullYear(), a.passes[a.passes.length - 1].date.getFullYear()), d: +a.passes[0].date, tone, w, ...fx, cyc: !!a.cycle, ex: dates.replace(/（逆行）/g, ''), text: `${label}：${body}最強在 ${dates}。`, gist: a.cycle ? text.split('，').pop().replace(/。$/, '') : gistOf(D.pt[a.body === 'Jupiter' || cls === 'soft' ? 'easy' : 'hard'][a.point]) }, love: !a.cycle && a.point === 'Venus' ? AC.tail[a.body === 'Jupiter' || cls === 'soft' ? 'soft' : a.body] : null });
       }
       // 慢行星經過各宮的期間
       if (natal.cusps) for (const sp of dec.planets) {
@@ -902,13 +1028,21 @@ async function makeAstro() {
           const sg = segs.filter((g) => g.h === h), th = t.transitHouse[sp.body][h];
           const st = sg[0].from.getFullYear() === y0 && sg[0].from.getMonth() === 0 && sg[0].from.getDate() === 1, last = sg[sg.length - 1].to;
           const wl = st && !last ? { when: AC.whole.decade, g: 0 } : yLabel(sg[0].from.getFullYear(), last ? last.getFullYear() : y0 + 9);
-          items.push({ date: sg[0].from, cat: AC.house[h], it: { ...wl, d: +sg[0].from, tone: houseTone(sp.body), w: houseW(sp.body), text: `${S.ZH[sp.body]}走${houseTag(h)}：${th}`, gist: gistOf(th) }, love: h === 5 || h === 7 ? AC.tail[sp.body === 'Jupiter' ? 'soft' : sp.body] : null, house: true });
+          items.push({ date: sg[0].from, cat: AC.house[h], it: { ...wl, d: +sg[0].from, tone: houseTone(sp.body), w: houseW(sp.body), text: `${S.ZH[sp.body]}走${houseTag(h)}：${th}`, gist: gistOf(th), house: { b: S.ZH[sp.body], h, th } }, love: h === 5 || h === 7 ? AC.tail[sp.body === 'Jupiter' ? 'soft' : sp.body] : null, house: true });
         }
       }
       items.sort((a, b) => a.date - b.date);
       for (const it of items) { bag.add(it.cat, it.it); if (it.love) bag.love(it.love.s, it.love.p, (it.house ? 3 : 2) - it.it.w / 10); }
       const co = catOut(bag, '這十年', true, String(y0), 'decade');
-      const years = Array.from({ length: 10 }, (_, i) => { const ys = S.yearScore(A, natal, y0 + i); return { y: y0 + i, score: ys.score, level: ys.level }; });
+      const yss = Array.from({ length: 10 }, (_, i) => S.yearScore(A, natal, y0 + i));
+      const years = yss.map((ys, i) => ({ y: y0 + i, score: ys.score, level: ys.level }));
+      const vals = Object.fromEntries(CATS.map((c) => [c, Array(10).fill(0)]));
+      yss.forEach((ys, i) => { for (const h of ys.items) vals[catOfHit(h)][i] += h.pts || 0; });
+      const mains = {};
+      for (const a of dec.aspects.filter((x) => x.cycle)) { const nb = body0(a.body); (mains[nb?.house ? AC.house[nb.house] : '自我'] = mains[nb?.house ? AC.house[nb.house] : '自我'] || []).push(cycleLine(a, false, 'ym')); }
+      deepen(co.cats, 'decade', { mains, vals, rhythmT: [DP.rhythmY, DP.rhythmYP, DP.rhythmYN, DP.rhythmYFlat], unitR: '年', base: y0 });
+      const cyc = dec.aspects.filter((a) => a.cycle);
+      const more = cyc.length ? [`${DP.decMain}${cyc.slice(0, 3).map((a) => cycleLine(a, true, ymd2)).join('')}`] : [];
       // 重點：比較順、比較費力的年份，和最近一次分量最重的相位
       const best = [...years].filter((x) => x.level.dots >= 4).sort((a, b) => b.score - a.score).slice(0, 2).map((x) => x.y).sort();
       const hard = [...years].filter((x) => x.level.dots <= 2).sort((a, b) => a.score - b.score).slice(0, 2).map((x) => x.y).sort();
@@ -919,26 +1053,27 @@ async function makeAstro() {
       const summary = (best.length ? `十年裡最順的是 ${best.join(' 和 ')} 年` : '十年裡沒有特別突出的順年') + (hard.length ? `，最費力的是 ${hard.join(' 和 ')} 年。` : '，也沒有特別費力的年份。')
         + (g1 ? `接下來的機會在 ${say(g1)}` : '') + (h1 ? `要先準備的在 ${say(h1)}` : '');
       const basis = [g1 ? `機會：${g1.label}` : '', h1 ? `要準備的：${h1.label}` : ''].filter(Boolean).join('；');
-      return { title: '未來十年行運', sub: `${y0}–${y0 + 9}`, summary, basis, intro, planets, cats: co.cats, years };
+      return { title: '未來十年行運', sub: `${y0}–${y0 + 9}`, summary, summaryMore: more.map((x) => x.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2')), basis, intro, planets, cats: co.cats, years };
     },
     year(y) {
       const ps = [...Array(12)].map((_, i) => period(y, i));
       const ys = natal ? S.yearScore(A, natal, y) : null;
       const sps = S.slowPlanetsOfYear(A, natal, y, natal?.cusps ? ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'] : ['Jupiter', 'Saturn']).map((sp) => ({ sp, ...slowYearText(sp) }));
-      // 每顆行星後面接一句它代表什麼；宮位管什麼只在這一頁第一次出現時寫
+      // 慢行星時間表：每顆行星一句代表什麼（宮位管什麼只在第一次出現時寫），換座換宮的日期收起來
       const told = new Set();
-      const paras = sps.map((x) => {
-        if (!x.sp.hasHouses) return x.route;
+      const planets = sps.map((x) => {
         const fresh = x.houses.map((q) => q.h).filter((q) => !told.has(q));
         fresh.forEach((q) => told.add(q));
-        return `${x.route}${t.slowLine[x.sp.body]}${fresh.length ? `${fresh.map((q) => `第 ${q} 宮管${t.houseDomain[q]}`).join('；')}。` : ''}`;
+        const intro = x.sp.hasHouses ? `${t.slowLine[x.sp.body]}${fresh.length ? `${fresh.map((q) => `第 ${q} 宮管${t.houseDomain[q]}`).join('；')}。` : ''}` : `${t.slow[x.sp.body]}。`;
+        return { body: x.sp.body, name: S.ZH[x.sp.body], intro, lines: x.lines };
       });
-      let cats = null, flat = null;
+      const paras = [];
+      let cats = null, flat = null, more = [];
       if (ys) {
         const bag = astroBag();
         for (const { sp, houses } of sps) for (const hh of houses) {
           const th = t.transitHouse[sp.body][hh.h];
-          bag.add(AC.house[hh.h], { ...mLabel(hh.m1, hh.m2), d: hh.m1, tone: houseTone(sp.body), w: houseW(sp.body), text: `${S.ZH[sp.body]}走${houseTag(hh.h)}：${th}`, gist: gistOf(th) });
+          bag.add(AC.house[hh.h], { ...mLabel(hh.m1, hh.m2), d: hh.m1, tone: houseTone(sp.body), w: houseW(sp.body), text: `${S.ZH[sp.body]}走${houseTag(hh.h)}：${th}`, gist: gistOf(th), house: { b: S.ZH[sp.body], h: hh.h, th } });
           if (hh.h === 5 || hh.h === 7) { const tl = AC.tail[sp.body === 'Jupiter' ? 'soft' : sp.body]; bag.love(tl.s, tl.p, 3); }
         }
         // 計分用到的相位全部寫出來：流月頁會說「解讀在流年」，這裡少寫就對不起來
@@ -952,8 +1087,49 @@ async function makeAstro() {
         }
         if (retro) paras.push(t.retroNote);
         const vr = venusRetro(new Date(y, 0, 1), new Date(y + 1, 0, 1));
-        if (vr) { bag.add('感情', { ...mLabel(vr.from && vr.from.getFullYear() === y ? vr.from.getMonth() + 1 : 1, vr.to && vr.to.getFullYear() === y ? vr.to.getMonth() + 1 : 12), d: +(vr.from || 0), tone: -1, w: 1, text: retroLine(vr), gist: '感情和花費容易反覆' }); bag.love(AC.tail.retro.s, AC.tail.retro.p, 1); }
+        if (vr) { bag.add('感情', { ...mLabel(vr.from && vr.from.getFullYear() === y ? vr.from.getMonth() + 1 : 1, vr.to && vr.to.getFullYear() === y ? vr.to.getMonth() + 1 : 12), d: +(vr.from || 0), tone: -1, w: 1, text: retroLine(vr), gist: '感情和花費容易反覆', flowText: venusFlow(vr) }); bag.love(AC.tail.retro.s, AC.tail.retro.p, 1); }
+        const sky = skyIn(new Date(y, 0, 1), new Date(y + 1, 0, 1));
+        addSky(bag, sky, (a, z) => mLabel(a ? a.getMonth() + 1 : 1, z ? z.getMonth() + 1 : 12));
         ({ cats, flat } = catOut(bag, '今年', true, String(y), 'year'));
+        // 主軸：人生週期放在那顆行星本命所在宮的類別；小限放在輪到那一宮的類別
+        const mains = {}, addM = (c, x) => { (mains[c] = mains[c] || []).push(x); };
+        const cyc = cyclesIn(new Date(y, 0, 1), new Date(y + 1, 0, 1));
+        for (const a of cyc) { const nb = body0(a.body); addM(nb?.house ? AC.house[nb.house] : '自我', cycleLine(a, false)); }
+        const pf = prof(y);
+        if (pf && hasH()) addM(AC.house[pf.b], DP.profIn.replace('{when}', pf.a === pf.b ? '' : `${pf.bd} 生日後`).replace('{h}', pf.b).replace('{s}', AC.short[pf.b]).replace('{a}', DP.eclipseArea[pf.b]));
+        deepen(cats, 'year', { mains, vals: catMonths(y), rhythmT: [DP.rhythm, DP.rhythmP, DP.rhythmN, DP.rhythmFlat], unitR: '月' });
+        // 重點框加長：主軸、時間怎麼走、最該把握和留意的月份
+        const sp2 = (x) => x.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2').replace(/(\d)([\p{Script=Han}])/gu, (m, a, b2) => (b2 === '年' || b2 === '月' || b2 === '日' ? m : `${a} ${b2}`));
+        const mainS = [...cyc.map((a) => cycleLine(a))];
+        if (pf) {
+          mainS.push((pf.a === pf.b ? DP.profSame : DP.prof).replace('{bd}', pf.bd).replace('{a}', pf.a).replace('{sa}', AC.short[pf.a]).replace('{b}', pf.b).replace('{sb}', AC.short[pf.b]).replace('{lord}', S.ZH[pf.lord]));
+          const lh = ys.items.filter((h) => h.body === pf.lord).sort((a, b2) => Math.abs(b2.pts) - Math.abs(a.pts))[0];
+          const lsp = sps.find((x) => x.sp.body === pf.lord);
+          if (lh || lsp) mainS.push(DP.lordSlow.replace('{lord}', S.ZH[pf.lord]).replace('{x}', lh ? hitWhy(lh) : `它今年走在你的${houseTag(lsp.houses[0]?.h || lsp.sp.start.house)}`));
+          else if (!['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'].includes(pf.lord)) {
+            const rr = pf.lord === 'Mercury' ? sky.mr : [];
+            mainS.push(DP.lordFast.replace('{lord}', S.ZH[pf.lord]).replace('{retro}', rr.length ? DP.lordRetro.replace('{d}', rr.map((r) => `${r.from ? md(r.from) : '年初'}–${r.to ? md(r.to) : '年底'}`).join('、')) : DP.lordNone));
+          }
+        }
+        if (!mainS.length) {
+          const top = [...ys.items].sort((a, b2) => Math.abs(b2.pts) - Math.abs(a.pts)).slice(0, 2);
+          mainS.push(...top.map((h) => `${hitWhy(h)}：${hitSentence(h).split('。')[0]}。`));
+        }
+        const flowS = [];
+        for (const { sp } of sps.filter((x) => x.sp.body === 'Jupiter' || x.sp.body === 'Saturn')) for (const e of sp.events.filter((e) => e.kind === 'house' && !e.back)) flowS.push(DP.sumIngress.replace('{d}', md(e.date)).replace('{b}', S.ZH[sp.body]).replace('{tag}', houseTag(e.value)).replace('{x}', t.transitHouse[sp.body][e.value].split('。')[0] + '。'));
+        if (sky.ecl.length) {
+          const hs = [...new Set(sky.ecl.map((e) => e.h))].sort((a, b2) => a - b2);
+          const axis = hs.length <= 2 && (hs.length === 1 || hs[1] - hs[0] === 6);
+          flowS.push(axis ? DP.sumEclipse.replace('{n}', sky.ecl.length).replace('{tags}', hs.map((h) => `第 ${h} 宮`).join('、')).replace('{a}', hs.map((h) => DP.eclipseArea[h]).join('、')) : DP.sumEclipseMix.replace('{tags}', hs.map((h) => `第 ${h} 宮（${AC.short[h]}）`).join('、')));
+        }
+        if (sky.mr.length) flowS.push(DP.sumRetro.replace('{tags}', sky.mr.map((r) => `第 ${r.h} 宮`).join('、')).replace('{a}', [...new Set(sky.mr.map((r) => DP.eclipseArea[r.h]))].join('、')));
+        const cm = catMonths(y);
+        const topCat = (mo, sign) => CATS.map((c) => ({ c, v: cm[c][mo] * sign })).sort((a, b2) => b2.v - a.v)[0];
+        const good = ps.map((p, i) => ({ i, sc: p.score || 0 })).filter((x) => ps[x.i].level?.dots >= 4).sort((a, b2) => b2.sc - a.sc).slice(0, 2).sort((a, b2) => a.i - b2.i);
+        const bad = ps.map((p, i) => ({ i, sc: p.score || 0 })).filter((x) => ps[x.i].level?.dots <= 2).sort((a, b2) => a.sc - b2.sc).slice(0, 2).sort((a, b2) => a.i - b2.i);
+        const fm = (arr, sign) => arr.map((x) => { const tc = topCat(x.i, sign); return `${x.i + 1} 月${tc.v > 0 ? `（${AC.area[tc.c]}）` : ''}`; }).join('和');
+        const key = good.length && bad.length ? DP.sumKey.replace('{p}', fm(good, 1)).replace('{n}', fm(bad, -1)) : good.length ? DP.sumKeyP.replace('{p}', fm(good, 1)) : bad.length ? DP.sumKeyN.replace('{n}', fm(bad, -1)) : '';
+        more = [mainS.length ? `${DP.sumMain}${mainS.join('')}` : '', flowS.length ? `${DP.sumFlow}${flowS.join('')}` : '', key].filter(Boolean).map(sp2);
       } else paras.push('設定生日後會顯示今年慢行星對你的參考等級。');
       let ysum = null, ybasis = '';
       if (ys) {
@@ -964,7 +1140,7 @@ async function makeAstro() {
         ysum = `今年整體${ys.level.name}。${ar.text || '今年沒有特別強的助力或壓力，大環境比較平穩。'}${wl.text}${g ? t.sumGap[g].text : ''}${g ? t.sumGap[g].advice : t.sumAdvice[ys.level.name]}`;
         ybasis = [...(ar.text ? ar.basis : ['木星到冥王星這些慢行星，今年沒有跟你本命的行星形成相位']), ...wl.basis, ...(g ? [t.sumGap[g].basis] : [])].join('；');
       }
-      return { title: `${y} 年`, sub: '以西曆月份計算', level: ys?.level, score: ys?.score, summary: ysum, basis: ybasis, paras, cats, flat, items: ys ? withBase(ys) : [], periods: ps, barLabel: (p) => String(p.mo + 1) };
+      return { title: `${y} 年`, sub: '以西曆月份計算', level: ys?.level, score: ys?.score, summary: ysum, summaryMore: more, basis: ybasis, paras, planets, cats, flat, items: ys ? withBase(ys) : [], periods: ps, barLabel: (p) => String(p.mo + 1) };
     },
     tag(date) {
       const sky = S.skyAt(A, date);

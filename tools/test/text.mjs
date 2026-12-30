@@ -46,14 +46,16 @@ function astroCats(where, o, kind) {
     if (c.key === '感情' && ((POS_KEYS.test(c.head[0]) && c.single === ATX.cat.tail.hard.s) || (NEG_KEYS.test(c.head[0]) && c.single === ATX.cat.tail.soft.s))) add('單身有伴和結論相反', `${where}：${c.head[0].slice(0, 40)}・${c.single}`);
     if (kind === 'decade') for (const g of c.basis) for (const l of g.lines) if (/^.{2,3}走第 \d+ 宮/.test(l) && /\d{4}\//.test(l)) add('宮位重複寫精確日期', `${where} ${l.slice(0, 40)}`);
     for (const g of c.basis) if (new Set(g.lines).size !== g.lines.length) add('同頁重複', `${where} ${c.key} 依據重複`);
+    if (!c.paras[c.paras.length - 1].startsWith('具體做法：') || (kind !== 'month' && c.paras.length < 4)) add('星座六類沒加長', `${where} ${c.key} ${c.paras.length} 段`);
   }
+  if (kind === 'year' && o.level && !(o.summaryMore || []).length) add('星座重點沒加長', where);
   if (cs.length >= 4 && keys.size === 1) add('星座結論句型都一樣', `${where} ${[...keys][0]}`);
   if (o.level && cs.length >= 3) {
     const pos = cs.filter((c) => POS_KEYS.test(c.head?.[0] || '')).length, neg = cs.filter((c) => NEG_KEYS.test(c.head?.[0] || '')).length;
     if ((o.level.dots >= 4 && neg === cs.length) || (o.level.dots <= 2 && pos === cs.length)) add('星座結論和分數相反', `${where} ${o.level.name}`);
   }
 }
-const lines = (o) => [o.summary, o.basis, ...(o.paras || []), ...(o.cats || []).flatMap((c) => [...c.paras, c.single, c.partner, ...(c.basis || []).flatMap((g) => g.lines)]), o.flat, ...(o.tail || []), ...(o.events || [])];
+const lines = (o) => [o.summary, ...(o.summaryMore || []), o.basis, ...(o.paras || []), ...(o.cats || []).flatMap((c) => [...c.paras, c.single, c.partner, ...(c.basis || []).flatMap((g) => g.lines)]), o.flat, ...(o.tail || []), ...(o.events || [])];
 const leafs = (el, out = []) => { for (const e of el.walk()) { const own = e.childNodes.filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim(); if (own) out.push(own); } return out; };
 const variants = [(b) => b, (b) => ({ ...b, gender: '' }), (b) => ({ ...b, time: '', place: null }), (b) => ({ ...b, place: null }), (b) => ({ ...b, trueSolar: true }),
   // 亥、巳月有用到調候的虛構生日
