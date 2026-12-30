@@ -242,7 +242,7 @@ function proseGen(a, Y, facts, evs, page, opt = {}) {
     const timed = E.sort((p, q) => p.ord - q.ord);
     out.push(timed.map((e, j) => (e.peak ? (e.sg < 0 ? '最要小心的是{w}：{t}。' : '最好用的是{w}：{t}。')
       : (timed.slice(0, j).some((q) => q.sg && e.sg && q.sg !== e.sg && q.r[0] === e.r[0] && q.r[1] === e.r[1]) || (theme && theme.win && e.w === theme.win && e.sg && e.sg !== tTone)) ? (e.sg < 0 ? '同一段時間裡，{w}同時有要小心的事：{t}。' : '同一段時間裡，{w}也有好用的地方：{t}。')
-        : pickU(PG.ev[j ? 'next' : 'first'][j && timed[j - 1].sg === e.sg && e.sg ? (e.sg > 0 ? 'sameP' : 'sameN') : rel(e)], k + 3 + j)).replace('{w}', e.w).replace('{t}', e.t)).join(''));
+        : pickU(PG.ev[j ? 'next' : 'first'][j && timed[j - 1].sg === e.sg && e.sg ? (e.sg > 0 ? 'sameP' : 'sameN') : j && e.sg && timed[j - 1].sg && timed[j - 1].sg !== e.sg ? (e.sg > 0 ? 'up' : 'down') : rel(e)], k + 3 + j)).replace('{w}', e.w).replace('{t}', e.t)).join(''));
   }
   return out.map(spG);
 }
