@@ -352,6 +352,8 @@ async function makeBazi() {
     return fillB(DD.bg[c], { j1: jw('印'), j2: jw('食傷') });
   };
   /** 流年每個月：天干、地支本氣的十神歸到哪一類、對你好不好；感情另看沖合日支，健康看天干地支是否都是忌神 */
+  /** 格局句的好壞：碰到相神算順，碰到怕見的十神又沒化解算費力 */
+  const gjTone = (x) => (/相神/.test(x) && !/怕見/.test(x) ? 1 : /怕見/.test(x) && !/化解|影響比較輕/.test(x) ? -1 : 0);
   const monthTally = (y) => gzTally(months(y));
   const gzTally = (list) => list.map((m) => {
     const v = Object.fromEntries(CATS.map((c) => [c, { v: 0, why: [] }]));
@@ -440,7 +442,7 @@ async function makeBazi() {
     bag.add(G2CAT[g0], `天干的${s.stemGod}：${when}${t.come[g0]}${g1 === g0 ? oc(g1, j1) : ''}`, TJ(j0));
     if (g1 !== g0) bag.add(G2CAT[g1], `地支的${s.branchGod}：${when}${t.come[g1]}${oc(g1, j1)}`, TJ(j1));
     if (kind === '流年') {
-      for (const x of B.gejuFlowText(chart, s.gz, t.gejuFlow, '今年')) bag.add('工作', x);
+      for (const x of B.gejuFlowText(chart, s.gz, t.gejuFlow, '今年')) bag.add('工作', x, gjTone(x));
       const G = B.gejuFlowState(chart, s.gz)?.k, lv = sideOf(s.level);
       if (G === 'xiang' && lv === 'unfav') bag.add('工作', t.gejuFlow.xiangLow.replace('{lv}', s.level.name));
       if (G === 'po' && lv === 'fav') bag.add('工作', t.gejuFlow.poHigh.replace('{lv}', s.level.name));
@@ -638,7 +640,7 @@ async function makeBazi() {
         }
       }
       const kid = (x) => (yg ? x.replace('工作和方向上的事', '學業和方向上的事').replace('工作環境或方向', '學校環境或方向') : x);
-      for (const x of B.gejuFlowText(chart, d.gz, t.gejuFlow, '這十年')) bag.add(yg ? '自我' : '工作', kid(x));
+      for (const x of B.gejuFlowText(chart, d.gz, t.gejuFlow, '這十年')) bag.add(yg ? '自我' : '工作', kid(x), gjTone(x));
       for (const star of B.shenshaOf(chart, d.zhi)) if (yg || star !== '桃花') bag.add(yg ? (star === '天乙貴人' ? '人際' : '自我') : STAR2CAT[star], `這十年地支${d.zhi}${yg ? `是你的${star}：${Y.star[star]}` : t.starFlow[star]}`);
       healthInto(bag, '大運', gods, rels);
       const lf = loveFlat('大運', d.gz);
