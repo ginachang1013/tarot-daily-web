@@ -2040,8 +2040,9 @@ async function makeZiwei() {
     const SD = c === '感情' ? D.starLove : D.starDo, sd = [...new Set(ms.map((x) => SD[x.name]).filter(Boolean))].filter((x) => !used.has(x)); sd.forEach((x) => used.add(x));
     const SHA = { 擎羊: '衝勁太強，容易跟人硬碰硬', 陀羅: '事情容易拖著、卡住', 火星: '脾氣容易一下子上來', 鈴星: '壓力容易悶在心裡，表面沒事卻睡不好', 地空: '計畫想得多，真正做到的少，容易白忙一場', 地劫: '容易有意外的開銷' }, sha = shaOf(yk).map((x) => SHA[x]).filter(Boolean);
     const good0 = t.advice['祿'][pname(yk)], good = used.has(good0) ? '' : (used.add(good0), good0), W = Y === '這十年' || Y === '這個月' ? Y : '這一年';
-    return { tm: cc.tm, th: cc.lk.replace(/。$/, ''), lk: [cc.lk + (sha.length ? `${W}也要留意：${sha.join('；')}。` : '')], sg: cc.sg,
-      dd: [cc.dd || '照平常的步調安排就好。'], tn: '' };
+    const yw = (x) => (x || '').replaceAll('今年', Y);
+    return { tm: yw(cc.tm), th: yw(cc.lk).replace(/。$/, ''), lk: [yw(cc.lk) + (sha.length ? `${W}也要留意：${sha.join('；')}。` : '')], sg: cc.sg,
+      dd: [yw(cc.dd) || '照平常的步調安排就好。'], tn: '' };
   };
   const zwCtx = (c, Y, base) => {
     if (c === '感情') { const yi = flowOf(base, '夫妻'); return yi === nIdx('夫妻') ? '' : `${Y}${C.love.theme[pname(yi)].t}`; }
