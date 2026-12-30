@@ -724,11 +724,21 @@ function baziNatalCats(c, t) {
     return { k: 'none' };
   };
   const jOf = (grp) => (c.fav.includes(grp) ? 'fav' : c.unfav.includes(grp) ? 'unfav' : 'mid');
+  // 藏在地支但份量是全盤最多的一組，照「明顯」來寫，免得跟十神的份量說法相反
+  const gw = godWeights(c).w, top = Object.entries(gw).sort((a, b) => b[1] - a[1])[0][0];
   const line = (grp) => {
     const st = stateOf(grp);
-    const head = T.state[st.k].replace('{gods}', st.gods || '').replace('{pos}', st.pos || '').replace('{grp}', grp);
-    return `${head}：${T.grp[grp][st.k]}${st.k === 'none' || st.k === 'faint' ? '。' : T.judge[jOf(grp)].replace('{grp}', grp)}`;
+    const strong = st.k === 'hide' && grp === top;
+    const head = T.state[strong ? 'hideStrong' : st.k].replace('{gods}', st.gods || '').replace('{pos}', st.pos || '').replace('{grp}', grp);
+    return `${head}：${T.grp[grp][strong ? 'tou' : st.k]}${st.k === 'none' || st.k === 'faint' ? '。' : T.judge[jOf(grp)].replace('{grp}', grp)}`;
   };
+  const tone = { 感情: 0, 工作: 0, 財務: 0, 人際: 0, 健康: 0, 自我: 0 }, toneN = { ...tone };
+  const tj = (cat, j) => { if (j === 'fav') tone[cat] += 1; if (j === 'unfav') toneN[cat] -= 1; };
+  const POSZ = { year: '年支', month: '月支', day: '日支', time: '時支' };
+  const ss = shenshaZhi(c), whereOf = (star) => c.pillars.filter((p) => (ss[star] || []).includes(p.zhi)).map((p) => `${POSZ[p.key]}（${p.zhi}）`).join('、');
+  // 格局的條件寫成「名稱（意思）」：格局那一區已經有整句，這裡不重抄
+  const gx = (k) => { const ok = t.gejuFull.okExpl[k]; if (ok) { const [n, ...r] = ok.split('，'); return r.length ? `${n}（${r.join('，')}）` : n; } const bd = t.gejuFull.badExpl[k]; return bd ? `${bd.split('：')[0]}（${bd.split('：').slice(1).join('：')}）` : ''; };
+  const money = (k) => /財/.test(k);
   const cats = Object.fromEntries(['感情', '工作', '財務', '人際', '健康', '自我'].map((k) => [k, { key: k, by: T.by[k], paras: [] }]));
   // 感情
   const gd = c.birth?.gender;
@@ -744,11 +754,35 @@ function baziNatalCats(c, t) {
   const pp = c.pillars.filter((p) => peach.includes(p.zhi));
   if (pp.length) L.paras.push(T.peach.replace('{where}', pp.map((p) => `${p.name}（${p.zhi}）`).join('、')));
   if (!(gd === '男' || gd === '女')) L.paras.push(T.noGender);
-  cats['工作'].paras.push(line('官殺'), T.geju.replace('{geju}', c.geju));
-  cats['財務'].paras.push(line('財'));
-  cats['人際'].paras.push(line('比劫'));
+  // 感情：日支被沖合刑害、在三合裡；女命食傷重又見官殺
+  const day = c.pillars[2];
+  if (c.hasTime || day) for (const r of natalRelations(c).filter((x) => x.a === day || x.b === day || x.ps?.includes(day))) {
+    const o = r.a === day ? r.b : r.a, j = r.group ? jOf(r.group) : 'mid';
+    const tx = T.dayRel[r.kind === 'zixing' ? 'xing' : r.kind];
+    if (!tx) continue;
+    L.paras.push(tx.replace('{z}', day.zhi).replace('{o}', o ? `${POSZ[o.key]}${o.zhi}` : '').replace('{d}', o ? t.pillarDomain?.[o.key] || '家人和工作' : '').replace('{zs}', (r.ps || []).filter((p) => p !== day).map((p) => p.zhi).join('、')).replaceAll('{el}', r.el || '').replace('{g}', r.group || '').replace('{j}', T.dayJ[j]));
+    if (r.kind === 'chong' || r.kind === 'xing' || r.kind === 'hai') toneN['感情'] -= 1; else tj('感情', j);
+  }
+  if (gd === '女' && gw['食傷'] >= 1.5 && gw['官殺'] > 0) { L.paras.push(T.shangJian); toneN['感情'] -= 1; }
+  if (gd === '男' || gd === '女') tj('感情', jOf(gd === '女' ? '官殺' : '財'));
+  // 工作、財務：格局講進來（成格的條件、破格的地方），跟錢有關的放財務
+  const A = c.gejuA || { ok: [], bad: [] };
+  const okW = [...A.ok, ...A.bad].filter((k) => !money(k) && gx(k)), okM = [...A.ok, ...A.bad].filter((k) => money(k) && gx(k));
+  cats['工作'].paras.push(line('官殺'), okW.length ? T.gejuWork.replace('{geju}', c.geju).replace('{items}', okW.map(gx).join('；')) : T.gejuPlain.replace('{geju}', c.geju));
+  tj('工作', jOf('官殺')); if (A.status === 'cheng') tone['工作'] += 1; if (A.status === 'po') toneN['工作'] -= 1;
+  cats['財務'].paras.push(line('財'), ...(okM.length ? [`命盤有${okM.map(gx).join('、')}。`] : []));
+  tj('財務', jOf('財')); for (const k of okM) { if (A.ok.includes(k)) tone['財務'] += 1; else toneN['財務'] -= 1; }
+  cats['人際'].paras.push(line('比劫'), ...(whereOf('天乙貴人') ? [T.guiren.replace('{where}', whereOf('天乙貴人'))] : []));
+  tj('人際', jOf('比劫')); if (whereOf('天乙貴人')) tone['人際'] += 1;
   cats['健康'].paras.push(c.special ? T.health.special.replace('{geju}', c.geju) : T.health[c.strength]);
-  cats['自我'].paras.push(line('印'), line('食傷'));
+  if (c.strength === 'balanced') tone['健康'] += 1; if (c.strength === 'weak') toneN['健康'] -= 1;
+  cats['自我'].paras.push(line('印'), line('食傷'), ...['華蓋', '文昌', '驛馬'].filter(whereOf).map((k) => T.selfStar[k].replace('{where}', whereOf(k))));
+  tj('自我', jOf('印')); tj('自我', jOf('食傷'));
+  // 結論放最前面
+  for (const k of Object.keys(cats)) {
+    const p = tone[k], n = toneN[k], ty = p && n ? 'mix' : p ? 'pos' : n ? 'neg' : 'mid';
+    cats[k].paras.unshift(T.sum[ty].replace('{a}', T.area[k]));
+  }
   return Object.values(cats);
 }
 function baziNatal(c, t, sys) {

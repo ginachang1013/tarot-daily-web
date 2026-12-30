@@ -17,7 +17,7 @@ export function summaryBox(text, basis, more = []) {
 }
 
 /** 「今年的主軸：…」這種開頭的小標用粗體，手機上一眼找得到 */
-const LABEL_RE = /^(今年的主軸|這十年的主軸|這一年的主軸|這十年的走向|時間怎麼走|每個月的節奏|每一年的節奏|具體做法)：/;
+const LABEL_RE = /^(本命背景|今年的主軸|這十年的主軸|這一年的主軸|這十年的走向|時間怎麼走|每個月的節奏|每一年的節奏|具體做法)：/;
 export function labeled(x) {
   const m = typeof x === 'string' && x.match(LABEL_RE);
   return m ? [h('strong', { class: 'para-label' }, m[1]), '：', x.slice(m[0].length)] : [x];
