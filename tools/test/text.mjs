@@ -55,6 +55,46 @@ function astroCats(where, o, kind) {
     if ((o.level.dots >= 4 && neg === cs.length) || (o.level.dots <= 2 && pos === cs.length)) add('星座結論和分數相反', `${where} ${o.level.name}`);
   }
 }
+
+// 同一類裡，同一個月（年）不能一處寫順、一處寫費力，除非有一句寫「有順也有」
+const POS_W = /比較順|偏順|順手|順的角度|使得上力|有利|好推進|比較好|助力|增加的機會/, NEG_W = /費力|多撐|分心|多花力氣|吃力|卡關|壓力的角度|要留意|容易被打亂/;
+const GZ_M = /([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])月/g;
+const monthsIn = (x) => {
+  const out = [], t = x.replace(/\d{1,2}\/\d{1,2}/g, '');
+  for (const m of t.matchAll(/(\d{1,2})–(\d{1,2}) 月/g)) for (let i = +m[1]; i <= +m[2]; i++) out.push(i + '月');
+  for (const m of t.replace(/(\d{1,2})–(\d{1,2}) 月/g, '').matchAll(/((?:\d{1,2} ?月?、)*\d{1,2}) 月/g)) for (const n of m[1].split('、')) out.push(parseInt(n) + '月');
+  for (const m of t.matchAll(/(20\d\d) 年/g)) out.push(m[1] + '年');
+  for (const m of t.matchAll(GZ_M)) out.push(m[1]);
+  return out;
+};
+function toneCheck(where, o) {
+  for (const c of o.cats || []) {
+    const txt = (c.paras || []).filter((x) => typeof x === 'string').join('。').replace(/（[^）]*）/g, '');
+    const seen = { 1: new Map(), [-1]: new Map() }, ok = new Set();
+    for (const sen of txt.split(/[。；]/)) {
+      if (/有順也有/.test(sen)) { monthsIn(sen).forEach((m) => ok.add(m)); continue; }
+      let pend = [];
+      for (const seg of sen.split('，')) {
+        pend.push(...monthsIn(seg));
+        const p = POS_W.test(seg), n = NEG_W.test(seg);
+        if (p && n) { pend = []; continue; }
+        if (p || n) { pend.forEach((m) => seen[p ? 1 : -1].set(m, sen.slice(0, 70))); pend = []; }
+      }
+    }
+    for (const [m, a] of seen[1]) if (seen[-1].has(m) && !ok.has(m)) add('同月寫成順又寫成費力', `${where} ${c.key} ${m}【順】${a}【費力】${seen[-1].get(m)}`);
+  }
+  // 八字流年重點框標的類別，那一類的內文也要同方向寫到那個月
+  const AREA = { 感情: '感情', 工作: '工作', 錢的事: '財務', 人際: '人際', 作息和體力: '健康', 自己的狀態: '自我' };
+  for (const x of o.summaryMore || []) for (const [part, sg] of [[x.split('；最該留意')[0], 1], [x.split('最該留意')[1] || '', -1]]) {
+    if (!/最該把握|^的是/.test(part) && sg > 0) continue;
+    for (const m of part.matchAll(/([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])月（[^，）]*，([^）]+)）/g)) {
+      const c = (o.cats || []).find((cc) => cc.key === AREA[m[2]]); if (!c) continue;
+      const t = c.paras.filter((y) => typeof y === 'string').join('。');
+      const hit = t.split(/[。；]/).some((sen) => sen.includes(m[1]) && (sg > 0 ? /比較順/ : /比較費力/).test(sen.split(m[1])[1] || ''));
+      if (!hit) add('重點框和內文月份不一致', `${where} ${m[1]} ${m[2]}`);
+    }
+  }
+}
 const lines = (o) => [o.summary, ...(o.summaryMore || []), o.basis, ...(o.paras || []), ...(o.cats || []).flatMap((c) => [...c.paras, c.single, c.partner, ...(c.basis || []).flatMap((g) => g.lines)]), o.flat, ...(o.tail || []), ...(o.events || [])];
 const leafs = (el, out = []) => { for (const e of el.walk()) { const own = e.childNodes.filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim(); if (own) out.push(own); } return out; };
 const variants = [(b) => b, (b) => ({ ...b, gender: '' }), (b) => ({ ...b, time: '', place: null }), (b) => ({ ...b, place: null }), (b) => ({ ...b, trueSolar: true }),
@@ -66,12 +106,12 @@ for (let i = 0; i < N; i++) {
     if (id === 'ziwei' && !b.time) continue;
     const s = await sys(id, b);
     for (const y of [2026, 2027 + (i % 4)]) {
-      const Y = s.year(y); scan(`${id} ${tag} ${y}`, lines(Y), Y.summary, Y.basis); if (id === 'astro') astroCats(`${tag} ${y}`, Y, 'year');
+      const Y = s.year(y); scan(`${id} ${tag} ${y}`, lines(Y), Y.summary, Y.basis); toneCheck(`${id} ${tag} ${y}`, Y); if (id === 'astro') astroCats(`${tag} ${y}`, Y, 'year');
       const cur = P.periodYear(id, s.periodAt(new Date()));
       const other = (o, yy) => yy !== cur && /今年|[\p{Script=Han}]\d{4} 年/u.test(JSON.stringify(lines(o)));
       if (other(Y, y)) add('別的年份寫今年', `${id} ${tag} ${y}`);
       for (const p of Y.periods.filter((_, k) => k % 4 === i % 4)) {
-        const d = s.detail(p); scan(`${id} ${tag} ${d.title}`, lines(d), d.summary, d.basis); if (id === 'astro') astroCats(`${tag} ${d.title}`, d, 'month');
+        const d = s.detail(p); scan(`${id} ${tag} ${d.title}`, lines(d), d.summary, d.basis); toneCheck(`${id} ${tag} ${d.title}`, d); if (id === 'astro') astroCats(`${tag} ${d.title}`, d, 'month');
         if (other(d, P.periodYear(id, p))) add('別的年份寫今年', `${id} ${tag} ${d.title}`);
         if (d.items.length && Math.abs(d.items.reduce((a, x) => a + x.pts, 0) - d.score) > 0.25) add('明細加起來不等於分數', `${id} ${tag} ${d.title}`);
       }
@@ -87,7 +127,7 @@ for (let i = 0; i < N; i++) {
       if (Y.level && ((Y.level.dots >= 4 && !/比較順的是/.test(Y.summary) && !/平穩/.test(Y.summary)) || (Y.level.dots <= 2 && !/要留意的是|壓力在|費力/.test(Y.summary)))) add('等級和重點對不上', `${id} ${tag} ${y}`);
     }
     if (id === 'bazi' && s.decades()) for (const d of s.decades()) {
-      const x = s.decade(d.k); scan(`大運 ${tag} ${d.title}`, lines(x), x.summary, x.basis);
+      const x = s.decade(d.k); scan(`大運 ${tag} ${d.title}`, lines(x), x.summary, x.basis); toneCheck(`大運 ${tag} ${d.title}`, x);
       const work = x.cats.flatMap((c) => c.paras).join('');
       if (/會受到考驗/.test(x.summary) && /可以化解/.test(work)) add('大運重點和內文相反', `${tag} ${d.title}`);
       if (/整體是順的十年/.test(x.summary) !== (d.halves.frontLevel.dots >= 4 && d.halves.backLevel.dots >= 4)) add('大運重點和長條相反', `${tag} ${d.title}`);
@@ -103,8 +143,8 @@ for (let i = 0; i < N; i++) {
       if (hit.length !== 1 || mon.length !== 1 || !line.includes(d.halves.frontLevel.name)) add('換運日期', `${tag} ${d.title} 流年 ${hit.length}、流月 ${mon.length}`);
       for (const Y of hit) scan(`換運 ${tag} ${d.title}`, lines(Y), Y.summary, Y.basis);
     }
-    if (id === 'ziwei' && s.decades()) for (const d of s.decades()) { const x = s.decade(d.k); scan(`大限 ${tag} ${d.title}`, lines(x), x.summary, x.basis); }
-    if (id === 'astro') { const d = s.decade(); astroCats(`星座十年 ${tag}`, d, 'decade'); scan(`星座十年 ${tag}`, [...lines(d), ...d.intro, ...d.planets.flatMap((p) => [p.intro, ...p.lines.map((l) => p.name + l)])], d.summary, d.basis); }
+    if (id === 'ziwei' && s.decades()) for (const d of s.decades()) { const x = s.decade(d.k); scan(`大限 ${tag} ${d.title}`, lines(x), x.summary, x.basis); toneCheck(`大限 ${tag} ${d.title}`, x); }
+    if (id === 'astro') { const d = s.decade(); astroCats(`星座十年 ${tag}`, d, 'decade'); toneCheck(`星座十年 ${tag}`, d); scan(`星座十年 ${tag}`, [...lines(d), ...d.intro, ...d.planets.flatMap((p) => [p.intro, ...p.lines.map((l) => p.name + l)])], d.summary, d.basis); }
     // 整頁：本命頁和總覽
     for (const path of [`/fortune/natal/${id}`, '/fortune', `/fortune/year/${id}/2026`, ...(id === 'astro' ? ['/fortune/decade/astro/0'] : s.decades() ? [`/fortune/decade/${id}/${s.decades().find((x) => x.current)?.k ?? 0}`] : [])]) {
       localStorage.setItem('tarot-fortune-sys', id);
@@ -120,6 +160,6 @@ for (let i = 0; i < N; i++) {
     for (const x of s.rules) if (HOLE.test(x)) add('缺字或標點', x.slice(0, 50));
   }
 }
-for (const k of ['缺字或標點', '不該預測', '同頁重複', '本命和流年十年重複', '重點夾術語', '重點缺依據', '流年漏寫相位', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '換運日期', '頁面沒有內容', '別的年份寫今年', '星座六類舊寫法', '星座六類缺結論或依據', '星座結論的時間不在依據裡', '宮位重複寫精確日期', '星座結論句型都一樣', '星座結論和分數相反', '單身有伴和結論相反'])
+for (const k of ['缺字或標點', '不該預測', '同頁重複', '本命和流年十年重複', '同月寫成順又寫成費力', '重點框和內文月份不一致', '重點夾術語', '重點缺依據', '流年漏寫相位', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '換運日期', '頁面沒有內容', '別的年份寫今年', '星座六類舊寫法', '星座六類缺結論或依據', '星座結論的時間不在依據裡', '宮位重複寫精確日期', '星座結論句型都一樣', '星座結論和分數相反', '單身有伴和結論相反'])
   check(`${k}（第 ${seed} 組，${pages} 頁）`, !issues[k], issues[k] ? `${issues[k].length} 個，例如 ${[...new Set(issues[k])].slice(0, Number(process.env.SHOW || 4)).join('；')}` : '');
 done();

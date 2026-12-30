@@ -733,7 +733,9 @@ function baziNatalCats(c, t) {
     return `${head}：${T.grp[grp][strong ? 'tou' : st.k]}${st.k === 'none' || st.k === 'faint' ? '。' : T.judge[jOf(grp)].replace('{grp}', grp)}`;
   };
   const tone = { 感情: 0, 工作: 0, 財務: 0, 人際: 0, 健康: 0, 自我: 0 }, toneN = { ...tone };
-  const tj = (cat, j) => { if (j === 'fav') tone[cat] += 1; if (j === 'unfav') toneN[cat] -= 1; };
+  const pr = Object.fromEntries(Object.keys(tone).map((k) => [k, []])), nr = Object.fromEntries(Object.keys(tone).map((k) => [k, []]));
+  const up = (cat, n, why) => { if (n > 0) { tone[cat] += n; if (why) pr[cat].push(why); } else { toneN[cat] += n; if (why) nr[cat].push(why); } };
+  const tj = (cat, j, g) => { const R = g && T.why[g]; if (j === 'fav') up(cat, 1, R?.fav); if (j === 'unfav') up(cat, -1, R?.unfav); };
   const POSZ = { year: '年支', month: '月支', day: '日支', time: '時支' };
   const ss = shenshaZhi(c), whereOf = (star) => c.pillars.filter((p) => (ss[star] || []).includes(p.zhi)).map((p) => `${POSZ[p.key]}（${p.zhi}）`).join('、');
   // 格局的條件寫成「名稱（意思）」：格局那一區已經有整句，這裡不重抄
@@ -761,27 +763,29 @@ function baziNatalCats(c, t) {
     const tx = T.dayRel[r.kind === 'zixing' ? 'xing' : r.kind];
     if (!tx) continue;
     L.paras.push(tx.replace('{z}', day.zhi).replace('{o}', o ? `${POSZ[o.key]}${o.zhi}` : '').replace('{d}', o ? t.pillarDomain?.[o.key] || '家人和工作' : '').replace('{zs}', (r.ps || []).filter((p) => p !== day).map((p) => p.zhi).join('、')).replaceAll('{el}', r.el || '').replace('{g}', r.group || '').replace('{j}', T.dayJ[j]));
-    if (r.kind === 'chong' || r.kind === 'xing' || r.kind === 'hai') toneN['感情'] -= 1; else tj('感情', j);
+    const kn = T.relName[r.kind] || '';
+    if (r.kind === 'chong' || r.kind === 'xing' || r.kind === 'hai') up('感情', -1, T.why.dayBad.replace('{k}', kn)); else if (j !== 'mid') up('感情', j === 'fav' ? 1 : -1, T.why[j === 'fav' ? 'dayGood' : 'dayPull'].replace('{k}', kn).replace('{el}', r.el || ''));
   }
-  if (gd === '女' && gw['食傷'] >= 1.5 && gw['官殺'] > 0) { L.paras.push(T.shangJian); toneN['感情'] -= 1; }
-  if (gd === '男' || gd === '女') tj('感情', jOf(gd === '女' ? '官殺' : '財'));
+  if (gd === '女' && gw['食傷'] >= 1.5 && gw['官殺'] > 0) { L.paras.push(T.shangJian); up('感情', -1, T.why.shangJian); }
+  if (gd === '男' || gd === '女') tj('感情', jOf(gd === '女' ? '官殺' : '財'), 'spouse');
   // 工作、財務：格局講進來（成格的條件、破格的地方），跟錢有關的放財務
   const A = c.gejuA || { ok: [], bad: [] };
   const okW = [...A.ok, ...A.bad].filter((k) => !money(k) && gx(k)), okM = [...A.ok, ...A.bad].filter((k) => money(k) && gx(k));
   cats['工作'].paras.push(line('官殺'), okW.length ? T.gejuWork.replace('{geju}', c.geju).replace('{items}', okW.map(gx).join('；')) : T.gejuPlain.replace('{geju}', c.geju));
-  tj('工作', jOf('官殺')); if (A.status === 'cheng') tone['工作'] += 1; if (A.status === 'po') toneN['工作'] -= 1;
+  tj('工作', jOf('官殺'), '官殺'); if (A.status === 'cheng') up('工作', 1, T.why.cheng.replace('{geju}', c.geju)); if (A.status === 'po') up('工作', -1, T.why.po.replace('{geju}', c.geju));
   cats['財務'].paras.push(line('財'), ...(okM.length ? [`命盤有${okM.map(gx).join('、')}。`] : []));
-  tj('財務', jOf('財')); for (const k of okM) { if (A.ok.includes(k)) tone['財務'] += 1; else toneN['財務'] -= 1; }
+  tj('財務', jOf('財'), '財'); for (const k of okM) up('財務', A.ok.includes(k) ? 1 : -1, `命盤有${gx(k).split('（')[0]}`);
   cats['人際'].paras.push(line('比劫'), ...(whereOf('天乙貴人') ? [T.guiren.replace('{where}', whereOf('天乙貴人'))] : []));
-  tj('人際', jOf('比劫')); if (whereOf('天乙貴人')) tone['人際'] += 1;
+  tj('人際', jOf('比劫'), '比劫'); if (whereOf('天乙貴人')) up('人際', 1, T.why.guiren);
   cats['健康'].paras.push(c.special ? T.health.special.replace('{geju}', c.geju) : T.health[c.strength]);
-  if (c.strength === 'balanced') tone['健康'] += 1; if (c.strength === 'weak') toneN['健康'] -= 1;
+  if (c.strength === 'balanced') up('健康', 1, T.why.balanced); if (c.strength === 'weak') up('健康', -1, T.why.weak);
   cats['自我'].paras.push(line('印'), line('食傷'), ...['華蓋', '文昌', '驛馬'].filter(whereOf).map((k) => T.selfStar[k].replace('{where}', whereOf(k))));
-  tj('自我', jOf('印')); tj('自我', jOf('食傷'));
+  tj('自我', jOf('印'), '印'); tj('自我', jOf('食傷'), '食傷');
   // 結論放最前面
   for (const k of Object.keys(cats)) {
     const p = tone[k], n = toneN[k], ty = p && n ? 'mix' : p ? 'pos' : n ? 'neg' : 'mid';
-    cats[k].paras.unshift(T.sum[ty].replace('{a}', T.area[k]));
+    const jn = (a) => a.slice(0, ty === 'mix' ? 1 : 2).join('；');
+    cats[k].paras.unshift(T.sum[ty].replace('{a}', T.area[k]).replace('{p}', jn(pr[k])).replace('{n}', jn(nr[k])));
   }
   return Object.values(cats);
 }
