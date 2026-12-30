@@ -57,7 +57,7 @@ function astroCats(where, o, kind) {
 }
 
 // 同一類裡，同一個月（年）不能一處寫順、一處寫費力，除非有一句寫「有順也有」
-const POS_W = /比較順|偏順|順手|順的角度|使得上力|有利|好推進|比較好|助力|增加的機會/, NEG_W = /費力|多撐|分心|多花力氣|吃力|卡關|壓力的角度|要留意|容易被打亂/;
+const POS_W = /比較順|偏順|順手|順的角度|使得上力|有利|好推進|比較好|助力|增加的機會/, NEG_W = /費力|多撐|分心|多花力氣|吃力|卡關|壓力的角度|要留意|多留意|容易被打亂/;
 const GZ_M = /([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])月/g;
 const monthsIn = (x) => {
   const out = [], t = x.replace(/\d{1,2}\/\d{1,2}/g, '');
@@ -65,6 +65,7 @@ const monthsIn = (x) => {
   for (const m of t.replace(/(\d{1,2})–(\d{1,2}) 月/g, '').matchAll(/((?:\d{1,2} ?月?、)*\d{1,2}) 月/g)) for (const n of m[1].split('、')) out.push(parseInt(n) + '月');
   for (const m of t.matchAll(/(20\d\d) 年/g)) out.push(m[1] + '年');
   for (const m of t.matchAll(GZ_M)) out.push(m[1]);
+  for (const m of t.matchAll(/(正|十一|十二|十|二|三|四|五|六|七|八|九)月(?=（|化|、|和|比較|要)/g)) out.push('農' + m[1]);
   return out;
 };
 function toneCheck(where, o) {

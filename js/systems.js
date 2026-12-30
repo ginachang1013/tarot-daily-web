@@ -1451,6 +1451,7 @@ async function makeZiwei() {
   const starsPart = (idx) => { const p = chart.palaces[idx]; const ms = [...Z.majorsOf(p).map((x) => x.name), ...p.stars.filter((x) => Z.GOOD.includes(x.name) || Z.BAD.includes(x.name)).map((x) => x.name)]; return ms.length ? `，宮裡有${andJoin(ms)}` : ''; };
   const shaOf = (idx) => chart.palaces[idx].stars.filter((x) => Z.BAD.includes(x.name)).map((x) => x.name);
   /** 一層（大限、流年、流月）的六類。base 是這一層命宮的位置，hs 是這一層的四化 */
+  const D = t.deep, HT = { 祿: 1, 科: 1, 權: 0, 忌: -1 };
   function zwCats({ layer, when, base, hs, combos = [], tag = (x) => x, flowLines = true, all = true }) {
     const bag = catBag();
     const PRI = { 忌: 0, 祿: 1, 權: 2, 科: 3 };
@@ -1462,23 +1463,29 @@ async function makeZiwei() {
     const fill = (x) => x.replaceAll('{when}', when).replaceAll('{layer}', layer);
     bag.add('感情', Y === nIdx('夫妻') ? fill(L.same).replace('{stars}', sp) : fill(L.line).replace('{Y}', bare(Y)).replace('{stars}', sp).replace('{theme}', L.theme[pname(Y)].t));
     const inY = hs.filter((x) => x.idx === Y).sort((a, b) => PRI[a.hua] - PRI[b.hua]);
-    if (inY.length && !loveIdx.includes(Y)) bag.add('感情', L.alsoHua.replace('{huaList}', inY.map((x) => `${layer}${x.star}化${x.hua}`).join('、')).replace('{huaText}', L.hua[inY[0].hua]));
-    for (const st of Z.majorsOf(chart.palaces[Y])) if (st.name === '貪狼' || st.name === '廉貞') bag.add('感情', L.peach.replace('{star}', st.name));
+    if (inY.length && !loveIdx.includes(Y)) bag.add('感情', L.alsoHua.replace('{huaList}', inY.map((x) => `${layer}${x.star}化${x.hua}`).join('、')).replace('{huaText}', L.hua[inY[0].hua]), HT[inY[0].hua]);
+    for (const st of Z.majorsOf(chart.palaces[Y])) if (st.name === '貪狼' || st.name === '廉貞') bag.add('感情', L.peach.replace('{star}', st.name), 1);
     const inLove = hs.filter((x) => loveIdx.includes(x.idx)).sort((a, b) => PRI[a.hua] - PRI[b.hua]);
     if (inLove.length) bag.love(L.tail[inLove[0].hua].s, L.tail[inLove[0].hua].p, 1);
     if (inY.length) bag.love(L.tail[inY[0].hua].s, L.tail[inY[0].hua].p, 2);
     bag.love(L.theme[pname(Y)].s, L.theme[pname(Y)].p, 5);
     // 四化依落在哪一宮分類
-    for (const x of zwHuaItems(hs, layer === '流月' ? 'monthly' : layer === '大限' ? 'decadal' : 'yearly', t, pname, area, layer === '大限' ? '大限' : '')) bag.add(catOf(x.idx), tag(x.text));
+    const lk = layer === '流月' ? 'monthly' : layer === '大限' ? 'decadal' : 'yearly';
+    for (const x of zwHuaItems(hs, lk, t, pname, area, layer === '大限' ? '大限' : '')) {
+      let tx = x.text;
+      // 子女宮歸在感情：用感情的說法，不寫孩子、晚輩
+      if (pname(x.idx) === '子女') for (const k of ['忌', '祿', '權', '科']) { const o = t.hua[lk][k]['子女']; if (tx.endsWith(o)) { tx = tx.slice(0, -o.length) + D.ziLove[k].replace('{w}', when); break; } }
+      bag.add(catOf(x.idx), tag(tx), /化忌/.test(x.text) ? -1 : /化祿|化科/.test(x.text) ? 1 : 0);
+    }
     const ji = g(hs, '忌'), o = Z.opposite(ji.idx);
     if (loveIdx.includes(o)) bag.love(L.tail['忌'].s, L.tail['忌'].p, 2);
-    if (pname(o) === '福德') bag.add('健康', tag(C.chongFu.replace('{a}', bare(ji.idx)).replace('{area}', area(pname(ji.idx)))));
-    else bag.add(catOf(o), tag(chongLine(ji)));
-    for (const c of combos) bag.add(catOf(c.idx), tag(c.text));
+    if (pname(o) === '福德') bag.add('健康', tag(C.chongFu.replace('{a}', bare(ji.idx)).replace('{area}', area(pname(ji.idx)))), -1);
+    else bag.add(catOf(o), tag(`${layer}${chongLine(ji)}`), -1);
+    for (const c of combos) bag.add(catOf(c.idx), tag(c.text), c.tone || 0);
     if (flowLines) for (const [cat, name] of [['工作', '官祿'], ['財務', '財帛'], ['人際', '交友'], ['健康', '疾厄']]) {
       const F = C.flow[cat], Yk = flowOf(base, name);
       const sh = shaOf(Yk);
-      bag.add(cat, (Yk === nIdx(name) ? fill(F.same) : fill(F.line).replace('{Y}', bare(Yk)).replace('{area}', area(pname(Yk)))).replace('{stars}', tag(starsPart(Yk))) + F.do[pname(Yk)] + (sh.length ? C.sha.replace('{list}', andJoin(sh)) : ''));
+      bag.add(cat, (Yk === nIdx(name) ? fill(F.same) : fill(F.line).replace('{Y}', bare(Yk)).replace('{area}', area(pname(Yk)))).replace('{stars}', tag(starsPart(Yk))) + F.do[pname(Yk)] + (sh.length ? D.shaLine.replace('{list}', andJoin(sh.map((x) => D.sha[x]))).replace('{adv}', D.shaAdv[cat]) : ''));
     }
     const by = Object.fromEntries(CATS.map((c) => [c, flowLines || c === '感情' ? C.by[c].replace('流{L}', layer) : C.by[c].replace(/，流\{L\}.*$/, '')]));
     return bag.out(by, (c) => C.flat[c].replace('{when}', when), { all, monthFlat: C.monthFlat });
@@ -1502,6 +1509,58 @@ async function makeZiwei() {
     return { head: head ? `，${head}` : '', rest: rest.replace(/；$/, '。'), basis: hs.map((x) => `${x.star}化${x.hua}在${pn(pname(x.idx))}`).join('、') };
   };
 
+
+  /** 紫微六類加長：結論在前、本命背景一句、三方四正、每個月（每一年）的節奏、具體做法 */
+  const CAT_PALS = { 感情: ['夫妻', '子女'], 工作: ['官祿', '父母'], 財務: ['財帛', '田宅'], 人際: ['交友', '兄弟'], 健康: ['疾厄'], 自我: ['命宮', '遷移', '福德'] };
+  const inCat = (c, idx) => catOf(idx) === c;
+  const gistZ = (x) => { const y = x.replace(/^[^：]*：/, ''); const g = (x.includes('：') ? y.split(/[，。；]/)[0] : y.split('。')[0].split('，').pop()); return g.replace(/^(今年|這十年|這個月)/, ''); };
+  const bgZ = (c) => {
+    const nm = D.pal[c], i = nIdx(nm.replace(/宮$/, '') === '命' ? '命宮' : nm.replace(/宮$/, '')), p = chart.palaces[i >= 0 ? i : nIdx(nm)];
+    const ms = Z.majorsOf(p), list = (arr) => andJoin(arr.map((x) => `${x.name}${x.bright ? `（${x.bright}）` : ''}`));
+    if (ms.length) return D.bg.replace('{a}', AREA_Z[c]).replaceAll('{pal}', nm).replace('{stars}', list(ms));
+    const om = Z.majorsOf(chart.palaces[Z.opposite(p.idx ?? chart.palaces.indexOf(p))]);
+    return (om.length ? D.bgEmpty.replace('{stars}', list(om)) : D.bgNone).replace('{a}', AREA_Z[c]).replaceAll('{pal}', nm);
+  };
+  const AREA_Z = { 感情: '感情', 工作: '工作', 財務: '錢的事', 人際: '人際', 健康: '作息和體力', 自我: '自己的狀態' };
+  const sfZ = (c, layer, base, hs, first) => {
+    const nm = D.pal[c].replace(/宮$/, ''), Yk = nm === '命' ? base : flowOf(base, nm), sf = Z.sanfang(Yk);
+    const G = [], Bd = [];
+    for (const i of sf) for (const st of chart.palaces[i].stars) { if (Z.GOOD.includes(st.name)) G.push(st.name); if (Z.BAD.includes(st.name)) Bd.push(st.name); }
+    const hz = hs.filter((x) => sf.includes(x.idx));
+    const parts = [G.length ? `吉星${G.join('、')}` : '', Bd.length ? `煞星${Bd.join('、')}` : '', hz.length ? `${layer}${hz.map((x) => `${x.star}化${x.hua}`).join('、')}` : ''].filter(Boolean);
+    const v = G.length + hz.filter((x) => x.hua !== '忌').length - Bd.length - 2 * hz.filter((x) => x.hua === '忌').length;
+    const others = sf.slice(1).map((i) => pn(pname(i))).join('、');
+    return `${D.sfLabel}：${first ? D.sfExpl : ''}${D.sf.replace('{layer}', layer).replace('{pal}', nm === '命' ? '命宮' : `${nm}宮`).replace('{at}', bare(Yk)).replace('{list}', others).replace('{parts}', parts.length ? D.sfParts.replace('{list}', parts.join('，')) : '').replace('{v}', D.sfV[v >= 2 ? 'good' : v <= -2 ? 'hard' : 'even'])}`;
+  };
+  /** units：[{ lab: (hua) => 標籤, hs }]；回傳每一類的順、留意清單 */
+  const rhythmZ = (c, units, yr) => {
+    const hitIn = (u, k) => { const x = g(u.hs, k); return x && (inCat(c, x.idx) || (k === '忌' && c === '健康' && pname(Z.opposite(x.idx)) === '福德')) ? x : null; };
+    const P = units.filter((u) => hitIn(u, '祿') && !hitIn(u, '忌')), N = units.filter((u) => hitIn(u, '忌') && !hitIn(u, '祿')), M = units.filter((u) => hitIn(u, '祿') && hitIn(u, '忌'));
+    const L = (arr, k) => arr.slice(0, 4).map((u) => { const x = hitIn(u, k); return u.lab(x, k, !inCat(c, x.idx)); }).join('、');
+    const T = yr ? [D.rhythmY, D.rhythmYP, D.rhythmYN, D.rhythmYFlat] : [D.rhythm, D.rhythmP, D.rhythmN, D.rhythmFlat];
+    const r = P.length && N.length ? T[0] : P.length ? T[1] : N.length ? T[2] : M.length ? '' : T[3];
+    const mx = M.length ? D.rhythmMix.replace('{ms}', M.map((u) => u.name).join('、')).replace('{a}', AREA_Z[c]) : '';
+    return (r ? r.replace('{a}', AREA_Z[c]).replace('{p}', L(P, '祿')).replace('{n}', L(N, '忌')) : '') + mx;
+  };
+  function deepZ(cats, { layer, when, base, hs, units = null, yr = false }) {
+    let first = true, firstR = true;
+    for (const c of cats) {
+      const items = c._t || []; delete c._t;
+      const pos = items.filter((x) => x.tone > 0), neg = items.filter((x) => x.tone < 0);
+      const ty = pos.length && neg.length ? 'both' : pos.length ? 'pos' : neg.length ? 'neg' : 'mid';
+      const head = D.sum[ty === 'mid' && units ? 'midU' : ty].replace('{w}', when).replace('{a}', AREA_Z[c.key]).replace('{g}', pos[0] ? gistZ(pos[0].x) : '').replace('{n}', neg[0] ? gistZ(neg[0].x) : '');
+      const gs = [pos[0] && gistZ(pos[0].x), neg[0] && gistZ(neg[0].x)].filter((x) => x && x.length >= 6);
+      const cut = (tx) => gs.reduce((a, gg) => a.replace(`：${when}${gg}，`, '：').replace(`：${gg}，`, '：').replace(`，${gg}。`, '。'), tx);
+      const body = (c.flat ? [] : c.paras.map((x) => (typeof x === 'string' ? cut(x) : x)));
+      const sf = layer === '大限' && c.key === '自我' ? '' : sfZ(c.key, layer, base, hs, first);
+      if (sf) first = false;
+      const rh = units ? rhythmZ(c.key, units, yr) : '';
+      c.paras = [head, `${D.bgLabel}：${bgZ(c.key)}`, ...body, ...(sf ? [sf] : []), ...(rh ? [`${yr ? D.rhythmYLabel : D.rhythmLabel}：${rh}${firstR ? D.rhythmExpl : ''}`] : []), `${D.todoLabel}：${D.todo[c.key][ty]}`];
+      if (rh) firstR = false;
+      c.flat = false;
+    }
+    return cats;
+  }
   /** 流年重點裡跟大限有關的部分：白話一句，術語放依據 */
   const decLine = (h) => {
     if (!h.decadal) return { text: '', basis: '' };
@@ -1520,16 +1579,24 @@ async function makeZiwei() {
     const nj = g(huaAt(chart.lunar.yearGan), '忌'), nl = g(huaAt(chart.lunar.yearGan), '祿');
     const yj = g(hs, '忌'), yl = g(hs, '祿');
     const combos = [];
-    if (yj.idx === nj.idx) combos.push({ idx: yj.idx, text: fillC(t.combo.yearDoubleJi, yj.idx) });
-    if (yl.idx === nj.idx) combos.push({ idx: yl.idx, text: fillC(t.combo.yearLuOnJi, yl.idx) });
-    if (yj.idx === nl.idx && yj.idx !== nj.idx) combos.push({ idx: yj.idx, text: fillC(t.combo.yearJiOnLu, yj.idx) });
-    if (h.decadal && !h.decadal.childhood) { const dj = g(huaAt(h.decadal.gan), '忌'); if (dj.idx === yj.idx) combos.push({ idx: yj.idx, text: fillC(t.combo.decJi, yj.idx) }); }
+    if (yj.idx === nj.idx) combos.push({ idx: yj.idx, text: fillC(t.combo.yearDoubleJi, yj.idx), tone: -1 });
+    if (yl.idx === nj.idx) combos.push({ idx: yl.idx, text: fillC(t.combo.yearLuOnJi, yl.idx), tone: 1 });
+    if (yj.idx === nl.idx && yj.idx !== nj.idx) combos.push({ idx: yj.idx, text: fillC(t.combo.yearJiOnLu, yj.idx), tone: -1 });
+    if (h.decadal && !h.decadal.childhood) { const dj = g(huaAt(h.decadal.gan), '忌'); if (dj.idx === yj.idx) combos.push({ idx: yj.idx, text: fillC(t.combo.decJi, yj.idx), tone: -1 }); }
     const cats = zwCats({ layer: '流年', when: '今年', base: h.yearly.idx, hs, combos });
+    const units = ms.map((m) => ({ name: mName(m.raw), hs: m.hua, m, lab: (x, k, fu) => (fu ? D.mLabFu : D.mLab).replace('{m}', mName(m.raw)).replace('{d}', md(m.start)).replace('{star}', x.star).replace('{hua}', k).replace('{pal}', pn(pname(x.idx))) }));
+    deepZ(cats.cats, { layer: '流年', when: '今年', base: h.yearly.idx, hs, units });
+    // 重點框：流月化祿進流年命宮或解開今年化忌；流月化忌又落在今年化忌的宮位
+    const kp = units.filter((u) => { const l = g(u.hs, '祿'); return l.idx === yj.idx || l.idx === h.yearly.idx; }).slice(0, 2);
+    const kn = units.filter((u) => g(u.hs, '忌').idx === yj.idx).slice(0, 2);
+    const kpl = kp.map((u) => { const l = g(u.hs, '祿'); return D.yKeyP.replace('{m}', u.name).replace('{pal}', pn(pname(l.idx))).replace('{why}', l.idx === yj.idx ? D.luOnJi : D.luOnSelf); }).join('、');
+    const knl = kn.map((u) => D.yKeyN.replace('{m}', u.name).replace('{pal}', pn(pname(yj.idx)))).join('、');
+    const yMore = kp.length && kn.length ? D.yKey.both.replace('{p}', kpl).replace('{n}', knl) : kp.length ? D.yKey.p.replace('{p}', kpl) : kn.length ? D.yKey.n.replace('{n}', knl) : '';
     const sp = sumParts(hs, h.yearly.idx);
     const dl = decLine(h);
     const summary = `今年的重心在「${area(pname(h.yearly.idx))}」${sp.head}。${sp.rest}${dl.text}${t.advice['忌'][pname(yj.idx)]}`;
     const basis = [`流年命宮在本命${pn(pname(h.yearly.idx))}`, sp.basis, dl.basis].filter(Boolean).join('；');
-    return { ms, h, hs, paras, ...cats, summary, basis };
+    return { ms, h, hs, paras, ...cats, summary, summaryMore: yMore ? [yMore] : [], basis };
   }
   const flowView = (idx, label, short, hs, decIdx) => ({ idx, label, short, hua: hs, decIdx });
   return {
@@ -1544,13 +1611,15 @@ async function makeZiwei() {
       const yhs = huaAt(h.yearly.gan);
       const mj = g(hs, '忌'), ml = g(hs, '祿'), yj = g(yhs, '忌'), yl = g(yhs, '祿');
       const combos = [];
-      if (mj.idx === yj.idx) combos.push({ idx: mj.idx, text: fillC(t.combo.monthJiYearJi, mj.idx) });
-      if (ml.idx === yj.idx) combos.push({ idx: ml.idx, text: fillC(t.combo.monthLuYearJi, ml.idx) });
-      if (mj.idx === yl.idx) combos.push({ idx: mj.idx, text: fillC(t.combo.monthJiYearLu, mj.idx) });
+      if (mj.idx === yj.idx) combos.push({ idx: mj.idx, text: fillC(t.combo.monthJiYearJi, mj.idx), tone: -1 });
+      if (ml.idx === yj.idx) combos.push({ idx: ml.idx, text: fillC(t.combo.monthLuYearJi, ml.idx), tone: 1 });
+      if (mj.idx === yl.idx) combos.push({ idx: mj.idx, text: fillC(t.combo.monthJiYearLu, mj.idx), tone: -1 });
       const cats = zwCats({ layer: '流月', when: '這個月', base: h.monthly.idx, hs, combos, flowLines: false, all: false });
+      deepZ(cats.cats, { layer: '流月', when: '這個月', base: h.monthly.idx, hs });
+      const mMore = D.mMain.replace('{yj}', pn(pname(yj.idx))).replace('{mj}', pn(pname(mj.idx))).replace('{rel}', D.mRel[mj.idx === yj.idx ? 'same' : 'diff']);
       const sp = sumParts(hs, h.monthly.idx);
       const summary = `這個月的重心在「${area(pname(h.monthly.idx))}」${sp.head}。${sp.rest}這個月適合${t.advice['祿'][pname(ml.idx)].replace(/。$/, '')}。`;
-      return { title: p.title, sub: head, note, summary, basis: `流月（${h.monthly.gz}月）命宮在本命${pn(pname(h.monthly.idx))}；${sp.basis}`, paras, cats: cats.cats, flat: cats.flat, items: [], events: [], view: flowView(h.monthly.idx, '月', '月', hs, h.decadal && !h.decadal.childhood ? h.decadal.idx : -1) };
+      return { title: p.title, sub: head, note, summary, summaryMore: [mMore], basis: `流月（${h.monthly.gz}月）命宮在本命${pn(pname(h.monthly.idx))}；${sp.basis}`, paras, cats: cats.cats, flat: cats.flat, items: [], events: [], view: flowView(h.monthly.idx, '月', '月', hs, h.decadal && !h.decadal.childhood ? h.decadal.idx : -1) };
     },
     dayMarks(y, mo) {
       const marks = new Map();
@@ -1600,9 +1669,9 @@ async function makeZiwei() {
       const nh = huaAt(chart.lunar.yearGan);
       const dj = g(hs, '忌'), dl = g(hs, '祿'), nj = g(nh, '忌'), nl = g(nh, '祿');
       const combos = [];
-      if (dj.idx === nj.idx) combos.push({ idx: dj.idx, text: fillC(t.combo.decDoubleJi, dj.idx) });
-      if (dl.idx === nj.idx) combos.push({ idx: dl.idx, text: fillC(t.combo.decLuOnJi, dl.idx) });
-      if (dj.idx === nl.idx && dj.idx !== nj.idx) combos.push({ idx: dj.idx, text: fillC(t.combo.decJiOnLu, dj.idx) });
+      if (dj.idx === nj.idx) combos.push({ idx: dj.idx, text: fillC(t.combo.decDoubleJi, dj.idx), tone: -1 });
+      if (dl.idx === nj.idx) combos.push({ idx: dl.idx, text: fillC(t.combo.decLuOnJi, dl.idx), tone: 1 });
+      if (dj.idx === nl.idx && dj.idx !== nj.idx) combos.push({ idx: dj.idx, text: fillC(t.combo.decJiOnLu, dj.idx), tone: -1 });
       const co = zwCats({ layer: '大限', when: '這十年', base: r.idx, hs, combos, tag: tagDec });
       // 大限命宮的三方四正
       const sf = Z.sanfang(r.idx), GOOD = [], BAD = [];
@@ -1618,16 +1687,21 @@ async function makeZiwei() {
         const hl = g(yh, '祿'), hj = g(yh, '忌');
         years.push({ y, gz: h.yearly.gz, flow: pn(pname(h.yearly.idx)), lu: { star: hl.star, pal: pn(pname(hl.idx)), cat: catOf(hl.idx) }, ji: { star: hj.star, pal: pn(pname(hj.idx)), cat: catOf(hj.idx) } });
       }
+      const units = years.map((yy) => { const yh = huaAt(at(new Date(yy.y, 6, 1)).yearly.gan); return { name: `${yy.y} 年`, y: yy.y, hs: yh, lab: (x, k, fu) => (fu ? D.yLabFu : D.yLab).replace('{y}', yy.y).replace('{star}', x.star).replace('{hua}', k).replace('{pal}', pn(pname(x.idx))) }; });
+      deepZ(co.cats, { layer: '大限', when: '這十年', base: r.idx, hs, units, yr: true });
+      const dkp = units.filter((u) => g(u.hs, '祿').idx === dj.idx).slice(0, 2), dkn = units.filter((u) => g(u.hs, '忌').idx === dj.idx).slice(0, 2);
+      const dkpl = dkp.map((u) => D.dKeyP.replace('{y}', u.y).replace('{pal}', pn(pname(dj.idx))).replace('{why}', D.luOnJi)).join('、'), dknl = dkn.map((u) => D.dKeyN.replace('{y}', u.y).replace('{pal}', pn(pname(dj.idx)))).join('、');
+      const dMore = dkp.length && dkn.length ? D.dKey.both.replace('{p}', dkpl).replace('{n}', dknl) : dkp.length ? D.dKey.p.replace('{p}', dkpl) : dkn.length ? D.dKey.n.replace('{n}', dknl) : '';
       const sp = sumParts(hs, r.idx);
       const summary = `這十年（${r.ages}，${r.years}）的重心在「${area(p.name)}」${sp.head}。${sp.rest}${t.advice['忌'][pname(dj.idx)].replace(/^今年/, '這十年')}`;
-      return { title: r.title, sub: `${r.years}・${r.ages}・${p.gan}${p.zhi}`, summary, basis: `大限命宮在本命${pn(p.name)}；${sp.basis}`, paras, cats: co.cats, years, view: flowView(r.idx, '限', '限', hs, r.idx) };
+      return { title: r.title, sub: `${r.years}・${r.ages}・${p.gan}${p.zhi}`, summary, summaryMore: dMore ? [dMore] : [], basis: `大限命宮在本命${pn(p.name)}；${sp.basis}`, paras, cats: co.cats, years, view: flowView(r.idx, '限', '限', hs, r.idx) };
     },
     year(y) {
       const ms = months(y).map(wrap);
       const head = { title: `${y} ${ms[0].raw.yearGz}年`, sub: `農曆正月初一（${md(ms[0].start)}）起，到隔年正月初一（${md(ms[11].end)}）前`, periods: ms, barLabel: (p) => p.short };
       if (!chart) return { ...head, paras: [t.noTime], items: [] };
       const d = yearData(y);
-      return { ...head, summary: d.summary, basis: d.basis, paras: d.paras, cats: d.cats, flat: d.flat, items: [], view: flowView(d.h.yearly.idx, '年', '年', d.hs, d.h.decadal && !d.h.decadal.childhood ? d.h.decadal.idx : -1) };
+      return { ...head, summary: d.summary, summaryMore: d.summaryMore, basis: d.basis, paras: d.paras, cats: d.cats, flat: d.flat, items: [], view: flowView(d.h.yearly.idx, '年', '年', d.hs, d.h.decadal && !d.h.decadal.childhood ? d.h.decadal.idx : -1) };
     },
     tag(date) {
       const p = periodAt(date);
