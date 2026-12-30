@@ -1986,7 +1986,7 @@ async function makeZiwei() {
   const zCat = (idx) => catOf(idx);
   const zwFacts = (hs, boost = new Map()) => {
     const out = [];
-    for (const x of hs) { const c = zCat(x.idx), card = ZS[zKey(x)]; if (card) out.push({ c, area: ZPA[pname(x.idx)], key: zKey(x), card, w: (x.hua === '忌' || x.hua === '祿' ? 2 : x.hua === '權' ? 1.2 : 1) + (boost.get(`${x.idx}|${x.hua}`) || 0), win: '', sg: huaSg(c, x.hua) }); }
+    for (const x of hs) { const c = zCat(x.idx), card = ZS[zKey(x)]; if (card) out.push({ c, area: x.hua === '祿' || x.hua === '忌' ? ZPA[pname(x.idx)] : undefined, key: zKey(x), card, w: (x.hua === '忌' || x.hua === '祿' ? 2 : x.hua === '權' ? 1.2 : 1) + (boost.get(`${x.idx}|${x.hua}`) || 0), win: '', sg: huaSg(c, x.hua) }); }
     const ji = g(hs, '忌'), o = Z.opposite(ji.idx), card = ZS[`${pname(o)}|沖`];
     if (card) out.push({ c: pname(o) === '福德' ? '健康' : zCat(o), key: `${pname(o)}|沖`, card, w: 1.2, win: '', sg: -1 });
     const seen = new Map();
@@ -2002,7 +2002,7 @@ async function makeZiwei() {
       if (pl === pj) continue;
       const x = pl ? l : j, key = pl ? `${pname(l.idx)}|祿` : inCat(c, j.idx) ? `${pname(j.idx)}|忌` : '福德|沖';
       const card = ZS[key]; if (!card) continue;
-      out.push({ label: u.label, t: card.tn, sg: pl ? 1 : -1, ord: u.ord, r: [u.ord, u.ord], w: 1 + (x.idx === focusIdx ? 1 : 0) });
+      out.push({ key, label: u.label, t: card.tn, sg: pl ? 1 : -1, ord: u.ord, r: [u.ord, u.ord], w: 1 + (x.idx === focusIdx ? 1 : 0) });
     }
     return out.sort((p, q) => q.w - p.w).slice(0, 3);
   };
@@ -2016,7 +2016,7 @@ async function makeZiwei() {
     const page = { i: 0, seed: seed % 4, tpl: new Set() };
     for (const c of cats) {
       const old = (c.paras || []).filter((x) => typeof x === 'string' && x.trim());
-      const fs = facts.filter((f) => f.c === c.key), evs = units ? zwEvs(c.key, units, focusIdx) : [];
+      const fs = facts.filter((f) => f.c === c.key), evs = units ? zwEvs(c.key, units, focusIdx).filter((e) => !fs.some((f) => f.key === e.key)) : [];
       const cx = ctx ? zwCtx(c.key, Y, base) : '';
       let ps;
       const QT = ['除此之外沒有特別要注意的時候，照平常的步調安排就好。', '其他時候沒有特別的起伏，照自己的步調走就好。', '整段時間大致平穩，不用特別等時機。', '這一塊沒有特別集中的事，按原本的安排走就好。'];
