@@ -1,5 +1,5 @@
 // 離線快取。這個檔案由 tools/make-sw.py 產生，不要直接改。
-const VERSION = 'd8eaaf0a5a';
+const VERSION = 'efedde3de3';
 const CACHE = 'tarot-diary-' + VERSION;
 const FILES = [
   './',
@@ -52,6 +52,7 @@ const FILES = [
   'data/natal-ziwei.json',
   'data/spreads.json',
   'data/topic-meanings.json',
+  'data/ziwei-scenes.json',
   'data/ziwei-texts.json',
   'vendor/astronomy.min.js',
   'vendor/lunar.js',

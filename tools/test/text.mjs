@@ -29,6 +29,12 @@ const ATERM = /[太水金火木土]星|天王|海王|冥王|月亮|上升|天頂
 const VAGUE = /多撐|起伏比較明顯|多花力氣|有順也有累/;
 const prevPage = new Map();
 const BZTERM = /[比劫食傷財官殺印]星|正財|偏財|正官|七殺|正印|偏印|比肩|劫財|食神|傷官|喜用|忌神|天干|地支|大運|流年|流月|格局|[日月年時]支|三合|半合|本命|神煞|桃花|本命背景|具體做法：/;
+const ZWTERM = /化[祿權科忌]|四化|(命|兄弟|夫妻|子女|財帛|疾厄|遷移|交友|官祿|田宅|福德|父母)宮|大限|流年|流月|本命|三方四正|天機|太陽|武曲|天同|廉貞|天府|太陰|貪狼|巨門|天相|天梁|七殺|破軍|左輔|右弼|文昌|文曲|擎羊|陀羅|鈴星|地空|地劫/;
+function ziweiCats(where, o) {
+  const box = [o.summary, ...(o.summaryMore || [])].join('');
+  if (ZWTERM.test(box)) add('紫微重點夾術語', `${where}：${box.match(ZWTERM)[0]}`);
+  for (const c of o.cats || []) { const v = (c.paras || []).join(''); if (ZWTERM.test(v)) add('紫微段落夾術語', `${where} ${c.key}：${v.match(ZWTERM)[0]}・${v.slice(0, 50)}`); }
+}
 function baziCats(where, o) {
   const cs = (o.cats || []);
   const box = [o.summary, ...(o.summaryMore || [])].join('');
@@ -153,12 +159,12 @@ for (let i = 0; i < N; i++) {
     if (id === 'ziwei' && !b.time) continue;
     const s = await sys(id, b);
     for (const y of [2026, 2027 + (i % 4)]) {
-      const Y = s.year(y); scan(`${id} ${tag} ${y}`, lines(Y), Y.summary, Y.basis); toneCheck(`${id} ${tag} ${y}`, Y); if (id === 'astro') astroCats(`${tag} ${y}`, Y, 'year'); if (id === 'bazi') baziCats(`${tag} ${y}`, Y);
+      const Y = s.year(y); scan(`${id} ${tag} ${y}`, lines(Y), Y.summary, Y.basis); toneCheck(`${id} ${tag} ${y}`, Y); if (id === 'astro') astroCats(`${tag} ${y}`, Y, 'year'); if (id === 'bazi') baziCats(`${tag} ${y}`, Y); if (id === 'ziwei' && Y.cats) ziweiCats(`${tag} ${y}`, Y);
       const cur = P.periodYear(id, s.periodAt(new Date()));
       const other = (o, yy) => yy !== cur && /今年|[\p{Script=Han}]\d{4} 年/u.test(JSON.stringify(lines(o)));
       if (other(Y, y)) add('別的年份寫今年', `${id} ${tag} ${y}`);
       for (const p of Y.periods.filter((_, k) => k % 4 === i % 4)) {
-        const d = s.detail(p); scan(`${id} ${tag} ${d.title}`, lines(d), d.summary, d.basis); toneCheck(`${id} ${tag} ${d.title}`, d); if (id === 'bazi') baziCats(`${tag} ${d.title}`, d); if (id === 'astro') astroCats(`${tag} ${d.title}`, d, 'month');
+        const d = s.detail(p); scan(`${id} ${tag} ${d.title}`, lines(d), d.summary, d.basis); toneCheck(`${id} ${tag} ${d.title}`, d); if (id === 'bazi') baziCats(`${tag} ${d.title}`, d); if (id === 'ziwei' && d.cats) ziweiCats(`${tag} ${d.title}`, d); if (id === 'astro') astroCats(`${tag} ${d.title}`, d, 'month');
         if (other(d, P.periodYear(id, p))) add('別的年份寫今年', `${id} ${tag} ${d.title}`);
         if (d.items.length && Math.abs(d.items.reduce((a, x) => a + x.pts, 0) - d.score) > 0.25) add('明細加起來不等於分數', `${id} ${tag} ${d.title}`);
       }
@@ -175,7 +181,7 @@ for (let i = 0; i < N; i++) {
       if (Y.level && ((Y.level.dots >= 4 && !/比較順的是|助力|好用/.test(ysAll) && !/平穩/.test(ysAll)) || (Y.level.dots <= 2 && !/要留意的是|壓力在|費力|原因|要花力氣/.test(ysAll)))) add('等級和重點對不上', `${id} ${tag} ${y}`);
     }
     if (id === 'bazi' && s.decades()) for (const d of s.decades()) {
-      const x = s.decade(d.k); if (id === 'bazi') baziCats(`大運 ${tag} ${d.title}`, x); scan(`大運 ${tag} ${d.title}`, lines(x), x.summary, x.basis); toneCheck(`大運 ${tag} ${d.title}`, x);
+      const x = s.decade(d.k); if (id === 'bazi') baziCats(`大運 ${tag} ${d.title}`, x); if (id === 'ziwei') ziweiCats(`大限 ${tag} ${d.title}`, x); scan(`大運 ${tag} ${d.title}`, lines(x), x.summary, x.basis); toneCheck(`大運 ${tag} ${d.title}`, x);
       const work = x.cats.flatMap((c) => c.paras).join('');
       if (/會受到考驗/.test(x.summary) && /可以化解/.test(work)) add('大運重點和內文相反', `${tag} ${d.title}`);
       if (/整體是順的十年|整體偏順/.test(x.summary) !== (d.halves.frontLevel.dots >= 4 && d.halves.backLevel.dots >= 4)) add('大運重點和長條相反', `${tag} ${d.title}`);
@@ -191,7 +197,7 @@ for (let i = 0; i < N; i++) {
       if (hit.length !== 1 || mon.length !== 1 || !line.includes(d.halves.frontLevel.name)) add('換運日期', `${tag} ${d.title} 流年 ${hit.length}、流月 ${mon.length}`);
       for (const Y of hit) scan(`換運 ${tag} ${d.title}`, lines(Y), Y.summary, Y.basis);
     }
-    if (id === 'ziwei' && s.decades()) for (const d of s.decades()) { const x = s.decade(d.k); if (id === 'bazi') baziCats(`大運 ${tag} ${d.title}`, x); scan(`大限 ${tag} ${d.title}`, lines(x), x.summary, x.basis); toneCheck(`大限 ${tag} ${d.title}`, x); }
+    if (id === 'ziwei' && s.decades()) for (const d of s.decades()) { const x = s.decade(d.k); if (id === 'bazi') baziCats(`大運 ${tag} ${d.title}`, x); if (id === 'ziwei') ziweiCats(`大限 ${tag} ${d.title}`, x); scan(`大限 ${tag} ${d.title}`, lines(x), x.summary, x.basis); toneCheck(`大限 ${tag} ${d.title}`, x); }
     if (id === 'astro') { const d = s.decade(); astroCats(`星座十年 ${tag}`, d, 'decade'); toneCheck(`星座十年 ${tag}`, d); scan(`星座十年 ${tag}`, [...lines(d), ...d.intro, ...d.planets.flatMap((p) => [p.intro, ...p.lines.map((l) => p.name + l)])], d.summary, d.basis); }
     // 整頁：本命頁和總覽
     for (const path of [`/fortune/natal/${id}`, '/fortune', `/fortune/year/${id}/2026`, ...(id === 'astro' ? ['/fortune/decade/astro/0'] : s.decades() ? [`/fortune/decade/${id}/${s.decades().find((x) => x.current)?.k ?? 0}`] : [])]) {
@@ -208,6 +214,6 @@ for (let i = 0; i < N; i++) {
     for (const x of s.rules) if (HOLE.test(x)) add('缺字或標點', x.slice(0, 50));
   }
 }
-for (const k of ['八字重點夾術語', '八字段落夾術語', '八字段落開頭都一樣', '缺字或標點', '不該預測', '同頁重複', '本命和流年十年重複', '同月寫成順又寫成費力', '具體做法太籠統', '星座段落夾術語', '星座段落有模糊詞', '星座段落開頭都一樣', '星座前後兩年句子重複', '重點框和內文月份不一致', '重點夾術語', '重點缺依據', '流年漏寫相位', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '換運日期', '頁面沒有內容', '別的年份寫今年', '星座六類舊寫法', '星座六類缺結論或依據', '星座結論的時間不在依據裡', '宮位重複寫精確日期', '星座結論句型都一樣', '星座結論和分數相反', '單身有伴和結論相反'])
+for (const k of ['紫微重點夾術語', '紫微段落夾術語', '八字重點夾術語', '八字段落夾術語', '八字段落開頭都一樣', '缺字或標點', '不該預測', '同頁重複', '本命和流年十年重複', '同月寫成順又寫成費力', '具體做法太籠統', '星座段落夾術語', '星座段落有模糊詞', '星座段落開頭都一樣', '星座前後兩年句子重複', '重點框和內文月份不一致', '重點夾術語', '重點缺依據', '流年漏寫相位', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '換運日期', '頁面沒有內容', '別的年份寫今年', '星座六類舊寫法', '星座六類缺結論或依據', '星座結論的時間不在依據裡', '宮位重複寫精確日期', '星座結論句型都一樣', '星座結論和分數相反', '單身有伴和結論相反'])
   check(`${k}（第 ${seed} 組，${pages} 頁）`, !issues[k], issues[k] ? `${issues[k].length} 個，例如 ${[...new Set(issues[k])].slice(0, Number(process.env.SHOW || 4)).join('；')}` : '');
 done();
