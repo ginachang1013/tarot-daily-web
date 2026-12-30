@@ -7,7 +7,7 @@ const r = rng(seed), issues = {};
 const add = (k, x) => { (issues[k] = issues[k] || []).push(x); };
 const FORBID = /晚婚|早婚|婚期|離婚|結婚年|懷孕|流產|死亡|過世|癌|絕症|體重|異性緣|被騙|第三人|由.{1,8}改成|遇到的人|遇到意想不到|容易遇到(好的(伴|對象|夥伴)|強烈|談得來|欣賞|合拍)|吃太多|認識人的(好)?(時機|機會|管道|主要管道)|緣分多半來自|值得見見|好醫生|早點看醫生|安排檢查|保暖|定期檢查、|和定期檢查|定期檢查比較|遇到(心動|喜歡)的人(?!可以)|強勢的對象|場合(認識|遇到)人/;
 const HOLE = /\u0001|\{\w+\}|undefined|NaN|\[object|null|。。|，，|：。|；。|，。|、。|：：|（）|^，|－－/;
-let pages = 0;
+let pages = 0, natSet = new Set();
 /** 重點框的白話不能夾術語（術語要在依據裡） */
 const TERM = /[比劫食傷財官殺印]星|正財|偏財|正官|七殺|正印|偏印|比肩|劫財|食神|傷官|喜用|忌神|流年|流月|大運|大限|天干|地支|伏吟|太歲|格局|命宮|化[祿權科忌]|四化|本命|合相|四分|對分|三分|六分|[太水金火木土][陽星]|月亮|天王|海王|冥王/;
 function scan(where, lines, sum, basis) {
@@ -110,11 +110,16 @@ for (let i = 0; i < N; i++) {
       localStorage.setItem('tarot-fortune-sys', id);
       const root = new El_('div'); await F.render(root, path.split('/').slice(3), path); await new Promise((q) => setTimeout(q, 30));
       const t = leafs(root); scan(`頁面 ${path} ${id} ${tag}`, t);
+      if (path.startsWith('/fortune/natal/')) natSet = new Set(t.join('').split(/[。；：]/).map((x) => x.trim()).filter((x) => x.length >= 14));
       if (t.length < 15) add('頁面沒有內容', `${path} ${id} ${tag} ${t.join('|')}`);
     }
+    // 本命頁的句子不能原封不動出現在流年、十年（大運、大限）的六類
+    const dec = id === 'astro' ? s.decade() : s.decades() ? s.decade(s.decades().find((x) => x.current)?.k ?? 0) : null;
+    for (const [w, o] of [['流年', s.year(2026)], ['十年', dec]]) for (const x of (o?.cats || []).flatMap((c) => c.paras).join('。').split(/[。；：]/)) if (natSet.has(x.trim())) add('本命和流年十年重複', `${id} ${tag} ${w}：${x.slice(0, 50)}`);
+    natSet = new Set();
     for (const x of s.rules) if (HOLE.test(x)) add('缺字或標點', x.slice(0, 50));
   }
 }
-for (const k of ['缺字或標點', '不該預測', '同頁重複', '重點夾術語', '重點缺依據', '流年漏寫相位', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '換運日期', '頁面沒有內容', '別的年份寫今年', '星座六類舊寫法', '星座六類缺結論或依據', '星座結論的時間不在依據裡', '宮位重複寫精確日期', '星座結論句型都一樣', '星座結論和分數相反', '單身有伴和結論相反'])
-  check(`${k}（第 ${seed} 組，${pages} 頁）`, !issues[k], issues[k] ? `${issues[k].length} 個，例如 ${[...new Set(issues[k])].slice(0, 4).join('；')}` : '');
+for (const k of ['缺字或標點', '不該預測', '同頁重複', '本命和流年十年重複', '重點夾術語', '重點缺依據', '流年漏寫相位', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '換運日期', '頁面沒有內容', '別的年份寫今年', '星座六類舊寫法', '星座六類缺結論或依據', '星座結論的時間不在依據裡', '宮位重複寫精確日期', '星座結論句型都一樣', '星座結論和分數相反', '單身有伴和結論相反'])
+  check(`${k}（第 ${seed} 組，${pages} 頁）`, !issues[k], issues[k] ? `${issues[k].length} 個，例如 ${[...new Set(issues[k])].slice(0, Number(process.env.SHOW || 4)).join('；')}` : '');
 done();

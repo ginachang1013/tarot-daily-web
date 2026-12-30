@@ -732,7 +732,7 @@ async function makeAstro() {
   const houseTone = (b) => (b === 'Jupiter' ? 1 : b === 'Saturn' ? -1 : 0);
   const houseW = (b) => (b === 'Jupiter' || b === 'Saturn' ? 1 : 0.5);
   const hitWhy = (h) => `${h.slow ? '' : md(h.date) + ' '}${S.ZH[h.body]}${h.pts > 0 ? `跟你的${S.ZH[h.point]}形成順的角度` : h.pts < 0 ? `跟你的${S.ZH[h.point]}形成有壓力的角度` : `跟你的${S.ZH[h.point]}合在一起`}`;
-  const hitItem = (h, when, text) => ({ ...when, d: +(h.date || 0), ...toneGist(hitSentence(h), Math.sign(h.pts || 0)), w: Math.abs(h.pts || 0) + 0.01, text, why: hitWhy(h), first: hitSentence(h).split('。')[0] });
+  const hitItem = (h, when, text) => ({ ...when, d: +(h.date || 0), ...toneGist(hitSentence(h), Math.sign(h.pts || 0)), w: Math.abs(h.pts || 0) + 0.01, text, why: hitWhy(h), body: h.body, pt: h.point, first: hitSentence(h).split('。')[0] });
   // 先看碰到的本命點；碰到太陽、月亮、上升這種代表自己的點時，快行星的火星、水星依行星本身歸類
   const catOfHit = (h) => (h.body === 'Venus' || h.point === 'Venus' ? '感情' : ['Sun', 'Moon', 'ASC'].includes(h.point) && !h.slow && h.body === 'Mars' ? '健康' : ['Sun', 'Moon', 'ASC'].includes(h.point) && !h.slow && h.body === 'Mercury' ? '人際' : AC.point[h.point]);
   const ANG = { 合: 0, 六合: 60, 四分: 90, 三分: 120, 對沖: 180 };
@@ -772,16 +772,19 @@ async function makeAstro() {
   const VDIG = { 1: '入廟', 6: '入廟', 11: '入旺', 7: '落陷', 0: '落陷', 5: '失勢' };
   const body0 = (k) => natal?.bodies.find((x) => x.key === k);
   /** 本命背景一句：這一類的宮頭星座和宮主星落在哪一宮（感情看金星） */
-  const bgLine = (c) => {
+  const bgLine = (c, its = [], scope = '今年') => {
+    // 這段時間碰到宮主星（感情看金星）的行星：只寫行星和月份，意思在「時間怎麼走」
+    const hits = its.filter((x) => x.body && (c === '感情' ? x.pt === 'Venus' : x.rulerOf));
+    const bodies = [...new Set(hits.map((x) => x.body))].map((bd) => `${S.ZH[bd]}（${[...new Set(hits.filter((x) => x.body === bd).map((x) => x.when))].join('、')}）`);
+    const touch = (r) => (bodies.length ? DP.touch.replace('{w}', scope).replace('{list}', bodies.join('、')).replace('{r}', r) : '');
     if (c === '感情') {
       const v = body0('Venus'), sg = S.signOf(v.lon), dig = VDIG[sg] ? DP.dig[VDIG[sg]] : '';
-      return (hasH() && v.house ? DP.bgVenus : DP.bgVenusNoH).replace('{sign}', S.SIGNS[sg]).replace('{h}', v.house).replace('{s}', AC.short[v.house]).replace('{dig}', dig);
+      return (hasH() && v.house ? DP.bgVenus : DP.bgVenusNoH).replace('{sign}', S.SIGNS[sg]).replace('{h}', v.house).replace('{s}', AC.short[v.house]).replace('{dig}', dig).replace('{touch}', touch('它'));
     }
     if (!hasH()) return '';
     const h = DP.home[c], sg = S.signOf(natal.cusps[h - 1]), r = RULER[sg], rb = body0(r);
     if (!rb?.house) return '';
-    const link = NT.houses.link[h]?.[rb.house];
-    return (rb.house === h || !link ? DP.bgSelf : DP.bg).replace('{h}', h).replace('{s}', AC.short[h]).replace('{sign}', S.SIGNS[sg]).replace('{r}', S.ZH[r]).replace('{rh}', rb.house).replace('{rs}', AC.short[rb.house]).replace('{link}', link || '').replace('{self}', DP.bgSelfT);
+    return (rb.house === h ? DP.bgSelf : DP.bg).replace('{a}', AC.area[c]).replace('{h}', h).replace('{r}', S.ZH[r]).replace('{rh}', rb.house).replace('{rs}', DP.rshort[rb.house]).replace('{touch}', touch(S.ZH[r]));
   };
   /** 小限：每年依年齡輪到一宮（從上升星座算整宮），那一宮星座的傳統守護星是年主星 */
   const prof = (y) => {
@@ -866,7 +869,7 @@ async function makeAstro() {
     for (const c of cats) {
       if (c.flat || !c._x) { delete c._x; continue; }
       const { its, pr, nr, sp, tops } = c._x;
-      const main = [bgLine(c.key).replace('今年', kind === 'decade' ? '這十年' : '今年'), ...(mains[c.key] || []),
+      const main = [bgLine(c.key, its.filter((x) => x.when !== whole || x.rulerOf), kind === 'decade' ? '這十年' : '今年'), ...(mains[c.key] || []),
         ...its.filter((x) => x.when === whole && !x.sky && !x.aux).sort((a, z) => z.w - a.w).slice(0, 2).map((x) => (x.house ? `${x.house.b}${kind === 'decade' ? '這十年' : '整年'}走你的${houseTag(x.house.h)}：${x.house.th.split('。')[0]}。` : `${x.why}：${x.first}。`))].filter(Boolean).join('');
       const flow = flowOf(its, whole, told, kind === 'year' ? 6 : 4, kind !== 'decade', tops);
       const todo = [c.head[1], its.some((x) => x.flowR) ? DP.todoRetro[c.key] : '', its.some((x) => x.flowE) ? DP.todoEclipse[c.key] : ''].filter(Boolean).join('');
