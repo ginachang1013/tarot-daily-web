@@ -875,9 +875,10 @@ async function makeAstro() {
   const cycleLine = (a, full = true, dfmt = md) => {
     const nb = body0(a.body), dates = dfmt === 'ym' ? a.passes.map((p, i) => (i && a.passes[i - 1].date.getFullYear() === p.date.getFullYear() ? `${p.date.getMonth() + 1} 月` : `${p.date.getFullYear()} 年 ${p.date.getMonth() + 1} 月`)).join('、') : a.passes.map((p) => dfmt(p.date)).join('、'), tx = t.decade.cycle[`${a.body}-${a.angle}`];
     const own = nb?.house && a.angle === 0 ? DP.cycleOwn.replace('{b}', S.ZH[a.body]).replace('{tag}', houseTag(nb.house)).replace('{s}', AC.short[nb.house]) : '';
-    if (full) return `${dates} 前後是${tx}`;
+    const sep = dfmt === 'ym' ? '' : ' ';
+    if (full) return `${dates}${sep}前後是${tx}`;
     const [name, rest] = tx.split('：');
-    return `${dates} 前後是${name}，${rest.replace(/。$/, '').split('，').pop()}。${own}`;
+    return `${dates}${sep}前後是${name}，${rest.replace(/。$/, '').split('，').pop()}。${own}`;
   };
   return {
     id: 'astro', name: '星座', hasChart: !!natal, chart: natal, texts: t, levelTables: [['流年', S.YEAR_LEVELS], ['流月', S.MONTH_LEVELS]],
