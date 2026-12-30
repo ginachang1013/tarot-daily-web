@@ -1221,7 +1221,7 @@ async function makeAstro() {
     const DW = { 1: ['{d}比較好用，', '{d}適合主動：'], '-1': ['{d}要多留意，', '{d}要放慢一點：'], 0: ['{d}，', '{d}，'] };
     const dl = days.map((y, j) => pick(DW[y.sg] || DW[0], k + j).replace('{d}', y.day) + y.t.join('；') + '。').join('');
     const out = [];
-    if (ctx.length) { out.push(ctx.join('')); if (dl) out.push(dl); }
+    if (ctx.length) { if (slow && ctx.length > 1) { out.push(ctx[0]); out.push(ctx.slice(1).join('') + dl); } else { out.push(ctx.join('')); if (dl) out.push(dl); } }
     else out.push(`這個月${a}最值得記下的是這${days.length > 1 ? '幾天' : '一天'}。` + dl);
     return out.map(sp);
   };
