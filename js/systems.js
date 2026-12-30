@@ -1549,7 +1549,7 @@ async function makeZiwei() {
       const pos = items.filter((x) => x.tone > 0), neg = items.filter((x) => x.tone < 0);
       const ty = pos.length && neg.length ? 'both' : pos.length ? 'pos' : neg.length ? 'neg' : 'mid';
       const head = D.sum[ty === 'mid' && units ? 'midU' : ty].replace('{w}', when).replace('{a}', AREA_Z[c.key]).replace('{g}', pos[0] ? gistZ(pos[0].x) : '').replace('{n}', neg[0] ? gistZ(neg[0].x) : '');
-      const gs = [pos[0] && gistZ(pos[0].x), neg[0] && gistZ(neg[0].x)].filter((x) => x && x.length >= 6);
+      const gs = [pos[0] && gistZ(pos[0].x), neg[0] && gistZ(neg[0].x)].filter((x) => x && x.length >= 4);
       const cut = (tx) => gs.reduce((a, gg) => a.replace(`：${when}${gg}，`, '：').replace(`：${gg}，`, '：').replace(`，${gg}。`, '。'), tx);
       const body = (c.flat ? [] : c.paras.map((x) => (typeof x === 'string' ? cut(x) : x)));
       const sf = layer === '大限' && c.key === '自我' ? '' : sfZ(c.key, layer, base, hs, first);
@@ -1694,7 +1694,7 @@ async function makeZiwei() {
       const dMore = dkp.length && dkn.length ? D.dKey.both.replace('{p}', dkpl).replace('{n}', dknl) : dkp.length ? D.dKey.p.replace('{p}', dkpl) : dkn.length ? D.dKey.n.replace('{n}', dknl) : '';
       const sp = sumParts(hs, r.idx);
       const summary = `這十年（${r.ages}，${r.years}）的重心在「${area(p.name)}」${sp.head}。${sp.rest}${t.advice['忌'][pname(dj.idx)].replace(/^今年/, '這十年')}`;
-      return { title: r.title, sub: `${r.years}・${r.ages}・${p.gan}${p.zhi}`, summary, summaryMore: dMore ? [dMore] : [], basis: `大限命宮在本命${pn(p.name)}；${sp.basis}`, paras, cats: co.cats, years, view: flowView(r.idx, '限', '限', hs, r.idx) };
+      return { title: r.title, sub: `${r.years}・${r.ages}・${p.gan}${p.zhi}`, summary, summaryMore: dMore ? [dMore.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2')] : [], basis: `大限命宮在本命${pn(p.name)}；${sp.basis}`, paras, cats: co.cats, years, view: flowView(r.idx, '限', '限', hs, r.idx) };
     },
     year(y) {
       const ms = months(y).map(wrap);
