@@ -14,8 +14,8 @@ export function dots(level) {
 /** 開頭的總結段：先寫白話，用到的術語集中放在最後一行 */
 export function summaryBox(text, basis, more = [], fold = []) {
   return h('div', { class: 'sum-box' }, h('div', { class: 'sum-label' }, '重點'), h('div', {}, text), ...more.map((x) => h('div', { class: 'sum-more' }, ...labeled(x))),
-    fold.length ? h('details', { class: 'tl cat-basis' }, h('summary', {}, '時間與依據'), h('div', { class: 'stack small', style: { gap: '6px', paddingTop: '2px', lineHeight: 1.7 } }, ...fold.map((x) => h('div', {}, x)))) : null,
-    basis ? h('div', { class: 'sum-basis' }, `依據：${basis}`) : null);
+    fold.length ? h('details', { class: 'tl cat-basis' }, h('summary', {}, '時間與依據'), h('div', { class: 'stack small', style: { gap: '6px', paddingTop: '2px', lineHeight: 1.7 } }, ...fold.filter(Boolean).map((x) => h('div', {}, x)), basis ? h('div', {}, `依據：${basis}`) : null)) : null,
+    basis && !fold.length ? h('div', { class: 'sum-basis' }, `依據：${basis}`) : null);
 }
 
 /** 「今年的主軸：…」這種開頭的小標用粗體，手機上一眼找得到 */

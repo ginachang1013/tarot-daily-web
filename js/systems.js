@@ -1337,7 +1337,7 @@ async function makeAstro() {
       const dayS = (arr) => { const g = []; for (const h of arr) { const d = h.date.getDate(), t = `${AC.area[catOfHit(h)]}${TERMX.test(firstS(h)) ? '' : `，${firstS(h)}`}`, o = g.find((y) => y.d === d); if (o) o.t.push(t); else g.push({ d, t: [t] }); } return g.map((y) => `${y.d} 日前後（${y.t.join('；')}）`).join('、'); };
       const mMore2 = [goodD.length ? `最適合主動的是 ${dayS(goodD)}。` : '', badD.length ? `要放慢一點的是 ${dayS(badD)}。` : ''].join('');
       const basis = [...ar.basis, ...wl.basis, ...(byBody.size ? [`這個月開始的影響：${slowNew.map(hitLabel).slice(0, 3).join('、')}`] : []), ...(rs.length ? [`${rs.map((b) => S.ZH[b]).join('、')}逆行`] : [])].join('；') || '這個月沒有明顯的相位';
-      return { ...base, note: natal?.cusps ? t.monthNote : t.monthNote.replace(/，括號是[^。]*。/, '。'), level: p.s.level, score: p.s.score, summary, summaryMore: mMore2 ? [mMore2.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2')] : [], basis, paras: [], cats: co.cats, flat: co.flat, tail, items: withBase(p.s) };
+      return { ...base, note: natal?.cusps ? t.monthNote : t.monthNote.replace(/，括號是[^。]*。/, '。'), level: p.s.level, score: p.s.score, summary, summaryMore: mMore2 ? [mMore2.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2')] : [], summaryFold: mMore ? [mMore.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2')] : basis ? [''] : [], basis, paras: [], cats: co.cats, flat: co.flat, tail, items: withBase(p.s) };
     },
     dayMarks(y, mo) {
       const marks = new Map();
