@@ -1114,7 +1114,7 @@ async function makeAstro() {
     open: { year: ['{Y}{a}的課題是{tm}。', '{Y}在{a}上，最重要的功課是{tm}。', '說到{a}，{Y}要做的是{tm}。', '{a}方面，{Y}的重點是{tm}。'],
       decade: ['這十年{a}的課題是{tm}。', '這十年在{a}上，最重要的功課是{tm}。', '說到{a}，這十年要做的是{tm}。', '{a}方面，這十年的重點是{tm}。'] },
     at: ['這在{w}最明顯：', '{w}最容易感覺到：', '最明顯的是{w}，'],
-    whole: { pos: ['另一方面，{t}。', '也有好的部分：{t}。'], neg: ['同時也要留意，{t}。', '要小心的是，{t}。'] },
+    whole: { pos: ['另一方面，{t}。', '也有好的部分：{t}。'], neg: ['同時也要留意，{t}。', '要小心的是，{t}。'], mid: ['另外，{t}。', '還有一件事：{t}。'] },
     openH: { year: ['{Y}{a}的重點是：{th}。', '{Y}在{a}上，{th}。', '{a}方面，{Y}{th}。'], decade: ['這十年{a}的重點是：{th}。', '這十年在{a}上，{th}。', '{a}方面，這十年{th}。'] },
     ev: {
       first: { up: ['{w}會比較好過：{t}。', '{w}是比較順的時候：{t}。'], down: ['{w}要多留意：{t}。', '{w}比較吃力：{t}。'], sameN: ['{w}也要多留意：{t}。', '另外，{w}{t}。'], sameP: ['{w}也很好用：{t}。', '另外，{w}{t}。'], mid: ['{w}{t}。', '另外，{w}{t}。'] },
@@ -1132,8 +1132,9 @@ async function makeAstro() {
     const out = [];
     const sp = (x) => x.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2').replace(/(\d)([\p{Script=Han}])/gu, (m, p1, p2) => (p2 === '年' || p2 === '月' || p2 === '日' ? m : `${p1} ${p2}`)).replace(/  +/g, ' ');
     // 主線：分量夠的難題優先（課題），否則取最重的
-    const top = cards[0], negTop = cards.find((f) => sgn(f) < 0);
-    const theme = negTop && top && negTop.x.w >= 0.5 * top.x.w ? negTop : top;
+    const full = kind === 'decade' ? 10 : 12, ew = (f) => f.x.w * (0.6 + 0.4 * Math.min(f.x.r && f.x.when !== AC.whole[kind] ? f.x.r[1] - f.x.r[0] + 1 : full, full) / full);
+    const byE = [...cards].sort((p, q) => ew(q) - ew(p)), top = byE[0], negTop = byE.find((f) => sgn(f) < 0);
+    const theme = negTop && top && ew(negTop) >= 0.55 * ew(top) ? negTop : top; if (process.env.DBG) console.error(c, kind, byE.slice(0, 4).map((f) => `${f.card.th.slice(0, 8)}:${ew(f).toFixed(2)}:${sgn(f)}`).join(" | "));
     const used = new Set();
     let tTone = 0;
     if (theme) {
@@ -1156,14 +1157,15 @@ async function makeAstro() {
     if (evs.length) {
       const wholeE = evs.filter((e) => !e.w), timed = evs.filter((e) => e.w).sort((p, q) => p.r[0] - q.r[0] || p.r[1] - q.r[1]);
       const rel = (e) => (!e.sg ? 'mid' : tTone && e.sg !== tTone ? (e.sg > 0 ? 'up' : 'down') : !tTone ? (e.sg > 0 ? 'up' : 'down') : e.sg > 0 ? 'sameP' : 'sameN');
-      const S = [...wholeE.map((e) => pickU(PA.whole[e.sg > 0 ? 'pos' : 'neg'], k + 2).replace('{t}', e.t)),
+      const S = [...wholeE.map((e) => pickU(PA.whole[e.sg > 0 ? 'pos' : e.sg < 0 ? 'neg' : 'mid'], k + 2).replace('{t}', e.t)),
         ...timed.map((e, j) => (timed.slice(0, j).some((q) => q.sg && e.sg && q.sg !== e.sg && q.r[0] <= e.r[1] && e.r[0] <= q.r[1]) ? (e.sg < 0 ? '同一段時間裡，{w}同時有要小心的事：{t}。' : '同一段時間裡，{w}也有好用的地方：{t}。') : pickU(PA.ev[j ? 'next' : 'first'][j && timed[j - 1].sg === e.sg && e.sg ? (e.sg > 0 ? 'sameP' : 'sameN') : rel(e)], k + 3 + j)).replace('{w}', e.w).replace('{t}', e.t))].map((x) => x.replace(/：這段時間/, '：'));
       if (!theme) out.push(PR.quiet[kind].replace('{a}', a));
       out.push(S.join(''));
     }
     if (theme) {
-      let p3 = pickU(PA.sign[tTone > 0 ? 'pos' : 'neg'], k + 5).replace('{s}', theme.card.sg).replace('發現你發現', '發現').replace('當你發現', '當') + theme.card.dd[v % theme.card.dd.length];
-      if (sup && sgn(sup) && sgn(sup) === -tTone) p3 += sup.card.dd[(page.seed + 1) % sup.card.dd.length];
+      const tw = roughW(theme.x, kind) || Y, swl = sup ? roughW(sup.x, kind) || Y : Y, here = (t, w) => t.replace(/這段時間/g, w);
+      let p3 = pickU(PA.sign[tTone > 0 ? 'pos' : 'neg'], k + 5).replace('{s}', theme.card.sg).replace('發現你發現', '發現').replace('當你發現', '當') + here(theme.card.dd[v % theme.card.dd.length], tw);
+      if (sup && sgn(sup) && sgn(sup) === -tTone) p3 += here(sup.card.dd[(page.seed + 1) % sup.card.dd.length], swl);
       out.push(p3);
     }
     return out.map(sp);
