@@ -330,10 +330,10 @@ async function makeBazi() {
   const DD = t.deep;
   const strip = (x) => x.replace(/\u0001.+?\u0001/g, '');
   /** 結論用的半句：有好壞時取「對你…，」後面那句；「受X影響，」去掉；有冒號取冒號後；否則取第一句最後一段 */
-  const gistB = (x, tone = 0) => gistB0(x, tone).replace(/^(今年|這個月|這十年)/, '').replace(/^被.{1,2}代表/, '');
+  const gistB = (x, tone = 0) => { const he = strip(x).match(/(三合|半合)(.)/); return gistB0(x, tone).replace(/^(今年|這個月|這十年)/, '').replace(/^被.{1,2}代表/, '').replace(/^這股力量/, he ? `${he[1]}${he[2]}的力量` : '這股力量'); };
   const gistB0 = (x, tone = 0) => {
     const y = strip(x).replace(/^[^。]{1,6}(沖|六合|刑|自刑|害|合)你的日[支主][^。]*。/, '');
-    const m = tone && y.match(/對你[^，。：]{0,6}[，：]([^，。；]+)/);
+    const m = tone && y.match(/對你[^，。：]{0,10}[，：]([^，。；]+)/);
     if (m) return m[1];
     if (/^受.{1,4}影響，/.test(y)) return y.replace(/^受.{1,4}影響，/, '').split(/[，。；]/)[0];
     const i = y.indexOf('：');
@@ -378,7 +378,7 @@ async function makeBazi() {
     for (const c of cats) {
       const items = c._t || [];
       delete c._t;
-      if (c.flat) continue;
+      if (c.flat) { c.paras = [...c.paras, `${DD.bgLabel}：${bgB(c.key)}`, ...(tally ? [`${dy ? DD.rhythmYLabel : DD.rhythmLabel}：${rhythmB(c.key, tally, !!dy)}`] : []), `${DD.todoLabel}：${DD.todo[c.key].mid}`]; continue; }
       const pos = items.filter((x) => x.tone > 0), neg = items.filter((x) => x.tone < 0);
       const ty = pos.length && neg.length ? 'both' : pos.length ? 'pos' : neg.length ? 'neg' : 'mid';
       const head = DD[(ty === "both" ? pos[0] && neg[0] && gistB(pos[0].x, 1) && gistB(neg[0].x, -1) : ty === "mid" || gistB((pos[0] || neg[0]).x, ty === "pos" ? 1 : -1)) ? "sum" : "sumNoG"][ty].replace('{w}', WHEN[kind]).replace('{a}', DD.area[c.key]).replace('{g}', pos[0] ? gistB(pos[0].x, 1) : neg[0] ? gistB(neg[0].x, -1) : '').replace('{n}', neg[0] ? gistB(neg[0].x, -1) : '');
@@ -387,13 +387,22 @@ async function makeBazi() {
       const dyl = dg && G2CAT[B.GROUP[dg]] === c.key ? DD.dyLine.replace('{gz}', dp.d.gz).replace('{half}', dp.half).replace('{god}', dg).replace('{j}', DD.jWord[B.judgeOf(chart, dg)].replace(/（.*）/, '')).replace('{a}', DD.area[c.key]).replace('{tw}', DD.dyTone[B.judgeOf(chart, dg)]) : '';
       // 結論已經寫了的半句，下面的段落不再講一次
       const gs = [pos[0] && gistB(pos[0].x, 1), neg[0] && gistB(neg[0].x, -1)].filter((g) => g && g.length >= 6 && head.includes(g));
-      const cut = (t) => gs.reduce((a, g) => a.replace(`，${g}。`, '。').replace(`${g}，`, '').replace(`。${g}。`, '。'), t);
+      const cut = (t) => gs.flatMap((g) => [g, g.replace(/^(三合|半合).的力量/, '這股力量')]).reduce((a, g) => a.replace(`，${g}。`, '。').replace(`${g}，`, '').replace(`。${g}。`, '。'), t);
       c.paras = c.paras.map((t) => (typeof t === 'string' ? cut(t) : t)).filter((t) => typeof t !== 'string' || t.replace(/^[^：]*：/, '').trim());
       c.paras = [head, `${DD.bgLabel}：${bgB(c.key)}`, ...(dyl ? [dyl] : []), ...c.paras, ...(tally ? [`${dy ? DD.rhythmYLabel : DD.rhythmLabel}：${rhythmB(c.key, tally, !!dy)}`] : []), `${DD.todoLabel}：${DD.todo[c.key][ty]}`];
     }
     return cats;
   };
 
+
+  /** 流月重點框加長：這個月哪一類最順、最費力（照月干支的十神），和太歲的沖合 */
+  const monthMore = (p) => {
+    const [x] = gzTally([p.raw]), tot = CATS.reduce((a, c) => a + x.v[c].v, 0), ys = yearScore(yearOf(p.raw));
+    const out = ys?.level ? [DD.mMain.replace('{yg}', p.raw.yearGz).replace('{yl}', ys.level.name).replace('{gz}', p.raw.gz).replace('{self}', DD.mSelf[tot > 0 ? 'pos' : tot < 0 ? 'neg' : 'mid'])] : [];
+    const mz = p.raw.gz[1], yz = p.raw.yearGz[1], r = B.zhiRel(mz, yz);
+    if (r === 'chong' || r === 'he') out.push(DD.mTai[r].replace('{mz}', mz).replace('{yz}', yz));
+    return out;
+  };
   /** 流年重點框加長：大運底色、格局、最該把握和留意的月份 */
   const yearMore = (y, ms) => {
     const dp = dayunPart(y), G = B.gejuFlowState(chart, B.GANS[(y + 56) % 10] + B.ZHIS[(y + 56) % 12]);
@@ -450,7 +459,7 @@ async function makeBazi() {
       if (r.kind === 'sanhe' || r.kind === 'banhe') {
         const j = B.judgeOf(chart, r.group === '比劫' ? '比肩' : ({ 食傷: '食神', 財: '正財', 官殺: '正官', 印: '正印' })[r.group]);
         bag.add(c, `${s.zhi}和你命盤的${r.ps.map((p) => p.zhi).join('、')}${r.kind === 'sanhe' ? '三合' : '半合'}${r.el}：${def(relKey(r))}${r.el}對你是${r.group}${tag(j)}，${t.heEffect[j].replace('{g}', r.group)}`, TJ(j));
-        if (r.ps.some((p) => p.key === 'day')) bag.add('感情', dayHe(s.zhi, r, j), TJ(j));
+        if (r.ps.some((p) => p.key === 'day') || chart.pillars[2]?.zhi === s.zhi) bag.add('感情', dayHe(s.zhi, r, j), TJ(j));
       }
     }
     // 工作、錢、人際的生活面：流年都寫；流月只寫這個月有動到的那一類
@@ -561,7 +570,7 @@ async function makeBazi() {
     detail(p) {
       const head = `${p.raw.yearGz}年・${md(p.start)} ${p.raw.jie} 起，到 ${md(p.end)} 前`;
       if (!p.s) return { title: p.title, sub: head, paras: [`流月干支 ${p.raw.gz}。設定生日後會顯示參考等級和解讀。`], items: [], events: [] };
-      return { title: p.title, sub: head, note: t.monthNote, level: p.s.level, score: p.s.score, ...summary(p.s, '流月', { yearGz: p.raw.yearGz, y: yearOf(p.raw) }), ...asRead(paras(p.s, '流月', { yearGz: p.raw.yearGz }), switchIn(p)), items: items(p.s), events: [] };
+      return { title: p.title, sub: head, note: t.monthNote, level: p.s.level, score: p.s.score, ...summary(p.s, '流月', { yearGz: p.raw.yearGz, y: yearOf(p.raw) }), summaryMore: monthMore(p), ...asRead(paras(p.s, '流月', { yearGz: p.raw.yearGz }), switchIn(p)), items: items(p.s), events: [] };
     },
     dayMarks(y, mo) {
       const marks = new Map();
@@ -625,7 +634,7 @@ async function makeBazi() {
         if (r.kind === 'sanhe' || r.kind === 'banhe') {
           const j = B.judgeOf(chart, r.group === '比劫' ? '比肩' : ({ 食傷: '食神', 財: '正財', 官殺: '正官', 印: '正印' })[r.group]);
           bag.add(c, `大運地支${d.zhi}和你命盤的${r.ps.map((p) => p.zhi).join('、')}${r.kind === 'sanhe' ? '三合' : '半合'}${r.el}：${def(relKey(r))}${r.el}對你是${r.group}${tg(j)}，${t.heEffect[j].replace('{g}', r.group)}`, TJ(j));
-          if (!yg && r.ps.some((p) => p.key === 'day')) bag.add('感情', dayHe(d.zhi, r, j), TJ(j));
+          if (!yg && (r.ps.some((p) => p.key === 'day') || chart.pillars[2]?.zhi === d.zhi)) bag.add('感情', dayHe(d.zhi, r, j), TJ(j));
         }
       }
       const kid = (x) => (yg ? x.replace('工作和方向上的事', '學業和方向上的事').replace('工作環境或方向', '學校環境或方向') : x);
