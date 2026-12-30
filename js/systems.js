@@ -352,7 +352,8 @@ async function makeBazi() {
     return fillB(DD.bg[c], { j1: jw('印'), j2: jw('食傷') });
   };
   /** 流年每個月：天干、地支本氣的十神歸到哪一類、對你好不好；感情另看沖合日支，健康看天干地支是否都是忌神 */
-  const monthTally = (y) => months(y).map((m) => {
+  const monthTally = (y) => gzTally(months(y));
+  const gzTally = (list) => list.map((m) => {
     const v = Object.fromEntries(CATS.map((c) => [c, { v: 0, why: [] }]));
     const sg = B.tenGod(chart.dm, m.gz[0]), bgd = B.tenGod(chart.dm, B.HIDE[m.gz[1]][0]);
     const j0 = B.judgeOf(chart, sg), j1 = B.zhiJudge(chart, m.gz[1]);
@@ -364,15 +365,16 @@ async function makeBazi() {
     if (j0 === 'unfav' && j1 === 'unfav') put('健康', -1, '天干地支都是忌神'); if (j0 === 'fav' && j1 === 'fav') put('健康', 1, '天干地支都是喜用');
     return { m, v };
   });
-  const rhythmB = (c, tally) => {
-    const lab = (x, sg) => DD.mLab.replace('{gz}', x.m.gz).replace('{d}', md(x.m.start)).replace('{why}', x.v[c].why.filter(([n]) => Math.sign(n) === sg).map(([, w]) => w).join('、'));
-    const P = tally.filter((x) => x.v[c].v >= 1).sort((a, z) => z.v[c].v - a.v[c].v).slice(0, 2).sort((a, z) => a.m.start - z.m.start);
-    const N = tally.filter((x) => x.v[c].v <= -1).sort((a, z) => a.v[c].v - z.v[c].v).slice(0, 2).sort((a, z) => a.m.start - z.m.start);
-    const T = P.length && N.length ? DD.rhythm : P.length ? DD.rhythmP : N.length ? DD.rhythmN : DD.rhythmFlat;
+  const rhythmB = (c, tally, yr = false) => {
+    const lab = (x, sg) => (yr ? DD.yLab.replace('{y}', x.m.y) : DD.mLab.replace('{d}', md(x.m.start))).replace('{gz}', x.m.gz).replace('{why}', x.v[c].why.filter(([n]) => Math.sign(n) === sg).map(([, w]) => w).join('、'));
+    const ord = (a, z) => (a.m.start ? a.m.start - z.m.start : a.m.y - z.m.y);
+    const P = tally.filter((x) => x.v[c].v >= 1).sort((a, z) => z.v[c].v - a.v[c].v).slice(0, 2).sort(ord);
+    const N = tally.filter((x) => x.v[c].v <= -1).sort((a, z) => a.v[c].v - z.v[c].v).slice(0, 2).sort(ord);
+    const T = yr ? (P.length && N.length ? DD.rhythmY : P.length ? DD.rhythmYP : N.length ? DD.rhythmYN : DD.rhythmYFlat) : P.length && N.length ? DD.rhythm : P.length ? DD.rhythmP : N.length ? DD.rhythmN : DD.rhythmFlat;
     return T.replace('{a}', DD.area[c]).replace('{p}', P.map((x) => lab(x, 1)).join('、')).replace('{n}', N.map((x) => lab(x, -1)).join('、'));
   };
-  const deepB = (cats, kind, y) => {
-    const tally = kind === '流年' && y ? monthTally(y) : null;
+  const deepB = (cats, kind, y, dy = null) => {
+    const tally = kind === '流年' && y ? monthTally(y) : dy ? gzTally(Array.from({ length: dy.endYear - dy.startYear + 1 }, (_, i) => { const yy = dy.startYear + i; return { y: yy, gz: B.GANS[(yy + 56) % 10] + B.ZHIS[(yy + 56) % 12] }; })) : null;
     for (const c of cats) {
       const items = c._t || [];
       delete c._t;
@@ -380,9 +382,27 @@ async function makeBazi() {
       const pos = items.filter((x) => x.tone > 0), neg = items.filter((x) => x.tone < 0);
       const ty = pos.length && neg.length ? 'both' : pos.length ? 'pos' : neg.length ? 'neg' : 'mid';
       const head = DD[(ty === "both" ? pos[0] && neg[0] && gistB(pos[0].x, 1) && gistB(neg[0].x, -1) : ty === "mid" || gistB((pos[0] || neg[0]).x, ty === "pos" ? 1 : -1)) ? "sum" : "sumNoG"][ty].replace('{w}', WHEN[kind]).replace('{a}', DD.area[c.key]).replace('{g}', pos[0] ? gistB(pos[0].x, 1) : neg[0] ? gistB(neg[0].x, -1) : '').replace('{n}', neg[0] ? gistB(neg[0].x, -1) : '');
-      c.paras = [head, `${DD.bgLabel}：${bgB(c.key)}`, ...c.paras, ...(tally ? [`${DD.rhythmLabel}：${rhythmB(c.key, tally)}`] : []), `${DD.todoLabel}：${DD.todo[c.key][ty]}`];
+      // 流年：這幾年的大運如果也落在這一類，寫一句底色
+      const dp = kind === '流年' && y ? dayunPart(y) : null, dg = dp ? (dp.front ? dp.d.stemGod : dp.d.branchGod) : null;
+      const dyl = dg && G2CAT[B.GROUP[dg]] === c.key ? DD.dyLine.replace('{gz}', dp.d.gz).replace('{half}', dp.half).replace('{god}', dg).replace('{j}', DD.jWord[B.judgeOf(chart, dg)].replace(/（.*）/, '')).replace('{a}', DD.area[c.key]).replace('{tw}', DD.dyTone[B.judgeOf(chart, dg)]) : '';
+      c.paras = [head, `${DD.bgLabel}：${bgB(c.key)}`, ...(dyl ? [dyl] : []), ...c.paras, ...(tally ? [`${dy ? DD.rhythmYLabel : DD.rhythmLabel}：${rhythmB(c.key, tally, !!dy)}`] : []), `${DD.todoLabel}：${DD.todo[c.key][ty]}`];
     }
     return cats;
+  };
+
+  /** 流年重點框加長：大運底色、格局、最該把握和留意的月份 */
+  const yearMore = (y, ms) => {
+    const dp = dayunPart(y), G = B.gejuFlowState(chart, B.GANS[(y + 56) % 10] + B.ZHIS[(y + 56) % 12]);
+    const gj = G && DD.gejuY[G.k] ? DD.gejuY[G.k] : '';
+    const main = dp ? DD.sumMain.replace('{dy}', dp.d.gz).replace('{half}', dp.half).replace('{lv}', dp.level.name).replace('{geju}', gj) : DD.sumNoDy.replace('{geju}', gj);
+    const tl = monthTally(y);
+    const topC = (i, sg) => CATS.map((c) => ({ c, v: tl[i].v[c].v * sg })).sort((a, z) => z.v - a.v)[0];
+    const lab = (x, sg) => { const tc = topC(x.i, sg); return `${x.p.raw.gz}月（${md(x.p.start)} 起${tc.v > 0 ? `，${DD.area[tc.c]}` : ''}）`; };
+    const arr = ms.map((p, i) => ({ p, i })).filter((x) => x.p.level);
+    const good = arr.filter((x) => x.p.level.dots >= 4).sort((a, z) => z.p.score - a.p.score).slice(0, 2).sort((a, z) => a.i - z.i);
+    const bad = arr.filter((x) => x.p.level.dots <= 2).sort((a, z) => a.p.score - z.p.score).slice(0, 2).sort((a, z) => a.i - z.i);
+    const key = good.length && bad.length ? DD.sumKey.replace('{p}', good.map((x) => lab(x, 1)).join('和')).replace('{n}', bad.map((x) => lab(x, -1)).join('和')) : good.length ? DD.sumKeyP.replace('{p}', good.map((x) => lab(x, 1)).join('和')) : bad.length ? DD.sumKeyN.replace('{n}', bad.map((x) => lab(x, -1)).join('和')) : '';
+    return [main, key].filter(Boolean);
   };
   /** 一組干支（流年或流月）的解讀：開頭的底色、六類、最後的補充。kind = '流年' | '流月' */
   function paras(s, kind, { yearGz, y } = {}) {
@@ -612,7 +632,7 @@ async function makeBazi() {
       if (!bag.has('感情')) bag.love(lf.s, lf.p, 90);
       const co = bag.out(C.by, (c) => (c === '感情' ? lf.t : flatOf('大運')(c)), { all: true });
       settle(co.cats);
-      deepB(co.cats, '大運');
+      deepB(co.cats, '大運', null, d);
       if (!(gender() === '男' || gender() === '女')) co.cats[0].by = C.byNoGender;
       if (yg) Object.assign(co.cats[0], { single: null, partner: null, by: C.youngBy });
       const years = [];
@@ -625,7 +645,10 @@ async function makeBazi() {
       const chongT = rel.length ? `${rel.some((r) => r.pos === 'day') ? '感情和自己的狀態' : '工作環境'}容易有變動。` : '';
       const summary = `${d.startYear}–${d.endYear} 年（虛歲 ${d.startAge}–${d.endAge}）：${t.dySum[`${side(hv.frontLevel)}-${side(hv.backLevel)}`]}${yg ? chongT.replace('感情和自己的狀態', '身體和情緒').replace('工作環境', '家裡和學校的環境') : chongT}${gText}`;
       const basis = [`${d.gz}大運：天干${d.stemGod}、地支${d.branchGod}`, rel.length ? `大運地支沖你的${rel.map((r) => ZPOS[r.pos]).join('和')}` : '', G ? gFill(t.gejuSum[G.k].basis) : ''].filter(Boolean).join('；');
-      return { title: `${d.gz}大運`, sub: `${d.startYear}–${d.endYear}・虛歲 ${d.startAge}–${d.endAge}`, summary, basis, paras, cats: co.cats, years };
+      const okY = years.filter((x) => x.level.dots >= 4).sort((a, z) => z.score - a.score).slice(0, 2).map((x) => x.y).sort(), badY = years.filter((x) => x.level.dots <= 2).sort((a, z) => a.score - z.score).slice(0, 2).map((x) => x.y).sort();
+      const ylab = (arr) => `${arr.join('、')} 年`;
+      const dMore = okY.length && badY.length ? DD.sumDec.replace('{p}', ylab(okY)).replace('{n}', ylab(badY)) : okY.length ? DD.sumDecP.replace('{p}', ylab(okY)) : badY.length ? DD.sumDecN.replace('{n}', ylab(badY)) : '';
+      return { title: `${d.gz}大運`, sub: `${d.startYear}–${d.endYear}・虛歲 ${d.startAge}–${d.endAge}`, summary, summaryMore: dMore ? [dMore.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2')] : [], basis, paras, cats: co.cats, years };
     },
     year(y) {
       const ms = months(y).map(wrap);
@@ -635,6 +658,7 @@ async function makeBazi() {
         title: `${y} ${yearGz}年`, sub: `${md(ms[0].start)} 立春起，到隔年 ${md(ms[11].end)} 前`,
         level: ys?.level, score: ys?.score,
         ...(ys ? summary(ys, '流年', { y, ms }) : { summary: null }),
+        summaryMore: ys ? yearMore(y, ms) : [],
         ...(ys ? asRead(paras(ys, '流年', { y }), [...(chart.dayun ? [] : [t.noDayun]), ...(switches.has(y) ? [switchLine(switches.get(y), switches.get(y).late ? '這個流年結束前，' : '今年 ')] : []), ...monthSpread(ms), taisuiLine(yearGz, ms)]) : { paras: [`流年 ${yearGz}。設定生日後會顯示參考等級。`] }),
         items: ys ? items(ys) : [], periods: ms, barLabel: (p) => String(p.start.getMonth() + 1),
       };

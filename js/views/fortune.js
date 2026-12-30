@@ -493,7 +493,7 @@ async function decadePage(root, id, k) {
       h('button', { class: 'arrow', 'aria-label': '下一步', disabled: k >= rows.length - 1 || null, onclick: () => k < rows.length - 1 && go(`/fortune/decade/${id}/${k + 1}`, { replace: true }) }, '›')),
     h('div', { class: 'panel stack', style: { gap: '10px' } },
       rows[k].current ? h('span', { class: 'badge', style: { alignSelf: 'flex-start' } }, '目前這一段') : null,
-      summaryBox(d.summary, d.basis),
+      summaryBox(d.summary, d.basis, d.summaryMore || []),
       ...(id === 'bazi' ? [h('div', { class: 'stack', style: { gap: '6px' } },
         h('div', { class: 'cat-head' }, h('span', { class: 'cat-name' }, '這十年的流年')),
         scoreBars(d.years.map((yr) => ({ ...yr, m: String(yr.y), n: yr.gz, nGray: true, cur: yr.y === yNow,
