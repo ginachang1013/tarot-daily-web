@@ -412,12 +412,41 @@ async function makeBazi() {
     const rx = [...rels].map((r) => DD.relWhy[r] + '。');
     return body + (more ? DD.rhythmMoreN[u] : DD.rhythmTail[u]) + [...expl, ...rx].join('');
   };
-  const deepB = (cats, kind, y, dy = null) => {
+  /** 具體做法：哪幾個月（哪幾年）推進、哪幾段放慢，這段時間的十神落在這一類該怎麼用 */
+  const todoB = (c, { kind, sets, gz, ty }) => {
+    const out = [];
+    let hadG = false;
+    if (sets) {
+      const { P, N } = sets[c], lb = (x) => (x.m.start ? DD.todoMLab.replace('{gz}', x.m.gz).replace('{d}', md(x.m.start)) : `${x.m.y} 年`), T = DD.todoT[c];
+      const ps = [P.length ? T.p.replace('{p}', P.map(lb).join('、')) : '', N.length ? T.n.replace('{n}', N.map(lb).join('、')) : ''].filter(Boolean);
+      if (ps.length) out.push(ps.join('；') + '。');
+    }
+    if (gz) {
+      const sg = B.tenGod(chart.dm, gz[0]), bgd = B.tenGod(chart.dm, B.HIDE[gz[1]][0]);
+      const grp = new Map();
+      for (const [at, god, j] of [['天干', sg, B.judgeOf(chart, sg)], ['地支', bgd, B.zhiJudge(chart, gz[1])]]) {
+        const gp = B.GROUP[god];
+        if (G2CAT[gp] !== c || j === 'mid') continue;
+        const k = gp + j; if (!grp.has(k)) grp.set(k, { gp, j, list: [] }); grp.get(k).list.push(`${at}${god}`);
+      }
+      if (grp.size) hadG = true;
+      for (const { gp, j, list } of grp.values()) out.push(DD.todoGrpLine.replace('{w}', WHEN[kind]).replace('{list}', [...new Set(list)].join('、')).replace('{j}', j === 'fav' ? '喜用' : '忌神').replace('{act}', DD.todoGrp[gp][j]));
+      const day = chart.pillars[2];
+      if (c === '感情' && day) { const r = B.zhiRel(gz[1], day.zhi); if (r) out.push(DD.todoRel[r].replace('{w}', WHEN[kind]).replace('{z}', gz[1]).replace('{d}', day.zhi)); }
+    }
+    if (!hadG) for (const gp of { 工作: ['官殺'], 財務: ['財'], 人際: ['比劫'], 自我: ['印', '食傷'] }[c] || []) {
+      const j = B.judgeOf(chart, { 比劫: '比肩', 食傷: '食神', 財: '正財', 官殺: '正官', 印: '正印' }[gp]);
+      if (j !== 'mid') { out.push(DD.todoNatLine.replace('{grp}', gp).replace('{j}', j === 'fav' ? '喜用' : '忌神').replace('{act}', DD.todoGrp[gp][j])); break; }
+    }
+    return out.length ? out.join('') : DD.todo[c][ty];
+  };
+  const deepB = (cats, kind, y, dy = null, pgz = null) => {
     const tally = kind === '流年' && y ? monthTally(y) : dy ? gzTally(Array.from({ length: dy.endYear - dy.startYear + 1 }, (_, i) => { const yy = dy.startYear + i; return { y: yy, gz: B.GANS[(yy + 56) % 10] + B.ZHIS[(yy + 56) % 12] }; })) : null;
+    const sets = tally ? rhythmSets(tally) : null, gz = pgz || (dy ? dy.gz : kind === '流年' && y ? B.GANS[(y + 56) % 10] + B.ZHIS[(y + 56) % 12] : null);
     for (const c of cats) {
       const items = c._t || [];
       delete c._t;
-      if (c.flat) { c.paras = [...c.paras, `${DD.bgLabel}：${bgB(c.key)}`, ...(tally ? [`${dy ? DD.rhythmYLabel : DD.rhythmLabel}：${rhythmB(c.key, tally, !!dy)}`] : []), `${DD.todoLabel}：${DD.todo[c.key].mid}`]; continue; }
+      if (c.flat) { c.paras = [...c.paras, `${DD.bgLabel}：${bgB(c.key)}`, ...(tally ? [`${dy ? DD.rhythmYLabel : DD.rhythmLabel}：${rhythmB(c.key, tally, !!dy, sets)}`] : []), `${DD.todoLabel}：${todoB(c.key, { kind, sets, gz, ty: 'mid' })}`]; continue; }
       const pos = items.filter((x) => x.tone > 0), neg = items.filter((x) => x.tone < 0);
       const ty = pos.length && neg.length ? 'both' : pos.length ? 'pos' : neg.length ? 'neg' : 'mid';
       const head = DD[(ty === "both" ? pos[0] && neg[0] && gistB(pos[0].x, 1) && gistB(neg[0].x, -1) : ty === "mid" || gistB((pos[0] || neg[0]).x, ty === "pos" ? 1 : -1)) ? "sum" : "sumNoG"][ty].replace('{w}', WHEN[kind]).replace('{a}', DD.area[c.key]).replace('{g}', pos[0] ? gistB(pos[0].x, 1) : neg[0] ? gistB(neg[0].x, -1) : '').replace('{n}', neg[0] ? gistB(neg[0].x, -1) : '');
@@ -429,7 +458,7 @@ async function makeBazi() {
       const cut = (t) => gs.flatMap((g) => [g, g.replace(/^(三合|半合).的力量/, '這股力量')]).reduce((a, g) => a.replace(`，${g}。`, '。').replace(`${g}，`, '').replace(`。${g}。`, '。'), t);
       c.paras = c.paras.map((t) => (typeof t === 'string' ? cut(t) : t)).filter((t) => typeof t !== 'string' || t.replace(/^[^：]*：/, '').trim());
       const th = c.key === '健康' ? tiaoLine(kind === '流年' && y ? B.GANS[(y + 56) % 10] + B.ZHIS[(y + 56) % 12] : dy ? dy.gz : null, WHEN[kind]) : '';
-      c.paras = [head, `${DD.bgLabel}：${bgB(c.key)}`, ...(dyl ? [dyl] : []), ...(th ? [th] : []), ...c.paras, ...(tally ? [`${dy ? DD.rhythmYLabel : DD.rhythmLabel}：${rhythmB(c.key, tally, !!dy)}`] : []), `${DD.todoLabel}：${DD.todo[c.key][ty]}`];
+      c.paras = [head, `${DD.bgLabel}：${bgB(c.key)}`, ...(dyl ? [dyl] : []), ...(th ? [th] : []), ...c.paras, ...(tally ? [`${dy ? DD.rhythmYLabel : DD.rhythmLabel}：${rhythmB(c.key, tally, !!dy, sets)}`] : []), `${DD.todoLabel}：${todoB(c.key, { kind, sets, gz, ty })}`];
     }
     return cats;
   };
@@ -525,7 +554,7 @@ async function makeBazi() {
     if (!bag.has('感情')) bag.love(lf.s, lf.p, 90);
     const o = bag.out(C.by, (c) => (c === '感情' ? lf.t : flatOf(kind)(c)), { all: kind !== '流月', monthFlat: C.monthFlat });
     settle(o.cats);
-    deepB(o.cats, kind, y);
+    deepB(o.cats, kind, y, null, s.gz);
     if (!(gender() === '男' || gender() === '女')) o.cats[0].by = C.byNoGender;
     return { base, tail, ...o };
   }
@@ -1431,7 +1460,7 @@ async function makeZiwei() {
     const m = months(ly).find((x) => d >= x.start && d < x.end);
     return m ? wrap(m) : null;
   };
-  const chongLine = (x) => { const o = Z.opposite(x.idx); return t.chong.replace('{a}', bare(x.idx)).replace('{b}', bare(o)).replace('{area}的事', pname(o) === '命宮' ? '你自己的狀態和方向' : `${area(pname(o))}的事`); };
+  const chongLine = (x) => { const o = Z.opposite(x.idx); return t.deep.chongFmt.replace('{a}', bare(x.idx)).replace('{b}', bare(o)).replace('{what}', t.deep.chongWhat[pname(o)].replace('{src}', pname(x.idx) === '子女' ? '感情和兩人的共同計畫' : area(pname(x.idx)))); };
   const fillC = (s, idx) => s.replace('{p}', bare(idx)).replace('{area}', area(pname(idx)));
   const starsLine = (idx) => {
     const ms = Z.majorsOf(chart.palaces[idx]);
@@ -1513,7 +1542,7 @@ async function makeZiwei() {
   /** 紫微六類加長：結論在前、本命背景一句、三方四正、每個月（每一年）的節奏、具體做法 */
   const CAT_PALS = { 感情: ['夫妻', '子女'], 工作: ['官祿', '父母'], 財務: ['財帛', '田宅'], 人際: ['交友', '兄弟'], 健康: ['疾厄'], 自我: ['命宮', '遷移', '福德'] };
   const inCat = (c, idx) => catOf(idx) === c;
-  const gistZ = (x) => { const y = x.replace(/^[^：]*：/, ''); const g = (x.includes('：') ? y.split(/[，。；]/)[0] : y.split('。')[0].split('，').pop()); return g.replace(/^(今年|這十年|這個月)/, ''); };
+  const gistZ = (x) => { const y = x.replace(/^[^：]*：/, ''); const segs = y.split('。')[0].split('，'), keep = segs.filter((z) => !(/化[祿權科忌]|落在/.test(z) || (/宮/.test(z) && /化|落/.test(z)))); const g = (x.includes('：') ? y.split(/[，。；]/)[0] : (keep.length ? keep.join('，') : segs.pop())); return g.replace(/^(今年|這十年|這個月)/, ''); };
   const bgZ = (c) => {
     const nm = D.pal[c], i = nIdx(nm.replace(/宮$/, '') === '命' ? '命宮' : nm.replace(/宮$/, '')), p = chart.palaces[i >= 0 ? i : nIdx(nm)];
     const ms = Z.majorsOf(p), list = (arr) => andJoin(arr.map((x) => `${x.name}${x.bright ? `（${x.bright}）` : ''}`));
@@ -1533,9 +1562,32 @@ async function makeZiwei() {
     return `${D.sfLabel}：${first ? D.sfExpl : ''}${D.sf.replace('{layer}', layer).replace('{pal}', nm === '命' ? '命宮' : `${nm}宮`).replace('{at}', bare(Yk)).replace('{list}', others).replace('{parts}', parts.length ? D.sfParts.replace('{list}', parts.join('，')) : '').replace('{v}', D.sfV[v >= 2 ? 'good' : v <= -2 ? 'hard' : 'even'])}`;
   };
   /** units：[{ lab: (hua) => 標籤, hs }]；回傳每一類的順、留意清單 */
+  const hitInZ = (c, u, k) => { const x = g(u.hs, k); return x && (inCat(c, x.idx) || (k === '忌' && c === '健康' && pname(Z.opposite(x.idx)) === '福德')) ? x : null; };
+  const setsZ = (c, units) => ({ P: units.filter((u) => hitInZ(c, u, '祿') && !hitInZ(c, u, '忌')), N: units.filter((u) => hitInZ(c, u, '忌') && !hitInZ(c, u, '祿')), M: units.filter((u) => hitInZ(c, u, '祿') && hitInZ(c, u, '忌')) });
+  /** 具體做法：哪幾段推進、哪幾段放慢，這一層落進這一類的四化該怎麼用，這一類的宮裡主星怎麼做 */
+  const MAIN_PAL = { 感情: '夫妻', 工作: '官祿', 財務: '財帛', 人際: '交友', 健康: '疾厄', 自我: '命' };
+  const todoZ = (c, { layer, base, hs, units, ty, used = new Set() }) => {
+    const out = [];
+    if (units) {
+      const { P, N } = setsZ(c, units), nm = (arr) => arr.slice(0, 4).map((u) => u.name).join('、'), T = D.todoT[c];
+      const ps = [P.length ? T.p.replace('{p}', nm(P)) : '', N.length ? T.n.replace('{n}', nm(N)) : ''].filter(Boolean);
+      if (ps.length) out.push(ps.join('；') + '。');
+    }
+    const PRI = { 忌: 0, 祿: 1, 權: 2, 科: 3 };
+    for (const x of hs.filter((y) => inCat(c, y.idx)).sort((a, b) => PRI[a.hua] - PRI[b.hua]).slice(0, 2)) out.push(D.todoHuaLine.replace('{star}', x.star).replace('{hua}', x.hua).replace('{pal}', pn(pname(x.idx))).replace('{act}', D.todoHua[x.hua][pname(x.idx)]));
+    const ji = g(hs, '忌'), o = Z.opposite(ji.idx);
+    if (inCat(c, o) && !inCat(c, ji.idx)) out.push(D.todoChongLine.replace('{layer}', layer).replace('{pal}', pn(pname(o))).replace('{act}', D.todoHua['忌'][pname(o)]));
+    if (c !== '健康') {
+      const nm = MAIN_PAL[c], Yk = nm === '命' ? base : flowOf(base, nm), own = Z.majorsOf(chart.palaces[Yk]), SD = c === '感情' ? D.starLove : D.starDo;
+      const ms = (own.length ? own : Z.majorsOf(chart.palaces[Z.opposite(Yk)])).slice(0, 2).filter((x) => !used.has(SD[x.name]));
+      for (const x of ms) used.add(SD[x.name]);
+      if (ms.length) out.push((own.length ? D.todoStarLine : D.todoStarEmpty).replace('{layer}', layer).replace('{pal}', nm === '命' ? '命宮' : `${nm}宮`).replace('{stars}', andJoin(ms.map((x) => x.name))).replace('{act}', ms.map((x) => SD[x.name]).join('；')));
+    }
+    return out.length ? out.join('') : D.todo[c][ty];
+  };
   const rhythmZ = (c, units, yr) => {
-    const hitIn = (u, k) => { const x = g(u.hs, k); return x && (inCat(c, x.idx) || (k === '忌' && c === '健康' && pname(Z.opposite(x.idx)) === '福德')) ? x : null; };
-    const P = units.filter((u) => hitIn(u, '祿') && !hitIn(u, '忌')), N = units.filter((u) => hitIn(u, '忌') && !hitIn(u, '祿')), M = units.filter((u) => hitIn(u, '祿') && hitIn(u, '忌'));
+    const hitIn = (u, k) => hitInZ(c, u, k);
+    const { P, N, M } = setsZ(c, units);
     const L = (arr, k) => arr.slice(0, 4).map((u) => { const x = hitIn(u, k); return u.lab(x, k, !inCat(c, x.idx)); }).join('、');
     const T = yr ? [D.rhythmY, D.rhythmYP, D.rhythmYN, D.rhythmYFlat] : [D.rhythm, D.rhythmP, D.rhythmN, D.rhythmFlat];
     const r = P.length && N.length ? T[0] : P.length ? T[1] : N.length ? T[2] : M.length ? '' : T[3];
@@ -1544,19 +1596,21 @@ async function makeZiwei() {
   };
   function deepZ(cats, { layer, when, base, hs, units = null, yr = false }) {
     let first = true, firstR = true;
+    const used = new Set();
     for (const c of cats) {
       const items = c._t || []; delete c._t;
       const pos = items.filter((x) => x.tone > 0), neg = items.filter((x) => x.tone < 0);
       const ty = pos.length && neg.length ? 'both' : pos.length ? 'pos' : neg.length ? 'neg' : 'mid';
       const duty = ty === 'mid' ? items.find((x) => /化權/.test(x.x) && x.x.includes('：')) : null;
-      const head = D.sum[duty ? 'duty' : ty === 'mid' && units ? 'midU' : ty].replace('{w}', when).replace('{a}', AREA_Z[c.key]).replace('{g}', pos[0] ? gistZ(pos[0].x) : duty ? gistZ(duty.x) : '').replace('{n}', neg[0] ? gistZ(neg[0].x) : '');
+      const dropA = (x) => (ty === 'both' ? x : x.replace(new RegExp(`^(${c.key}|${AREA_Z[c.key]})(上|方面)?(?=容易|會|比較|有)`), ''));
+      const head = D.sum[duty ? 'duty' : ty === 'mid' && units ? 'midU' : ty].replace('{w}', when).replace('{a}', AREA_Z[c.key]).replace('{g}', pos[0] ? dropA(gistZ(pos[0].x)) : duty ? dropA(gistZ(duty.x)) : '').replace('{n}', neg[0] ? dropA(gistZ(neg[0].x)) : '');
       const gs = [pos[0] && gistZ(pos[0].x), neg[0] && gistZ(neg[0].x), duty && gistZ(duty.x)].filter((x) => x && x.length >= 4);
       const cut = (tx) => gs.reduce((a, gg) => a.replace(`：${when}${gg}，`, '：').replace(`：${gg}，`, '：').replace(`，${gg}。`, '。'), tx);
       const body = (c.flat ? [] : c.paras.map((x) => (typeof x === 'string' ? cut(x) : x)));
       const sf = layer === '大限' && c.key === '自我' ? '' : sfZ(c.key, layer, base, hs, first);
       if (sf) first = false;
       const rh = units ? rhythmZ(c.key, units, yr) : '';
-      c.paras = [head, `${D.bgLabel}：${bgZ(c.key)}`, ...body, ...(sf ? [sf] : []), ...(rh ? [`${yr ? D.rhythmYLabel : D.rhythmLabel}：${rh}${firstR ? D.rhythmExpl : ''}`] : []), `${D.todoLabel}：${D.todo[c.key][ty]}`];
+      c.paras = [head, `${D.bgLabel}：${bgZ(c.key)}`, ...body, ...(sf ? [sf] : []), ...(rh ? [`${yr ? D.rhythmYLabel : D.rhythmLabel}：${rh}${firstR ? D.rhythmExpl : ''}`] : []), `${D.todoLabel}：${todoZ(c.key, { layer, base, hs, units, ty, used })}`];
       if (rh) firstR = false;
       c.flat = false;
     }

@@ -1,4 +1,5 @@
 // 文字和一致性：每一頁都不能有缺字、重複、不該預測的事；重點、內文、分數、長條要同方向
+import fs from 'node:fs';
 import { sys, rng, randBirth, El_, check, done, B } from './env.mjs';
 const F = await import('../../js/views/fortune.js');
 const P = await import('../../js/systems.js');
@@ -68,7 +69,18 @@ const monthsIn = (x) => {
   for (const m of t.matchAll(/(正|十一|十二|十|二|三|四|五|六|七|八|九)月(?=（|化|、|和|比較|要)/g)) out.push('農' + m[1]);
   return out;
 };
+/** 紫微、八字的具體做法：節奏列了月份（年份）時，做法要寫出那幾段，不能只有一句通用的話 */
+const GENERIC = new Set([...['bazi', 'ziwei'].flatMap((k) => Object.values(JSON.parse(fs.readFileSync(new URL(`../../data/${k}-texts.json`, import.meta.url))).deep.todo).flatMap((o) => Object.values(o)))]);
+function todoCheck(where, o) {
+  for (const c of o.cats || []) {
+    const ps = (c.paras || []).filter((x) => typeof x === 'string');
+    const td = ps.find((x) => x.startsWith('具體做法：')), rh = ps.find((x) => /^每(個月|一年)的節奏：/.test(x));
+    if (!td) continue;
+    if (GENERIC.has(td.slice(5)) && rh && /比較順|費力|要多留意/.test(rh)) add('具體做法太籠統', `${where} ${c.key}：${td.slice(0, 40)}`);
+  }
+}
 function toneCheck(where, o) {
+  todoCheck(where, o);
   for (const c of o.cats || []) {
     const txt = (c.paras || []).filter((x) => typeof x === 'string').join('。').replace(/（[^）]*）/g, '');
     const seen = { 1: new Map(), [-1]: new Map() }, ok = new Set();
@@ -82,7 +94,7 @@ function toneCheck(where, o) {
         if (p || n) { pend.forEach((m) => seen[p ? 1 : -1].set(m, sen.slice(0, 70))); pend = []; }
       }
     }
-    for (const [m, a] of seen[1]) if (seen[-1].has(m) && !ok.has(m)) add('同月寫成順又寫成費力', `${where} ${c.key} ${m}【順】${a}【費力】${seen[-1].get(m)}`);
+    for (const [m, a] of seen[1]) if (seen[-1].has(m) && !ok.has(m)) add('同月寫成順又寫成費力', '具體做法太籠統', `${where} ${c.key} ${m}【順】${a}【費力】${seen[-1].get(m)}`);
   }
   // 八字流年重點框標的類別，那一類的內文也要同方向寫到那個月
   const AREA = { 感情: '感情', 工作: '工作', 錢的事: '財務', 人際: '人際', 作息和體力: '健康', 自己的狀態: '自我' };
@@ -161,6 +173,6 @@ for (let i = 0; i < N; i++) {
     for (const x of s.rules) if (HOLE.test(x)) add('缺字或標點', x.slice(0, 50));
   }
 }
-for (const k of ['缺字或標點', '不該預測', '同頁重複', '本命和流年十年重複', '同月寫成順又寫成費力', '重點框和內文月份不一致', '重點夾術語', '重點缺依據', '流年漏寫相位', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '換運日期', '頁面沒有內容', '別的年份寫今年', '星座六類舊寫法', '星座六類缺結論或依據', '星座結論的時間不在依據裡', '宮位重複寫精確日期', '星座結論句型都一樣', '星座結論和分數相反', '單身有伴和結論相反'])
+for (const k of ['缺字或標點', '不該預測', '同頁重複', '本命和流年十年重複', '同月寫成順又寫成費力', '具體做法太籠統', '重點框和內文月份不一致', '重點夾術語', '重點缺依據', '流年漏寫相位', '明細加起來不等於分數', '整年容許度', '等級和格局的句子沒接上', '等級和重點對不上', '大運重點和內文相反', '大運重點和長條相反', '配偶星漏看藏干', '大運頁和流年頁等級不同', '換運日期', '頁面沒有內容', '別的年份寫今年', '星座六類舊寫法', '星座六類缺結論或依據', '星座結論的時間不在依據裡', '宮位重複寫精確日期', '星座結論句型都一樣', '星座結論和分數相反', '單身有伴和結論相反'])
   check(`${k}（第 ${seed} 組，${pages} 頁）`, !issues[k], issues[k] ? `${issues[k].length} 個，例如 ${[...new Set(issues[k])].slice(0, Number(process.env.SHOW || 4)).join('；')}` : '');
 done();
