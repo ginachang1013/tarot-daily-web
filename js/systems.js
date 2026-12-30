@@ -812,7 +812,7 @@ async function makeAstro() {
   const natureKey = (h) => (h.aspect === '合' ? 'conj' : h.nature);
   const h0 = (h) => ({ 合: 0, 對沖: 0, 四分: 1, 三分: 1, 六合: 2 })[h.aspect];
   const hitKey = (h) => `${h.body}|${h.point}|${h.aspect}`;
-  const hitSentence = (h) => t.transit[h.body]?.[h.point]?.[natureKey(h)] || t.planets[h.body][h.nature];
+  const hitSentence = (h) => SC.fast?.[h.body]?.[h.point]?.[natureKey(h)] || t.transit[h.body]?.[h.point]?.[natureKey(h)] || t.planets[h.body][h.nature];
   const hitLabel = (h) => `${h.slow ? '' : md(h.date) + ' '}${S.ZH[h.body]}${h.aspect}本命${S.ZH[h.point]}`;
   const withBase = (s) => [...s.items.map((h) => ({ label: hitLabel(h), pts: h.pts })), { label: '個人平均校正', pts: -s.base }];
   // 快行星：補上它當時走在你的第幾宮，同一組相位每次出現的背景才不一樣
@@ -1106,63 +1106,85 @@ async function makeAstro() {
     if (x.flowE) return SC.ecl[x.flowE.h];
     return null;
   };
+  const bodyOfX = (x) => x.house?.hb || x.hb || x.body;
+  const clsOfCard = (f) => (f.card.kind === 'asp' ? clsOf(f.x) : (f.card.tone || 0) > 0 ? 'soft' : 'hard');
+  const tmOf = (c, f) => SC.tmc?.[c]?.[`${bodyOfX(f.x)}|${clsOfCard(f)}`] || f.card.th;
+  const sgn = (f) => Math.sign(f.card?.tone || f.x.tone || f.x.face || 0);
+  const PA = {
+    open: { year: ['{Y}{a}的課題是{tm}。', '{Y}在{a}上，最重要的功課是{tm}。', '說到{a}，{Y}要做的是{tm}。', '{a}方面，{Y}的重點是{tm}。'],
+      decade: ['這十年{a}的課題是{tm}。', '這十年在{a}上，最重要的功課是{tm}。', '說到{a}，這十年要做的是{tm}。', '{a}方面，這十年的重點是{tm}。'] },
+    at: ['這在{w}最明顯：', '{w}最容易感覺到：', '最明顯的是{w}，'],
+    whole: { pos: ['另一方面，{t}。', '也有好的部分：{t}。'], neg: ['同時也要留意，{t}。', '要小心的是，{t}。'] },
+    openH: { year: ['{Y}{a}的重點是：{th}。', '{Y}在{a}上，{th}。', '{a}方面，{Y}{th}。'], decade: ['這十年{a}的重點是：{th}。', '這十年在{a}上，{th}。', '{a}方面，這十年{th}。'] },
+    ev: {
+      first: { up: ['{w}會比較好過：{t}。', '{w}是比較順的時候：{t}。'], down: ['{w}要多留意：{t}。', '{w}比較吃力：{t}。'], sameN: ['{w}也要多留意：{t}。', '另外，{w}{t}。'], sameP: ['{w}也很好用：{t}。', '另外，{w}{t}。'], mid: ['{w}{t}。', '另外，{w}{t}。'] },
+      next: { up: ['到了{w}，情況會好一點：{t}。', '{w}則比較順：{t}。', '{w}會更好過一些：{t}。'], down: ['到了{w}，要多留意：{t}。', '{w}則要放慢：{t}。'], sameN: ['{w}也要小心：{t}。', '到了{w}，{t}。'], sameP: ['{w}也很好用：{t}。', '到了{w}，{t}。'], mid: ['到了{w}，{t}。', '{w}則是{t}。'] },
+    },
+    sign: { neg: ['最早的訊號通常是{s}。', '可以留意一個徵兆：{s}。', '如果發現{s}，就是該調整的時候。'], pos: ['像是{s}，就是可以往前推的時候。', '看到{s}，就可以放手去做。', '當{s}，代表時機到了。'] },
+    upDo: ['比較順的那段時間，{d}', '順的時候，{d}'],
+  };
   const proseA = (c, its, kind, page) => {
     const k = page.i++, v = (page.seed + k) % 2, pick = (arr, n = k) => arr[(page.seed + n) % arr.length];
     const pickU = (arr, n = k) => { for (let i = 0; i < arr.length; i++) { const x = arr[(page.seed + n + i) % arr.length]; if (!page.tpl.has(x)) { page.tpl.add(x); return x; } } return pick(arr, n); };
-    const a = { 財務: '錢', 自我: '自己' }[c] || AC.area[c], W = W0[kind];
+    const a = { 財務: '錢', 自我: '自己' }[c] || AC.area[c], Y = W0[kind];
     const facts = its.map((x) => ({ x, card: cardOf(x) })).sort((p, q) => q.x.w - p.x.w);
     const cards = facts.filter((f) => f.card);
-    const main = cards[0];
     const out = [];
-    let used = new Set();
-    if (main) {
-      used.add(main.x);
-      const w = roughW(main.x, kind), lk = main.card.lk[v % main.card.lk.length];
-      let p1 = pickU(PR.open[kind]).replace('{a}', a).replace('{th}', main.card.th.replace(new RegExp(`^${a}上的?，?`), '')) + (w ? pickU(PR.at, k + 1).replace('{w}', w) : '') + lk;
-      const bodyOf = (x) => x.house?.hb || x.hb || x.body;
-      const sec = cards.find((f) => f !== main && f.card.th !== main.card.th && !(narrow(f.x, kind) && f.card.kind === 'asp') && !(bodyOf(f.x) && bodyOf(f.x) === bodyOf(main.x) && Math.sign(f.card.tone || 0) === Math.sign(main.card.tone || 0)));
-      let p2 = '', tone = main.card.tone || 0;
-      if (sec) {
-        used.add(sec.x);
-        const w2 = roughW(sec.x, kind), t2 = sec.card.tone || 0;
-        const J0 = t2 && tone && t2 !== tone ? (tone < 0 ? PR.up : PR.down.filter((x) => !/但/.test(sec.card.th) || !x.startsWith('但'))) : PR.same;
-        const J = J0.filter((x) => !page.tpl.has(x)).length ? J0.filter((x) => !page.tpl.has(x)) : J0;
-        page.tpl.add(pick(J, k + 2));
-        const lk2 = (sec.card.lk[(v + 1) % sec.card.lk.length] || '').split('。')[0] + '。';
-        p1 += pick(J, k + 2).replace('{w}', w2).replace('{th}', sec.card.th).replace('{lk}', lk2);
-      }
-      const sg = (tone > 0 ? PR.sign.pos : PR.sign.neg);
-      p2 = pickU(sg, k + 3).replace('{s}', main.card.sg).replace('發現你發現', '發現').replace('當你發現', '當') + main.card.dd[v % main.card.dd.length];
-      if (sec && (sec.card.tone || 0) < 0 && tone >= 0) p2 += sec.card.dd[0];
-      out.push(p1, p2);
+    const sp = (x) => x.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2').replace(/(\d)([\p{Script=Han}])/gu, (m, p1, p2) => (p2 === '年' || p2 === '月' || p2 === '日' ? m : `${p1} ${p2}`)).replace(/  +/g, ' ');
+    // 主線：分量夠的難題優先（課題），否則取最重的
+    const top = cards[0], negTop = cards.find((f) => sgn(f) < 0);
+    const theme = negTop && top && negTop.x.w >= 0.5 * top.x.w ? negTop : top;
+    const used = new Set();
+    let tTone = 0;
+    if (theme) {
+      used.add(theme.x); tTone = sgn(theme);
+      const w = roughW(theme.x, kind);
+      out.push((theme.card.kind === 'house' ? pickU(PA.openH[kind]).replace('{th}', theme.card.th.replace(new RegExp(`^${a}上的?，?`), '')) : pickU(PA.open[kind]).replace('{tm}', tmOf(c, theme))).replace('{Y}', Y).replace('{a}', a) + (w ? pickU(PA.at, k + 1).replace('{w}', w) : '') + theme.card.lk[v % theme.card.lk.length] + (theme.card.lk.length > 1 && !w ? theme.card.lk[1 - v] : ''));
     }
-    // 轉折：時間短、分量重的幾段
-    const usedW = [...used].map((x) => `${roughW(x, kind)}|${Math.sign(cardOf(x)?.tone || x.tone || 0)}`);
-    const turns0 = facts.filter((f) => !used.has(f.x) && narrow(f.x, kind) && turnOf(f.x, c, f.card) && !usedW.includes(`${roughW(f.x, kind)}|${Math.sign(f.card?.tone || f.x.tone || 0)}`)).slice(0, 3).sort((p, q) => p.x.r[0] - q.x.r[0] || (p.x.r[1] - q.x.r[1]) || (p.x.d || 0) - (q.x.d || 0));
-    const turns = [];
-    for (const f of turns0) { const t1 = turnOf(f.x, c, f.card).replace(/。$/, '').replace(/^這段時間/, ''), o = turns.find((y) => y.t === t1), w1 = roughW(f.x, kind), sg1 = Math.sign(f.card?.tone || f.x.tone || f.x.face || 0), o2 = turns.find((y) => y.w.length === 1 && y.w[0] === w1); if (o) o.w.push(w1); else if (o2 && o2.sg === sg1) continue; else if (o2) o2.t += `，同時${t1.replace(/^這幾天/, '').replace(o2.t.includes('先緩一緩') ? '先緩一緩' : '\u0000', '也晚點再做')}`; else turns.push({ t: t1, w: [w1], sg: sg1 }); }
-    if (turns.length) {
-      const ts = turns.map((f, j) => pickU(j ? PR.turn2 : PR.turn1, k + j).replace('{w}', [...new Set(f.w)].join('和')).replace('{t}', f.t));
-      if (!main) out.push(PR.quiet[kind].replace('{a}', a));
-      out.push(ts.join(''));
+    // 其他時間點：依時間排，寫成同一個故事
+    const bodyT = theme && bodyOfX(theme.x);
+    const sup = cards.find((f) => !used.has(f.x) && f.card.th !== theme?.card.th && !(narrow(f.x, kind) && f.card.kind === 'asp') && !(bodyOfX(f.x) === bodyT && sgn(f) === tTone));
+    const evs = [];
+    if (sup) { used.add(sup.x); evs.push({ f: sup, w: roughW(sup.x, kind), t: sup.card.lk[0].includes(sup.card.th.slice(0, 4)) ? sup.card.lk[0].replace(/。$/, '') : `${sup.card.th}，${sup.card.lk[0].replace(/。$/, '')}`, r: sup.x.r || [0, 0], sg: sgn(sup) }); }
+    for (const f of facts) {
+      if (evs.length >= 3 || used.has(f.x) || !narrow(f.x, kind)) continue;
+      const t1 = turnOf(f.x, c, f.card); if (!t1) continue;
+      const w = roughW(f.x, kind), sg = f.x.flowR || f.x.vr ? -1 : sgn(f), t = t1.replace(/。$/, '').replace(/^這段時間/, '');
+      if (evs.some((e) => e.t === t || (e.w === w && e.sg === sg))) continue;
+      used.add(f.x); evs.push({ f, w, t, r: f.x.r || [0, 0], sg });
     }
-    return out.map((x) => x.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2').replace(/(\d)([\p{Script=Han}])/gu, (m, p1, p2) => (p2 === '年' || p2 === '月' || p2 === '日' ? m : `${p1} ${p2}`)).replace(/  +/g, ' '));
+    if (evs.length) {
+      const wholeE = evs.filter((e) => !e.w), timed = evs.filter((e) => e.w).sort((p, q) => p.r[0] - q.r[0] || p.r[1] - q.r[1]);
+      const rel = (e) => (!e.sg ? 'mid' : tTone && e.sg !== tTone ? (e.sg > 0 ? 'up' : 'down') : !tTone ? (e.sg > 0 ? 'up' : 'down') : e.sg > 0 ? 'sameP' : 'sameN');
+      const S = [...wholeE.map((e) => pickU(PA.whole[e.sg > 0 ? 'pos' : 'neg'], k + 2).replace('{t}', e.t)),
+        ...timed.map((e, j) => (timed.slice(0, j).some((q) => q.sg && e.sg && q.sg !== e.sg && q.r[0] <= e.r[1] && e.r[0] <= q.r[1]) ? (e.sg < 0 ? '同一段時間裡，{w}同時有要小心的事：{t}。' : '同一段時間裡，{w}也有好用的地方：{t}。') : pickU(PA.ev[j ? 'next' : 'first'][j && timed[j - 1].sg === e.sg && e.sg ? (e.sg > 0 ? 'sameP' : 'sameN') : rel(e)], k + 3 + j)).replace('{w}', e.w).replace('{t}', e.t))].map((x) => x.replace(/：這段時間/, '：'));
+      if (!theme) out.push(PR.quiet[kind].replace('{a}', a));
+      out.push(S.join(''));
+    }
+    if (theme) {
+      let p3 = pickU(PA.sign[tTone > 0 ? 'pos' : 'neg'], k + 5).replace('{s}', theme.card.sg).replace('發現你發現', '發現').replace('當你發現', '當') + theme.card.dd[v % theme.card.dd.length];
+      if (sup && sgn(sup) && sgn(sup) === -tTone) p3 += sup.card.dd[(page.seed + 1) % sup.card.dd.length];
+      out.push(p3);
+    }
+    return out.map(sp);
   };
   /** 重點框：整體的課題、最吃力和最順的地方，轉折的月份（年份）寫原因 */
   const boxFacts = (bag) => CATS.flatMap((c) => bag.m[c].items.map((x) => ({ c, x, card: cardOf(x) }))).filter((f) => f.card).sort((p, q) => q.x.w - p.x.w);
-  const boxLead = (facts, lv, W) => {
-    const neg = facts.find((f) => f.card.tone < 0), pos = facts.find((f) => f.card.tone > 0 && (!neg || f.c !== neg.c));
+  const boxLead = (facts, lv, W, seen = '') => {
+    const fresh = (arr) => arr.find((x) => !seen.includes(x.replace(/。$/, ''))) || '';
+    const neg = facts.find((f) => f.card.tone < 0), pos = facts.find((f) => f.card.tone > 0);
+    const theme = lv.dots <= 2 ? neg || pos : lv.dots >= 4 ? pos || neg : neg && facts[0] && neg.x.w >= 0.5 * facts[0].x.w ? neg : facts[0];
     const ar = (f) => ({ 財務: '錢', 自我: '自己的狀態' }[f.c] || AC.area[f.c]);
-    const s1 = `${W}整體${lv.name}。` + (lv.dots <= 2 && neg ? `最主要的原因在${ar(neg)}：${neg.card.th}。` : lv.dots >= 4 && pos ? `最大的助力在${ar(pos)}：${pos.card.th}。` : lv.dots <= 2 ? '壓力多半來自幾段比較短的時間，下面寫的月份最需要注意。' : lv.dots >= 4 ? '整體比你平常順，助力分散在幾段時間，下面寫的月份最好用。' : neg && pos ? `有順的地方，也有要花力氣的地方。` : '大環境比較平穩，沒有特別強的助力或壓力。');
-    const s1c = lv.dots <= 2 && neg ? neg.c : lv.dots >= 4 && pos ? pos.c : null;
-    const net = {}; for (const f of facts) net[f.c] = (net[f.c] || 0) + Math.sign(f.card.tone || 0) * f.x.w;
-    const inS1 = (f) => s1.includes(f.card.th) || f.c === s1c || Math.sign(net[f.c]) !== Math.sign(f.card.tone || 0);
-    const negs = facts.filter((f) => f.card.tone < 0 && !inS1(f)).filter((f, i, a) => a.findIndex((g) => g.c === f.c) === i).slice(0, 2);
-    const poss = facts.filter((f) => f.card.tone > 0 && !inS1(f)).filter((f, i, a) => a.findIndex((g) => g.c === f.c) === i).slice(0, 2);
-    const p2 = [negs.length ? `要花力氣的${s1.includes('原因') ? '還有' : '是'}${negs.map((f) => `${ar(f)}這一塊，${f.card.th}`).join('；')}。` : '', poss.length ? `比較順的${s1.includes('助力') ? '還有' : '是'}${poss.map((f) => `${ar(f)}這一塊，${f.card.th}`).join('；')}。` : ''].join('');
+    if (!theme) return { s1: `${W}整體${lv.name}。大環境比較平穩，沒有特別強的助力或壓力，照自己的步調安排就好。`, p2: '' };
+    const tm = tmOf(theme.c, theme);
+    const lk = fresh(theme.card.lk), dd = fresh(theme.card.dd), sg = seen.includes(theme.card.sg) ? '' : theme.card.sg;
+    const s1 = `${W}${lv.name ? `整體${lv.name}，` : ''}最主要的課題在${ar(theme)}：${tm}。${lk}` + (sg ? `早期的訊號是${sg}${dd ? `；這時候${dd}` : '。'}` : dd ? `${W === '這十年' ? '這幾年' : '這一年'}${dd}` : '');
+    const catTh = (c) => { const cs = facts.filter((f) => f.c === c), t0 = cs[0], n0 = cs.find((f) => f.card.tone < 0); return n0 && t0 && n0.x.w >= 0.5 * t0.x.w ? n0 : t0; };
+    const other = [...new Set(facts.map((f) => f.c))].filter((c) => c !== theme.c).map(catTh).filter((f) => f && Math.sign(f.card.tone) === -Math.sign(theme.card.tone || 1)).filter((f, i, a) => a.findIndex((g) => g.c === f.c) === i).slice(0, 2);
+    const p2 = other.length ? (theme.card.tone < 0 ? `另一方面，${ar(other[0])}比較順：${other[0].card.th}。` : `要留意的是${ar(other[0])}：${other[0].card.th}。`) + (other[1] ? `${ar(other[1])}也${theme.card.tone < 0 ? '是，' : '要多花一點心思，'}${other[1].card.th}。` : '') : '';
     return { s1, p2 };
   };
-  const firstS = (h) => hitSentence(h).split('。')[0];
+  const firstS = (h) => { if (h.slow) { const cl = clsOf({ asp: h.aspect, body: h.body }), k = cl && SC.asp[`${h.body}|${cl}|${h.point}`]; if (k) return k.th; } return hitSentence(h).split('。')[0]; };
   const TERMX = /[太水金火木土]星|天王|海王|冥王|月亮|上升|天頂|出生|合相|四分|對沖|三分|六合|回歸/;
   /** 流月：這個月容易遇到什麼，哪幾天適合做什麼 */
   const PM = {
@@ -1176,30 +1198,32 @@ async function makeAstro() {
   const proseM = (c, its, page) => {
     const k = page.i++, pick = (arr, n = k) => arr[(page.seed + n) % arr.length];
     const a = { 財務: '錢', 自我: '自己' }[c] || AC.area[c];
-    const out = [];
+    const sp = (x) => x.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2').replace(/(\d)([\p{Script=Han}])/gu, (m, p1, p2) => (p2 === '年' || p2 === '月' || p2 === '日' ? m : `${p1} ${p2}`)).replace(/  +/g, ' ');
+    const rest = (x) => (x.text.split('：').slice(1).join('：') || x.first || x.gist || '').replace(/。$/, '');
     const slow = its.map((x) => ({ x, card: cardOf(x) })).filter((f) => f.card).sort((p, q) => q.x.w - p.x.w)[0];
-    const fast = its.filter((x) => x.body && !x.slow && !x.rulerOf).sort((p, q) => (p.d || 0) - (q.d || 0));
-    const pos = fast.filter((x) => (x.tone || x.face) > 0).length, neg = fast.filter((x) => (x.tone || x.face) < 0).length;
-    let p1 = '';
-    if (slow) p1 = pick(PM.openSlow).replace('{a}', a).replace('{th}', slow.card.th) + slow.card.lk[(page.seed + k) % slow.card.lk.length];
-    else p1 = pick(pos && neg ? PM.openM : pos ? PM.openP : neg ? PM.openN : PM.openQ).replace('{a}', a);
-    const L = [], rest = (x) => (x.text.split('：').slice(1).join('：') || x.first || x.gist || '').replace(/。$/, '').replace(/^.{1,2}星回到出生位置，是/, '這幾天是');
-    const put = (d, day, t1) => { const o = L.find((y) => y.day === day && day); if (o) o.t.push(t1); else L.push({ d, day, t: [t1] }); };
-    for (const x of fast) put(x.d || 0, dayW(x), rest(x));
-    let head = '';
+    // 整個月的背景：新進入的長期影響、金星走的宮位、逆行
+    const ctx = [];
+    if (slow) ctx.push(pick([`從這個月起，${a}會進入一段持續好幾個月的時期：`, `${a}這個月開始一段比較長的影響：`, `這個月起的好幾個月，${a}的重點是`, `接下來幾個月，${a}要面對的是`], page.mi = (page.mi || 0) + 1) + `${slow.card.th}。${slow.card.lk[(page.seed + k) % slow.card.lk.length]}${slow.card.dd[0]}`);
     for (const x of its) {
-      if (x.venus) head = `這個月${rest(x)}。`;
-      else if (x.vr) put(x.d || 0, x.r && x.when !== AC.whole.month ? x.when + '起' : '', `${x.r && x.when !== AC.whole.month ? '' : '這個月'}${SC.vr.lk}；${SC.vr.dd}`);
-      else if (x.flowR) put(x.d || 0, x.when === AC.whole.month ? '' : x.when + '起', `${x.when === AC.whole.month ? '這個月' : ''}${SC.mr[c].lk}，${SC.mr[c].dd}`);
-      else if (x.flowText && x.d && /新月|滿月/.test(x.text)) put(x.d, `${new Date(x.d).getDate()} 日前後`, `${x.text.match(/新月|滿月/)[0]}這幾天，${rest(x)}`);
+      if (x.venus) ctx.push(`這個月${rest(x)}。`);
+      else if (x.vr) ctx.push(`${x.r && x.when !== AC.whole.month ? x.when + '起，' : '這個月'}${SC.vr.lk}；${SC.vr.dd}。`);
+      else if (x.flowR) ctx.push(`${x.when === AC.whole.month ? '這個月' : x.when + '起，'}${SC.mr[c].lk}，${SC.mr[c].dd}。`);
     }
-    L.sort((p, q) => p.d - q.d);
-    const lines = L.slice(0, 5).map((y) => `${y.day ? y.day + '，' : ''}${y.t.join('；')}。`);
-    if (slow) out.push(p1 + slow.card.dd[0]);
-    else if (!pos && !neg && !head) { out.push(p1 + lines.join('')); return out.map((x) => x.replace(/  +/g, ' ')); }
-    else out.push(p1);
-    if (head || lines.length) out.push(head + lines.join(''));
-    return out.map((x) => x.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2').replace(/(\d)([\p{Script=Han}])/gu, (m, p1, p2) => (p2 === '年' || p2 === '月' || p2 === '日' ? m : `${p1} ${p2}`)).replace(/  +/g, ' '));
+    // 日子：只留分量最重的兩三天，寫原因
+    const fast = its.filter((x) => x.body && !x.slow && !x.rulerOf).sort((p, q) => q.w - p.w);
+    const keep = fast.slice(0, ctx.length ? 2 : 3);
+    if (!keep.length && !ctx.length) { const lu = its.find((x) => x.flowText && x.d && /新月|滿月/.test(x.text)); if (lu) return [sp(`這個月${a}沒有特別大的事。${new Date(lu.d).getDate()} 日前後${lu.text.match(/新月|滿月/)[0]}，${rest(lu)}。`)]; return [sp(`這個月${a}沒有特別大的事，照今年的大方向走就好。`)]; }
+    const days = [];
+    for (const x of keep.sort((p, q) => (p.d || 0) - (q.d || 0))) {
+      const day = dayW(x), t = rest(x), o = days.find((y) => y.day === day);
+      if (o) o.t.push(t); else days.push({ day, t: [t], sg: x.asp === '合' ? 0 : Math.sign(x.tone || x.face || 0) });
+    }
+    const DW = { 1: ['{d}比較好用，', '{d}適合主動：'], '-1': ['{d}要多留意，', '{d}要放慢一點：'], 0: ['{d}，', '{d}，'] };
+    const dl = days.map((y, j) => pick(DW[y.sg] || DW[0], k + j).replace('{d}', y.day) + y.t.join('；') + '。').join('');
+    const out = [];
+    if (ctx.length) { out.push(ctx.join('')); if (dl) out.push(dl); }
+    else out.push(`這個月${a}最值得記下的是這${days.length > 1 ? '幾天' : '一天'}。` + dl);
+    return out.map(sp);
   };
   /** 把加長的小段接到每一類：結論、主軸、時間怎麼走、節奏、具體做法 */
   const deepen = (cats, kind, { mains = {}, vals = {}, whys = {}, rhythmT, unitR, base = 1, seed0 = 0 }) => {
@@ -1330,12 +1354,12 @@ async function makeAstro() {
       const newPts = [...new Set([...byBody].slice(0, 2).flatMap(([, pts]) => pts.slice(0, 2)))];
       const sn = byBody.size ? `另外${newPts.map((x) => `「${t.points[x]}」`).join('和')}從這個月開始受影響，會持續好幾個月。` : '';
       const ar = areaSplit(p.s.items), wl = whyLevel(p.s, [...fast, ...extraV, ...slowNew]);
-      const ftop = (sg) => [...allFast, ...slowNew].filter((h) => Math.sign(h.pts) === sg && !TERMX.test(firstS(h))).sort((a, z) => Math.abs(z.pts) - Math.abs(a.pts))[0];
+      const ftop = (sg) => [...allFast].filter((h) => Math.sign(h.pts) === sg && !TERMX.test(firstS(h))).sort((a, z) => Math.abs(z.pts) - Math.abs(a.pts))[0];
       const fN = ftop(-1), fP = ftop(1), lv = p.s.level;
-      const leadM = (h, w) => `${w}在${AC.area[catOfHit(h)]}：${firstS(h)}。`;
-      const summary = `這個月整體${lv.name}。` + (lv.dots <= 2 && fN ? leadM(fN, '最需要注意的') : lv.dots >= 4 && fP ? leadM(fP, '最大的助力') : fN && fP ? '有好用的日子，也有要小心的日子。' : '沒有特別強的助力或壓力。') + (rs.length ? rs.map((b) => t.retroShort[b]).join('；') + '。' : '');
-      const dayS = (arr) => { const g = []; for (const h of arr) { const d = h.date.getDate(), t = `${AC.area[catOfHit(h)]}${TERMX.test(firstS(h)) ? '' : `，${firstS(h)}`}`, o = g.find((y) => y.d === d); if (o) o.t.push(t); else g.push({ d, t: [t] }); } return g.map((y) => `${y.d} 日前後（${y.t.join('；')}）`).join('、'); };
-      const mMore2 = [goodD.length ? `最適合主動的是 ${dayS(goodD)}。` : '', badD.length ? `要放慢一點的是 ${dayS(badD)}。` : ''].join('');
+      const slowM = slowNew.map((h) => ({ h, k: SC.asp[`${h.body}|${clsOf({ asp: h.aspect, body: h.body })}|${h.point}`] })).filter((x) => x.k)[0];
+      const summary = `這個月整體${lv.name}。` + (slowM ? `從這個月起，${AC.area[catOfHit(slowM.h)]}的課題是${SC.tmc?.[catOfHit(slowM.h)]?.[`${slowM.h.body}|${clsOf({ asp: slowM.h.aspect, body: slowM.h.body })}`] || slowM.k.th}，會持續好幾個月。` : lv.dots <= 2 && fN ? `最需要注意的是${AC.area[catOfHit(fN)]}。` : lv.dots >= 4 && fP ? `最順的是${AC.area[catOfHit(fP)]}。` : '') + (rs.length ? rs.map((b) => t.retroShort[b]).join('；') + '。' : '');
+      const cl1 = (h) => firstS(h).split('，')[0].replace(new RegExp(`^${AC.area[catOfHit(h)]}上`), '');
+      const mMore2 = [fP ? `最適合主動的是 ${fP.date.getDate()} 日前後，${AC.area[catOfHit(fP)]}上${cl1(fP)}` : '', fN ? `要放慢一點的是 ${fN.date.getDate()} 日前後，${AC.area[catOfHit(fN)]}上${cl1(fN)}` : ''].filter(Boolean).join('；') + (fP || fN ? '。' : '');
       const basis = [...ar.basis, ...wl.basis, ...(byBody.size ? [`這個月開始的影響：${slowNew.map(hitLabel).slice(0, 3).join('、')}`] : []), ...(rs.length ? [`${rs.map((b) => S.ZH[b]).join('、')}逆行`] : [])].join('；') || '這個月沒有明顯的相位';
       return { ...base, note: natal?.cusps ? t.monthNote : t.monthNote.replace(/，括號是[^。]*。/, '。'), level: p.s.level, score: p.s.score, summary, summaryMore: mMore2 ? [mMore2.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2')] : [], summaryFold: mMore ? [mMore.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2')] : basis ? [''] : [], basis, paras: [], cats: co.cats, flat: co.flat, tail, items: withBase(p.s) };
     },
@@ -1432,10 +1456,11 @@ async function makeAstro() {
       const pickB = (easy) => next.find((x) => x.easy === easy);
       const say = (x) => `${x.start.getFullYear()}${x.end.getFullYear() !== x.start.getFullYear() ? `–${x.end.getFullYear()}` : ''} 年：${x.text}`;
       const g1 = pickB(true), h1 = pickB(false);
-      const summary = (best.length ? `十年裡最順的是 ${best.join(' 和 ')} 年` : '十年裡沒有特別突出的順年') + (hard.length ? `，最費力的是 ${hard.join(' 和 ')} 年。` : '，也沒有特別費力的年份。')
+      const dLead = boxLead(boxFacts(bag), { dots: 3, name: '' }, '這十年', co.cats.flatMap((c) => c.paras || []).join(''));
+      const yrsLine = (best.length ? `十年裡最順的是 ${best.join(' 和 ')} 年` : '十年裡沒有特別突出的順年') + (hard.length ? `，最費力的是 ${hard.join(' 和 ')} 年。` : '，也沒有特別費力的年份。')
         + (g1 && h1 && say(g1).split('：')[0] === say(h1).split('：')[0] ? `${say(g1).split('：')[0]}是接下來的轉折，好的和要準備的同時出現：一方面${g1.text.replace(/。$/, '')}；另一方面${h1.text}` : (g1 ? `接下來的機會在 ${say(g1)}` : '') + (h1 ? `要先準備的在 ${say(h1)}` : ''));
       const basis = [g1 ? `機會：${g1.label}` : '', h1 ? `要準備的：${h1.label}` : ''].filter(Boolean).join('；');
-      return { title: '未來十年行運', sub: `${y0}–${y0 + 9}`, summary, summaryMore: [], summaryFold: more.map((x) => x.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2')), basis, intro, planets, cats: co.cats, years };
+      return { title: '未來十年行運', sub: `${y0}–${y0 + 9}`, summary: dLead.s1.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2'), summaryMore: [dLead.p2, yrsLine].filter(Boolean).map((x) => x.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2')), summaryFold: more.map((x) => x.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2')), basis, intro, planets, cats: co.cats, years };
     },
     year(y) {
       const ps = [...Array(12)].map((_, i) => period(y, i));
@@ -1516,13 +1541,13 @@ async function makeAstro() {
         if (sky.mr.length) flowS.push(DP.sumRetro.replace('{tags}', sky.mr.map((r) => `第 ${r.h} 宮`).join('、')).replace('{a}', [...new Set(sky.mr.map((r) => DP.eclipseArea[r.h]))].join('、')));
         const cm = catMonths(y);
         const topCat = (mo, sign) => CATS.map((c) => ({ c, v: cm[c][mo] * sign })).sort((a, b2) => b2.v - a.v)[0];
-        const good = ps.map((p, i) => ({ i, sc: p.score || 0 })).filter((x) => ps[x.i].level?.dots >= 4).sort((a, b2) => b2.sc - a.sc).slice(0, 2).sort((a, b2) => a.i - b2.i);
-        const bad = ps.map((p, i) => ({ i, sc: p.score || 0 })).filter((x) => ps[x.i].level?.dots <= 2).sort((a, b2) => a.sc - b2.sc).slice(0, 2).sort((a, b2) => a.i - b2.i);
+        const good = ps.map((p, i) => ({ i, sc: p.score || 0 })).filter((x) => ps[x.i].level?.dots >= 4).sort((a, b2) => b2.sc - a.sc).slice(0, 1).sort((a, b2) => a.i - b2.i);
+        const bad = ps.map((p, i) => ({ i, sc: p.score || 0 })).filter((x) => ps[x.i].level?.dots <= 2).sort((a, b2) => a.sc - b2.sc).slice(0, 1).sort((a, b2) => a.i - b2.i);
         const fm = (arr, sign) => arr.map((x) => { const tc = topCat(x.i, sign); return `${x.i + 1} 月${tc.v > 0 ? `（${AC.area[tc.c]}）` : ''}`; }).join('和');
         const key = good.length && bad.length ? DP.sumKey.replace('{p}', fm(good, 1)).replace('{n}', fm(bad, -1)) : good.length ? DP.sumKeyP.replace('{p}', fm(good, 1)) : bad.length ? DP.sumKeyN.replace('{n}', fm(bad, -1)) : '';
         more = [mainS.length ? `${DP.sumMain}${mainS.join('')}` : '', flowS.length ? `${DP.sumFlow}${flowS.join('')}` : '', key].filter(Boolean).map(sp2);
         {
-          const bf = boxFacts(bag), lead = boxLead(bf, ys.level, '今年');
+          const bf = boxFacts(bag), lead = boxLead(bf, ys.level, '今年', cats.flatMap((c) => c.paras || []).join(''));
           const mItems = (i) => (period(y, i).s?.items || []);
           const why = (i, sg) => { const h = [...mItems(i)].filter((x) => Math.sign(x.pts) === sg && !TERMX.test(firstS(x))).sort((a, b2) => Math.abs(b2.pts) - Math.abs(a.pts))[0]; return h ? firstS(h) : ''; };
           const mj = (arr, sg) => { const g = []; for (const x of arr) { const r = why(x.i, sg), o = g.find((y) => y.r === r && r); if (o) o.m.push(x.i + 1); else g.push({ r, m: [x.i + 1] }); } return g.map((y) => `${y.m.join(' 月和 ')} 月${y.r ? `，${y.r}` : ''}`); };

@@ -106,7 +106,7 @@ function toneCheck(where, o) {
     const txt = (c.paras || []).filter((x) => typeof x === 'string').join('。').replace(/（[^）]*）/g, '');
     const seen = { 1: new Map(), [-1]: new Map() }, ok = new Set();
     for (const sen of txt.split(/[。；]/)) {
-      if (/有順也有/.test(sen)) { monthsIn(sen).forEach((m) => ok.add(m)); continue; }
+      if (/有順也有|同一段時間裡/.test(sen)) { monthsIn(sen).forEach((m) => ok.add(m)); continue; }
       let pend = [];
       for (const seg of sen.split('，')) {
         pend.push(...monthsIn(seg));
@@ -115,7 +115,7 @@ function toneCheck(where, o) {
         if (p || n) { pend.forEach((m) => seen[p ? 1 : -1].set(m, sen.slice(0, 70))); pend = []; }
       }
     }
-    for (const [m, a] of seen[1]) if (seen[-1].has(m) && !ok.has(m)) add('同月寫成順又寫成費力', '具體做法太籠統', '星座段落夾術語', '星座段落有模糊詞', '星座段落開頭都一樣', '星座前後兩年句子重複', `${where} ${c.key} ${m}【順】${a}【費力】${seen[-1].get(m)}`);
+    for (const [m, a] of seen[1]) if (seen[-1].has(m) && !ok.has(m)) add('同月寫成順又寫成費力', `${where} ${c.key} ${m}【順】${a}【費力】${seen[-1].get(m)}`);
   }
   // 八字流年重點框標的類別，那一類的內文也要同方向寫到那個月
   const AREA = { 感情: '感情', 工作: '工作', 錢的事: '財務', 人際: '人際', 作息和體力: '健康', 自己的狀態: '自我' };
