@@ -2016,7 +2016,7 @@ async function makeZiwei() {
     const page = { i: 0, seed: seed % 4, tpl: new Set() };
     for (const c of cats) {
       const old = (c.paras || []).filter((x) => typeof x === 'string' && x.trim());
-      const fs = facts.filter((f) => f.c === c.key), evs = units ? zwEvs(c.key, units, focusIdx).filter((e) => !fs.some((f) => f.key === e.key)) : [];
+      const fs = facts.filter((f) => f.c === c.key), srt = [...fs].sort((p, q) => q.w - p.w), nT = srt.find((f) => f.sg < 0), thK = (nT && srt[0] && nT.w >= 0.55 * srt[0].w ? nT : srt[0])?.key, evs = units ? zwEvs(c.key, units, focusIdx).filter((e) => e.key === thK || !fs.some((f) => f.key === e.key)).map((e) => (e.key === thK ? { ...e, t: `${e.sg < 0 ? '這股壓力最明顯' : '這股助力最明顯'}，${e.t}` } : e)) : [];
       const cx = ctx ? zwCtx(c.key, Y, base) : '';
       let ps;
       const QT = ['除此之外沒有特別要注意的時候，照平常的步調安排就好。', '其他時候沒有特別的起伏，照自己的步調走就好。', '整段時間大致平穩，不用特別等時機。', '這一塊沒有特別集中的事，按原本的安排走就好。'];
