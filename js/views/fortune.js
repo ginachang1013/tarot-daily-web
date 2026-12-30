@@ -493,7 +493,7 @@ async function decadePage(root, id, k) {
       h('button', { class: 'arrow', 'aria-label': '下一步', disabled: k >= rows.length - 1 || null, onclick: () => k < rows.length - 1 && go(`/fortune/decade/${id}/${k + 1}`, { replace: true }) }, '›')),
     h('div', { class: 'panel stack', style: { gap: '10px' } },
       rows[k].current ? h('span', { class: 'badge', style: { alignSelf: 'flex-start' } }, '目前這一段') : null,
-      summaryBox(d.summary, d.basis, d.summaryMore || []),
+      summaryBox(d.summary, d.basis, d.summaryMore || [], d.summaryFold || []),
       ...(id === 'bazi' ? [h('div', { class: 'stack', style: { gap: '6px' } },
         h('div', { class: 'cat-head' }, h('span', { class: 'cat-name' }, '這十年的流年')),
         scoreBars(d.years.map((yr) => ({ ...yr, m: String(yr.y), n: yr.gz, nGray: true, cur: yr.y === yNow,
@@ -539,7 +539,7 @@ function slowTable(planets) {
 
 function astroDecade(d, t) {
   const out = [h('div', { class: 'cal-head' }, h('span', {}), h('div', { class: 'title center', style: { cursor: 'default' } }, d.title, h('div', { class: 'muted small' }, d.sub)), h('span', {}))];
-  out.push(h('div', { class: 'panel stack', style: { gap: '8px' } }, summaryBox(d.summary, d.basis, d.summaryMore || []), ...d.intro.map((x, i) => (i ? muted(x) : para(x)))));
+  out.push(h('div', { class: 'panel stack', style: { gap: '8px' } }, summaryBox(d.summary, d.basis, d.summaryMore || [], d.summaryFold || []), ...d.intro.map((x, i) => (i ? muted(x) : para(x)))));
   const yNow = new Date().getFullYear();
   out.push(...block('每年的起伏',
     scoreBars(d.years.map((yr) => ({ ...yr, m: String(yr.y), cur: yr.y === yNow, aria: `${yr.y} 年，${yr.level.name}${yr.y === yNow ? '，今年' : ''}` })), (yr) => openYear('astro', yr.y), { label: '未來十年每一年的參考分數' }),
@@ -1190,7 +1190,7 @@ async function yearPage(root, id, y) {
       h('div', { class: 'panel stack', style: { gap: '10px' } },
         y === thisYear ? h('span', { class: 'badge', style: { alignSelf: 'flex-start' } }, '今年') : null,
         yr.level ? h('div', { class: 'row' }, dots(yr.level), h('strong', {}, yr.level.name), h('span', { class: 'muted small' }, id === 'bazi' ? '流年' : y === thisYear ? '今年慢行星' : '這一年慢行星'), yr.score !== undefined ? h('span', { class: 'muted small' }, `分數 ${signed(yr.score)}`) : null) : null,
-        yr.summary ? summaryBox(yr.summary, yr.basis, yr.summaryMore || []) : null,
+        yr.summary ? summaryBox(yr.summary, yr.basis, yr.summaryMore || [], yr.summaryFold || []) : null,
         ...(sys.noScore ? [] : [yearBars(yr.periods, entries, yr.barLabel, (p) => go(monthPath(id, p))),
           muted(`點長條看那個月，往上加分、往下扣分${yr.periods.some((p) => p.score !== undefined) ? '' : '（設定生日後才有）'}；底下是月份和那段時間抽牌的則數。`)]),
         yr.view ? h('div', { class: 'gloss-skip' }, ziweiGrid(sys.chart, { decIdx: yr.view.decIdx, flow: yr.view })) : null,

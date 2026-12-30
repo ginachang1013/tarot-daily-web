@@ -12,8 +12,10 @@ export function dots(level) {
 }
 
 /** 開頭的總結段：先寫白話，用到的術語集中放在最後一行 */
-export function summaryBox(text, basis, more = []) {
-  return h('div', { class: 'sum-box' }, h('div', { class: 'sum-label' }, '重點'), h('div', {}, text), ...more.map((x) => h('div', { class: 'sum-more' }, ...labeled(x))), basis ? h('div', { class: 'sum-basis' }, `依據：${basis}`) : null);
+export function summaryBox(text, basis, more = [], fold = []) {
+  return h('div', { class: 'sum-box' }, h('div', { class: 'sum-label' }, '重點'), h('div', {}, text), ...more.map((x) => h('div', { class: 'sum-more' }, ...labeled(x))),
+    fold.length ? h('details', { class: 'tl cat-basis' }, h('summary', {}, '時間與依據'), h('div', { class: 'stack small', style: { gap: '6px', paddingTop: '2px', lineHeight: 1.7 } }, ...fold.map((x) => h('div', {}, x)))) : null,
+    basis ? h('div', { class: 'sum-basis' }, `依據：${basis}`) : null);
 }
 
 /** 「今年的主軸：…」這種開頭的小標用粗體，手機上一眼找得到 */
@@ -70,7 +72,7 @@ export function periodBody(sys, p, entries, { close = () => {} } = {}) {
     h('div', { class: 'panel stack', style: { gap: '8px' } },
       d.note ? h('div', { class: 'muted small gloss-skip', style: { lineHeight: 1.6 } }, d.note) : null,
       d.level ? h('div', { class: 'row' }, dots(d.level), h('strong', {}, d.level.name), h('span', { class: 'muted small' }, `分數 ${signed(d.score)}`)) : null,
-      d.summary ? summaryBox(d.summary, d.basis, d.summaryMore || []) : null,
+      d.summary ? summaryBox(d.summary, d.basis, d.summaryMore || [], d.summaryFold || []) : null,
       d.view && sys.chart ? h('div', { class: 'gloss-skip' }, ziweiGrid(sys.chart, { decIdx: d.view.decIdx, flow: d.view })) : null,
       d.view && sys.chart ? h('div', { class: 'muted small', style: { lineHeight: 1.6 } }, `淡綠底是這個${d.view.label === '月' ? '月' : '年'}的流${d.view.label}命宮，框起來的「${d.view.short}祿」「${d.view.short}忌」是流${d.view.label}四化；淡紅底是本命命宮${d.view.decIdx >= 0 ? '，綠框是現在的大限' : ''}。`) : null,
       ...d.paras.map((t) => h('div', { class: 'small', style: { lineHeight: 1.7 } }, t)),
