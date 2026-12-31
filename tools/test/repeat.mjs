@@ -6,6 +6,17 @@ const MAX = 4;
 const births = [['1990-06-18', '19:20', '新竹', '女'], ['1985-11-02', '06:10', '台北', '男'], ['1998-03-27', '14:45', '高雄', '女'], ['2001-09-09', '03:30', '台中', '男'], ['1976-01-25', '22:05', '台南', '女'], ['1993-12-30', '11:40', '花蓮', '男']];
 const norm = (x) => x.replace(/(20\d\d|19\d\d) ?年/g, 'Y').replace(/今年|這一年/g, 'Y').replace(/農曆[閏]?.{1,3}月（[^）]*）/g, 'M').replace(/\d+\/\d+ 起的那個月|\d+(–\d+)? 月/g, 'M').trim();
 let bad = 0;
+if (kind === 'n') {
+  // 本命六類不重貼十二宮的句子：六類的每一句都不能出現在宮位的文字裡
+  const { readFileSync } = await import('fs');
+  const pal = readFileSync(new URL('../../data/natal-ziwei.json', import.meta.url), 'utf8');
+  for (const [date, time, pl, gender] of births) {
+    const s = await sys('ziwei', { date, time, place: { ...place(pl) }, gender });
+    for (const c of s.natalCats()) for (const p of c.paras) for (const sen of p.split(/[。；]/)) { const k = sen.replace(/^.*?：/, '').trim(); if (k.length >= 10 && pal.includes(k)) { bad++; console.log(`${date} 本命${c.key}重貼宮位的句子：${k}`); } }
+  }
+  if (bad) { console.log(`本命六類有 ${bad} 句跟十二宮重複`); process.exitCode = 1; } else console.log('通過：本命六類沒有重貼十二宮的句子');
+  process.exit();
+}
 for (const [date, time, pl, gender] of births) {
   const s = await sys(id, { date, time, place: { ...place(pl) }, gender });
   const pages = kind === 'm' ? s.year(2026).periods.map((p) => s.detail(p)) : Array.from({ length: 10 }, (_, i) => s.year(2026 + i));

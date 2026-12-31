@@ -2023,7 +2023,7 @@ async function makeZiwei() {
   const shOf = (star, hua, c) => { const k = `${star}|${hua}`, v = c === '財務' ? ZS.starHuaM[k] : c === '健康' ? ZS.starHuaB[k] : null, g0 = ZS.starHua[k]; return g0 && v ? { ...g0, ...v, alt: true } : g0; };
   const psubOf = (c, idx) => (inCat(c, idx) ? ZS.psub[pname(idx)] : CSUB[c]) || '';
   const zsCard = (x, base) => {
-    const cc = catOf(x.idx) === '健康' || pname(Z.opposite(x.idx)) === '福德' && x.hua === '忌' ? catOf(x.idx) : catOf(x.idx), sh = shOf(x.star, x.hua, cc); if (!base) return base; if (!sh) return { ...base, pal: x.idx };
+    const cc = pname(x.idx) === '福德' ? '健康' : catOf(x.idx), sh = shOf(x.star, x.hua, cc); if (!base) return base; if (!sh) return { ...base, pal: x.idx };
     const ps = ZS.psub[pname(x.idx)] || '';
     const pk = x.hua === '祿' || x.hua === '忌';
     return { tm: base.tm, th: `${ps}${sh.how}`, lk: [pk ? `${sh.how}。` : `${ps}${sh.how}。`, pk ? base.lk[0] : base.lk[base.lk.length - 1]], sg: sh.alt ? base.sg : sh.sg, dd: sh.alt ? [`${sh.ds}。`, ...base.dd.filter((q) => { const bg = new Set([...sh.ds].slice(0, -1).map((ch, i) => ch + sh.ds[i + 1])); return [...bg].filter((z) => q.includes(z)).length / Math.max(1, bg.size) < 0.4; }).slice(0, 1)] : [sh.dd, base.dd[0]], tn: `${ps}${sh.how}，${sh.ds}`, star: x.star, hua: x.hua, pal: x.idx };
@@ -2044,7 +2044,7 @@ async function makeZiwei() {
     return pickE;
   };
   /** 三方四正的助力和阻力，寫成白話 */
-  const sfTone = (Yk, hs, c) => {
+  const sfTone = (Yk, hs, c, natal = false) => {
     const sf = Z.sanfang(Yk), G = new Set(), B = new Set(); let v = 0;
     for (const i of sf) for (const st of chart.palaces[i].stars) { if (Z.GOOD.includes(st.name)) { v++; G.add(st.name); } if (Z.BAD.includes(st.name)) { v--; B.add(st.name); } }
     for (const x of hs) if (sf.includes(x.idx)) v += x.hua === '忌' ? -2 : 1;
@@ -2053,8 +2053,8 @@ async function makeZiwei() {
     if (c === '財務') { Object.assign(GW, { 左輔: '有人幫你分擔', 右弼: '有人幫你分擔', 天魁: '容易遇到願意給機會的人', 天鉞: '容易遇到願意給機會的人', 文昌: '合約和帳目比較順', 文曲: '合約和帳目比較順' }); Object.assign(BW, { 擎羊: '談錢容易硬碰硬', 陀羅: '錢容易卡著進不來', 火星: '容易衝動花錢', 鈴星: '為錢的事悶著煩' }); }
     if (c === '健康') { Object.assign(GW, { 左輔: '身邊有人提醒你休息', 右弼: '身邊有人提醒你休息', 天魁: '有懂的人給你建議', 天鉞: '有懂的人給你建議', 文昌: '心情比較放得開', 文曲: '心情比較放得開', 祿存: '比較有餘裕休息' }); Object.assign(BW, { 擎羊: '容易衝過頭', 陀羅: '累了容易拖著不休息', 火星: '容易急躁', 地空: '排好的作息常做不到', 地劫: '休息時間容易被突發的事佔掉' }); }
     const ws = (set, W) => [...new Set([...set].map((x) => W[x]).filter(Boolean))].slice(0, 2).join('，');
-    if (v >= 2 && ws(G, GW)) return `整體來說助力比較多：${ws(G, GW)}。`;
-    if (v <= -3 && ws(B, BW)) return `整體來說阻力比較多：${ws(B, BW)}，多留一點時間。`;
+    if (v >= 2 && ws(G, GW)) return natal ? `你在這方面常有助力，${ws(G, GW)}。` : `整體來說助力比較多：${ws(G, GW)}。`;
+    if (v <= -3 && ws(B, BW)) return natal ? `這方面天生阻力比較多，${ws(B, BW)}，做事要多留一點時間。` : `整體來說阻力比較多：${ws(B, BW)}，多留一點時間。`;
     return '';
   };
   const zwCard = (c, Y, base, used = new Set(), hs = null) => {
@@ -2148,7 +2148,41 @@ async function makeZiwei() {
     return { ms, h, hs, paras, ...cats, summary: zb.s1, summaryMore: zb.more, summaryFold: [summary0, ...(yMore ? [yMore] : [])], basis };
   }
   const flowView = (idx, label, short, hs, decIdx) => ({ idx, label, short, hua: hs, decIdx });
+  /** 本命六類：每一類綜合主要宮位的主星、另一個宮位、生年四化、煞星和三方四正，寫結論和建議，不重貼各宮的句子 */
+  const natalCats = () => {
+    if (!chart) return [];
+    const nh = huaAt(chart.lunar.yearGan), PRI = { 忌: 0, 祿: 1, 權: 2, 科: 3 }, out = [];
+    const SHA = { 擎羊: '衝勁太強，容易跟人硬碰硬', 陀羅: '事情容易拖著、卡住', 火星: '脾氣容易一下子上來', 鈴星: '壓力容易悶在心裡', 地空: '想得多、做到的少', 地劫: '容易有意外的開銷' };
+    const SHB = { 擎羊: '運動或做事容易衝過頭', 陀羅: '累了容易拖著不休息', 火星: '容易急躁', 鈴星: '壓力常悶在心裡，晚上不容易放鬆', 地空: '排好的作息常做不到', 地劫: '休息時間容易被突發的事佔掉' };
+    const msOf = (i) => { const own = Z.majorsOf(chart.palaces[i]); return { own: own.length > 0, ms: own.length ? own : Z.majorsOf(chart.palaces[Z.opposite(i)]) }; };
+    const toneOf = (c, star) => (ZS.natTone[c] || ZS.natTone.g)[star];
+    for (const c of CATS) {
+      const pals = CAT_PALS[c].map((n) => nIdx(n === '命宮' ? '命宮' : n)), mp = pals[0];
+      const { ms } = msOf(mp), lead = ms[0]?.name;
+      const ps = [];
+      if (c !== '自我' && lead) ps.push(`${ZS.natOpen[c]}${toneOf(c, lead)}。`);
+      let last = -1;
+      if (c !== '財務') for (const i of pals.slice(1)) { const m2 = msOf(i).ms[0]?.name; if (m2 && toneOf('g', m2)) { ps.push(`${ZS.psub[pname(i)]}你${toneOf('g', m2)}。`); last = i; if (c !== '自我') break; } }
+      const hz = nh.filter((x) => pals.includes(x.idx)).sort((a, b) => PRI[a.hua] - PRI[b.hua]).slice(0, 2);
+      for (const x of hz) { const sh = shOf(x.star, x.hua, pname(x.idx) === '福德' ? '健康' : c); if (sh) { ps.push(`${x.idx === last ? '' : ZS.psub[pname(x.idx)]}${sh.how}，${(sh.alt ? ZS.natHuaAlt : ZS.natHua)[x.hua]}`); last = x.idx; } }
+      const sha = shaOf(mp).map((x) => (c === '健康' ? SHB : SHA)[x]).filter(Boolean);
+      if (sha.length) ps.push(`也要留意：${sha.join('；')}。`);
+      const sf = c === '自我' ? '' : sfTone(mp, nh, c, true); if (sf && !(sha.length && sf.includes('阻力'))) ps.push(sf);
+      const ji = hz.find((x) => x.hua === '忌'), shj = ji && shOf(ji.star, '忌', c);
+      const adv = [lead ? (ZS.natDo[c] || (c === '感情' ? D.starLove : D.starDo))[lead] : '', shj ? (shj.alt ? shj.ds : shj.dd.replace(/。$/, '')) : ''].filter(Boolean);
+      const cat = { key: c, by: `看${CAT_PALS[c].map((n) => (n === '命宮' ? '命宮' : n + '宮')).join('、')}的主星、生年四化和三方四正`, paras: [ps.join(''), ...(adv.length ? [`建議：${adv.join('；')}。`] : [])].map(spG), flat: false };
+      if (c === '感情') {
+        const fq = chart.palaces[nIdx('夫妻')], fh = fq.stars.filter((x) => x.hua).sort((a, b) => PRI[a.hua] - PRI[b.hua])[0];
+        const nG = fq.stars.filter((x) => Z.GOOD.includes(x.name)).length, nB = fq.stars.filter((x) => Z.BAD.includes(x.name)).length;
+        const tk = fh ? fh.hua : !Z.majorsOf(fq).length ? 'empty' : nB > nG ? 'sha' : nG ? 'good' : 'plain', T = nt.cat.tail[tk];
+        if (T) { cat.single = T.s; cat.partner = T.p; }
+      }
+      out.push(cat);
+    }
+    return out;
+  };
   return {
+    natalCats,
     id: 'ziwei', name: '紫微', hasChart: !!chart, chart, texts: t, noScore: true,
     periodsInMonth, periodAt,
     detail(p) {

@@ -1105,18 +1105,12 @@ function ziweiNatal(c, t, sys) {
     para(t.soulBody.replace('{soul}', c.soulStar).replace('{body}', c.bodyStar).replace('{st}', t.mingzhu[c.soulStar]).replace('{bt}', t.shenzhu[c.bodyStar])),
     para(zwSanfangText(c, t, nh)),
     para(`你生在${c.yearGz}年，生年四化是${nh.map((x) => `${x.star}化${x.hua}（${pn(c.palaces[x.idx].name)}）`).join('、')}，各自的意思寫在下面的宮位裡。${zwChong(c, t, ft, nh.find((x) => x.hua === '忌').idx)}`)));
-  // 十二宮依六類排：感情（夫妻、子女）、工作（官祿、父母）、財務、人際、健康、自我
-  const fq = byName('夫妻');
-  const PRI = { 忌: 0, 祿: 1, 權: 2, 科: 3 };
-  const fh = fq.stars.filter((x) => x.hua).sort((a, b) => PRI[a.hua] - PRI[b.hua])[0];
-  const nGood = fq.stars.filter((x) => Z.GOOD.includes(x.name)).length, nBad = fq.stars.filter((x) => Z.BAD.includes(x.name)).length;
-  const tk = fh ? fh.hua : !Z.majorsOf(fq).length ? 'empty' : nBad > nGood ? 'sha' : nGood ? 'good' : 'plain';
-  out.push(...block('十二宮逐宮看', muted('命宮寫在最上面，其他宮位依感情、工作、財務、人際、健康、自我六類排列。'),
-    ...t.cat.order.flatMap(([cat, names]) => [
-      h('div', { class: 'cat-block' }, h('div', { class: 'cat-head' }, h('span', { class: 'cat-name' }, cat), h('span', { class: 'cat-by gloss-skip' }, names.map(pn).join('、')))),
-      ...names.filter((n) => byName(n).idx !== c.soul).map((n) => zwPalaceItem(c, t, byName(n))),
-      cat === '感情' ? loveTails(t.cat.tail[tk]) : null,
-    ])));
+  // 十二宮：其他 11 宮各說自己的意思；六類另外綜合幾個宮位寫結論和建議
+  const ORDER = ['兄弟', '夫妻', '子女', '財帛', '疾厄', '遷移', '交友', '官祿', '田宅', '福德', '父母'];
+  out.push(...block('十二宮', muted('命宮寫在最上面，這裡是其他十一宮，每一宮看自己管的那一塊。'),
+    ...ORDER.map(byName).filter((p) => p.idx !== c.soul).map((p) => zwPalaceItem(c, t, p))));
+  const ncats = sys.natalCats ? sys.natalCats() : [];
+  if (ncats.length) out.push(...block('六類', muted('感情、工作、財務、人際、健康、自我，每一類把相關的宮位、主星、生年四化和三方四正合起來看。'), ...ncats.flatMap((x) => catBlocks({ cats: [x] }))));
   // 大限
   if (!c.gender) out.push(...block('大限', para(ft.noGender), zwChildhood(c, t)));
   else {
