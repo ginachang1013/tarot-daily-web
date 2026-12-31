@@ -2105,7 +2105,6 @@ async function makeZiwei() {
   /** 三方四正的助力和阻力，寫成白話 */
   /** 煞星句依類別換說法；空字串表示這一類不寫 */
   const SHC = { 感情: { 擎羊: '吵起來容易硬碰硬', 陀羅: '心結容易拖著不解', 鈴星: '不開心容易悶著', 地空: '期待容易落空', 地劫: '' }, 人際: { 地空: '幫了忙容易白費', 地劫: '容易因為人情花錢' }, 自我: { 地空: '想法容易落空', 地劫: '計畫容易被打亂' }, 工作: { 地劫: '容易有突發的狀況打亂進度' } };
-  const trigOf = (c, x) => ZC.trigC?.[c]?.[x] || (c === '健康' ? ZC.trigB : ZC.trig)[x];
   const sfTone = (Yk, hs, c, natal = false) => {
     const sf = Z.sanfang(Yk), G = new Set(), B = new Set(); let v = 0;
     for (const i of sf) for (const st of chart.palaces[i].stars) { if (Z.GOOD.includes(st.name)) { v++; G.add(st.name); } if (Z.BAD.includes(st.name)) { v--; B.add(st.name); } }
@@ -2116,10 +2115,10 @@ async function makeZiwei() {
     if (c === '人際') { Object.assign(GW, { 左輔: '朋友和同事願意幫忙', 右弼: '朋友和同事願意幫忙', 天魁: '容易遇到肯照顧你的前輩', 天鉞: '容易遇到肯照顧你的前輩', 文昌: '話比較說得清楚，誤會少', 文曲: '話比較說得清楚，誤會少', 祿存: '' }); Object.assign(BW, { 陀羅: '人際的事容易拖著', 鈴星: '不滿容易悶著', 地空: '幫了忙容易白費', 地劫: '容易因為人情花錢' }); }
     if (c === '自我') { Object.assign(GW, { 左輔: '身邊有人支持你', 右弼: '身邊有人支持你', 文昌: '想法比較清楚', 文曲: '想法比較清楚', 祿存: '心裡比較有餘裕' }); Object.assign(BW, { 陀羅: '想做的事容易拖著', 鈴星: '心事容易悶著', 地空: '想法容易落空', 地劫: '計畫容易被打亂' }); }
     if (c === '財務') { Object.assign(GW, { 左輔: '有人幫你分擔', 右弼: '有人幫你分擔', 天魁: '容易遇到願意給機會的人', 天鉞: '容易遇到願意給機會的人', 文昌: '合約和帳目比較順', 文曲: '合約和帳目比較順' }); Object.assign(BW, { 擎羊: '談錢容易硬碰硬', 陀羅: '錢容易卡著進不來', 火星: '容易衝動花錢', 鈴星: '為錢的事悶著煩' }); }
-    if (c === '健康') { Object.assign(GW, { 左輔: '身邊有人提醒你休息', 右弼: '身邊有人提醒你休息', 天魁: '有懂的人給你建議', 天鉞: '有懂的人給你建議', 文昌: '心情比較放得開', 文曲: '心情比較放得開', 祿存: '比較有餘裕休息' }); Object.assign(BW, { 擎羊: '容易衝過頭', 陀羅: '累了容易拖著不休息', 火星: natal ? '脾氣和步調都容易急起來' : '容易急躁', 地空: '排好的作息常做不到', 地劫: '休息時間容易被突發的事佔掉' }); }
+    if (c === '健康') { Object.assign(GW, { 左輔: '身邊有人提醒你休息', 右弼: '身邊有人提醒你休息', 天魁: '有懂的人給你建議', 天鉞: '有懂的人給你建議', 文昌: '心情比較放得開', 文曲: '心情比較放得開', 祿存: '比較有餘裕休息' }); Object.assign(BW, { 擎羊: '容易衝過頭', 陀羅: '累了容易拖著不休息', 火星: '容易急躁', 地空: '排好的作息常做不到', 地劫: '休息時間容易被突發的事佔掉' }); }
     const ws = (set, W) => [...new Set([...set].map((x) => W[x]).filter(Boolean))].slice(0, 2).join('，');
     if (v >= 2 && ws(G, GW)) return natal ? `你在這方面常有助力，${ws(G, GW)}。` : `整體來說助力比較多：${ws(G, GW)}。`;
-    if (v <= -3 && ws(B, BW)) return natal ? `不過${[...B].filter((x) => BW[x]).slice(0, 2).map((x) => `${trigOf(c, x)}，${BW[x]}`).join('；')}。` : `整體來說阻力比較多：${ws(B, BW)}，這些地方多留意。`;
+    if (v <= -3 && ws(B, BW)) return natal ? `不過這方面也容易被拖累：${ws(B, BW)}，這些地方要多留意。` : `整體來說阻力比較多：${ws(B, BW)}，這些地方多留意。`;
     return '';
   };
   const zwCard = (c, Y, base, used = new Set(), hs = null) => {
@@ -2274,35 +2273,27 @@ async function makeZiwei() {
     const cl = (xs) => xs.filter(Boolean).map(spG);
     return { ming: cl(ming), basic: [{ title: '三方四正', paras: cl(sf) }, { title: '生年四化', paras: cl(hu) }, { title: '身宮', paras: cl([body.join('')]) }, { title: '五行局、命主、身主', paras: cl([ju]) }] };
   };
-  /** 本命六類：每一類綜合主要宮位的主星、另一個宮位、生年四化、煞星和三方四正，寫結論和建議，不重貼各宮的句子 */
+  /** 本命六類：每一類看一個主宮，主星寫成一段生活裡的樣子，生年四化、煞星、吉星各補一句接在那個情境後面，最後是建議 */
   const natalCats = () => {
     if (!chart) return [];
-    const nh = huaAt(chart.lunar.yearGan), PRI = { 忌: 0, 祿: 1, 權: 2, 科: 3 }, out = [], usedP = new Set();
-    const SHA = { 擎羊: '衝勁太強，容易跟人硬碰硬', 陀羅: '事情容易拖著、卡住', 火星: '脾氣容易一下子上來', 鈴星: '壓力容易悶在心裡', 地空: '想得多、做到的少', 地劫: '容易有意外的開銷' };
-    const SHB = { 擎羊: '運動或做事容易衝過頭', 陀羅: '累了容易拖著不休息', 火星: '容易急躁', 鈴星: '壓力常悶在心裡，晚上不容易放鬆', 地空: '排好的作息常做不到', 地劫: '休息時間容易被突發的事佔掉' };
-    const msOf = (i) => { const own = Z.majorsOf(chart.palaces[i]); return { own: own.length > 0, ms: own.length ? own : Z.majorsOf(chart.palaces[Z.opposite(i)]) }; };
-    const toneOf = (c, star) => (ZS.natTone[c] || ZS.natTone.g)[star];
+    const nh = huaAt(chart.lunar.yearGan), PRI = { 忌: 0, 祿: 1, 權: 2, 科: 3 }, out = [];
+    const HG = { 左輔: '輔弼', 右弼: '輔弼', 天魁: '魁鉞', 天鉞: '魁鉞', 文昌: '昌曲', 文曲: '昌曲', 祿存: '祿存' };
     for (const c of CATS) {
-      const pals = CAT_PALS[c].map((n) => nIdx(n === '命宮' ? '命宮' : n)), mp = pals[0];
-      const { ms } = msOf(mp), lead = ms[0]?.name;
+      const ln = ZC.nat6Lead[c], mp = nIdx(ln), own = Z.majorsOf(chart.palaces[mp]), ms = own.length ? own : Z.majorsOf(chart.palaces[Z.opposite(mp)]);
+      const lead = ms[0]?.name, base = lead && ZC.nat6[c][lead];
+      if (!base) continue;
       const ps = [];
-      if (c !== '自我' && lead) ps.push(`${ZS.natOpen[c]}${toneOf(c, lead)}。`);
-      let last = -1;
-      if (c !== '財務') for (const i of pals.slice(1)) { const m2 = msOf(i).ms[0]?.name; if (m2 && toneOf('g', m2)) { ps.push(`${ZS.psub[pname(i)]}你${toneOf('g', m2)}。`); last = i; if (c !== '自我') break; } }
-      const hz = nh.filter((x) => pals.includes(x.idx)).sort((a, b) => PRI[a.hua] - PRI[b.hua]).slice(0, 2).sort((a, b) => (a.hua === '忌') - (b.hua === '忌'));
-      for (const x of hz) { const sh = shOf(x.star, x.hua, pname(x.idx) === '福德' ? '健康' : c); if (sh) { ps.push(`${x.hua === '忌' && ps.length ? '不過' : ''}${x.idx === last ? '' : ZS.psub[pname(x.idx)]}${sh.how}，${(sh.alt ? ZS.natHuaAlt : ZS.natHua)[x.hua]}`); last = x.idx; } }
-      const shaN = shaOf(mp).filter((x) => (c === '健康' ? SHB : { ...SHA, ...SHC[c] })[x]).slice(0, 2);
-      const sha = shaN.map((x) => `${trigOf(c, x)}，${(c === '健康' ? SHB : { ...SHA, ...SHC[c] })[x]}`).filter((q) => !usedP.has(q)); sha.forEach((q) => usedP.add(q));
-      let sf = c === '自我' ? '' : sfTone(mp, nh, c, true); const sfBad = sf && /^不過/.test(sf);
-      if (sfBad) { const parts = sf.replace(/^不過/, '').replace(/。$/, '').split('；').filter((q) => !usedP.has(q)); parts.forEach((q) => usedP.add(q)); sf = parts.length ? `不過${parts.join('；')}。` : ''; }
-      if (sf && !sfBad) ps.push(sf);
-      if (sha.length) ps.push(`${ps.some((q) => q.includes('不過')) ? '另外，' : '不過'}${sha.join('；')}。`);
-      if (sf && sfBad && !sha.length) ps.push(ps.some((q) => q.includes('不過')) ? sf.replace(/^不過/, '另外，') : sf);
-      const cw = !sha.length && !sfBad && !hz.some((x) => x.hua === '忌') && ZC.catWhen[c]?.[ms.some((x) => ZC.move.includes(x.name)) ? 'm' : 'q']; if (cw) ps.push(cw[0]);
-      const shaA = shaN.length ? shaN : sfBad ? Z.sanfang(mp).flatMap((i) => chart.palaces[i].stars.map((x) => x.name)).filter((x) => Z.BAD.includes(x) && ZC.shaDo[x]) : [];
-      const ji = hz.find((x) => x.hua === '忌'), shj = ji && shOf(ji.star, '忌', c);
-      const adv = [lead ? (ZS.natDo[c] || (c === '感情' ? D.starLove : D.starDo))[lead] : '', shj ? (shj.alt ? shj.ds : shj.dd.replace(/。$/, '')) : '', ...shaA.map((x) => (c === '健康' ? ZC.shaDoB : ZC.shaDo)[x]).filter((q) => q && !usedP.has(q)).slice(0, 1), cw ? cw[1] : ''].filter(Boolean); { const fl = adv.flatMap((q) => q.split('；')).filter((q) => q && !usedP.has(q)); adv.length = 0; adv.push(...new Set(fl)); adv.forEach((q) => usedP.add(q)); }
-      const cat = { key: c, by: `看${CAT_PALS[c].map((n) => (n === '命宮' ? '命宮' : n + '宮')).join('、')}的主星、生年四化和三方四正`, paras: [ps.join(''), ...(adv.length ? [`建議：${adv.join('；')}。`] : [])].map(spG), flat: false };
+      if (!own.length) ps.push(ZC.nat6Empty.replace('{pal}', pn(ln)).replace('{opp}', pn(pname(Z.opposite(mp)))).replace('{stars}', ms.map((x) => x.name).join('、')));
+      ps.push(base[0]);
+      const around = Z.sanfang(mp).filter((i) => i !== mp);
+      const sha = [...shaOf(mp), ...around.flatMap((i) => shaOf(i))].filter((x) => ZC.nat6Sha[c][x]);
+      if (sha[0]) ps.push(ZC.nat6Sha[c][sha[0]]);
+      const hz = nh.filter((x) => x.idx === mp).sort((a, b) => PRI[a.hua] - PRI[b.hua])[0];
+      if (hz) ps.push(ZC.nat6Hua[c][hz.hua]);
+      const gs = [mp, ...around].flatMap((i) => chart.palaces[i].stars.map((x) => HG[x.name])).filter(Boolean);
+      if (gs[0] && ps.length < 4) ps.push(ZC.nat6Help[c][gs[0]]);
+      if (ms[1] && ZC.brings[ms[1].name]) ps.push(ZC.nat6Two[c].replace('{w}', own.length ? '同一宮還有' : '借來的還有').replace('{s2}', ms[1].name).replace('{tr}', ZC.brings[ms[1].name]));
+      const cat = { key: c, by: `看${pn(ln)}的主星、生年四化、煞星和吉星`, paras: [ps.join(''), `建議：${base[1]}。`].map(spG), flat: false };
       if (c === '感情') {
         const fq = chart.palaces[nIdx('夫妻')], fh = fq.stars.filter((x) => x.hua).sort((a, b) => PRI[a.hua] - PRI[b.hua])[0];
         const nG = fq.stars.filter((x) => Z.GOOD.includes(x.name)).length, nB = fq.stars.filter((x) => Z.BAD.includes(x.name)).length;

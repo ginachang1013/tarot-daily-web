@@ -22,7 +22,7 @@ for (let i = 0; i < N; i++) {
   const ming = L.slice(i1 + 1, i2).join(''), basic = L.slice(i2 + 1, i3).join(''), pals = L.slice(i3 + 1, i4).filter((x) => cj(x) > 40), cats = L.slice(i4, i5 > 0 ? i5 : undefined).join('');
   const dec = i5 > 0 ? L.slice(i5 + 1, i6 > 0 ? i6 : undefined).join('') : '';
   len.六類每類.push(Math.round(cj(L.slice(i4 + 2, i5 > 0 ? i5 : undefined).filter((x) => !/^(看|感情|工作|財務|人際|健康|自我|單身|有伴)$/.test(x) && !/^看.*三方四正$/.test(x)).join('')) / 6)); if (dec) len.大限.push(cj(dec));
-  { const cs = sens(cats).filter((x) => !/^看/.test(x)); const d6 = cs.filter((x, k) => cs.indexOf(x) !== k); if (d6.length) add('六類自己重複', `${tag} ${d6[0]}`); for (const x of cs) if ((pals.join('') + ming + basic).includes(x)) add('六類跟十二宮、命宮或命盤基本重複', `${tag} ${x}`); }
+  { const cs = sens(cats).filter((x) => !/^看/.test(x)).map((x) => x.replace(/^[^，]{0,12}，/, '')).filter((x) => x.length >= 10); const d6 = cs.filter((x, k) => cs.indexOf(x) !== k); if (d6.length) add('六類自己重複', `${tag} ${d6[0]}`); for (const x of cs) if ((pals.join('') + ming + basic).includes(x)) add('六類跟十二宮、命宮或命盤基本重複', `${tag} ${x}`); }
   const isEmpty = /借對宮/.test(ming); if (isEmpty) emptyN++;
   if (HOLE.test(ming + basic)) add('缺字或標點', `${tag} ${(ming + basic).match(HOLE)[0]}`);
   for (const sub of ['三方四正', '生年四化', '身宮', '五行局、命主、身主']) if (!L.slice(i2, i3).includes(sub)) add('少了子標題', `${tag} ${sub}`);
