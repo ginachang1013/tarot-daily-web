@@ -31,7 +31,7 @@ for (const [date, time, pl, gender] of births) {
   // 相鄰兩年同一類：課題不能相同，相同的內文句最多一句
   if (kind === 'y') for (let i = 1; i < pages.length; i++) for (const c of (pages[i].cats || []).filter((x) => !ONLY || ONLY.includes(x.key))) {
     const c0 = (pages[i - 1].cats || []).find((x) => x.key === c.key); if (!c0) continue;
-    const sens = (cc) => (cc.paras || []).flatMap((p) => String(p).split(/(?<=。)/)).map(norm).filter((x) => x.length >= 12);
+    const sens = (cc) => (cc.paras || []).flatMap((p) => String(p).split(/(?<=。)/)).map(norm).filter((x) => x.length >= 12 && !x.includes('M'));  // 時間點的月份句另外算
     const tmOf = (cc) => (String((cc.paras || [])[0] || '').split('。')[0].match(/(?:課題是|功課是|要做的是|重點是)(.+)$/) || [])[1] || '';
     const a = sens(c0), b = sens(c), same = b.filter((x) => a.includes(x)), t0 = tmOf(c0), t1 = tmOf(c);
     if (t1 && t0 === t1) { bad++; console.log(`${date} ${2025 + i}→${2026 + i} ${c.key} 課題相同：${t1}`); }

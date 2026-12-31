@@ -226,7 +226,7 @@ function proseGen(a, Y, facts, evs, page, opt = {}) {
   // 第二段：早期訊號和怎麼做
   if (theme) {
     const here = (t, w) => t.replace(/這段時間/g, w || Y);
-    let p2 = pickU(PG.sign[tTone > 0 ? 'pos' : tTone < 0 ? 'neg' : 'mid'], k + 5).replace('{s}', theme.card.sg).replace('發現你發現', '發現').replace('當你發現', '當') + here(theme.card.dd[0], theme.win);
+    let p2 = (theme.card.sg ? pickU(PG.sign[tTone > 0 ? 'pos' : tTone < 0 ? 'neg' : 'mid'], k + 5) : '').replace('{s}', theme.card.sg).replace('發現你發現', '發現').replace('當你發現', '當') + here(theme.card.dd[0], theme.win);
     if (sup && sup.sg && sup.sg === -tTone) p2 += here(sup.card.dd[(page.seed + 1) % sup.card.dd.length], sup.win);
     else if (theme.card.dd.length > 1) p2 += here(theme.card.dd[1], theme.win);
     out.push(p2);
@@ -564,7 +564,7 @@ async function makeBazi() {
     const j0 = B.judgeOf(chart, sgd), j1 = zhiJ({ god: bgd, ch: gz[1] });
     const gods = [[sgd, j0, 2, wins[0]], [bgd, j1, 1, wins[1]]];
     for (const [god, j, w, win] of gods) { const g = B.GROUP[god]; if (j !== 'mid') put(G2CAT[g], `${G2CAT[g]}|${g}|${j}`, w, win, j === 'fav' ? 1 : -1, god); }
-    if (gods.some(([god]) => B.GROUP[god] === '食傷') && B.judgeOf(chart, '正官') === 'unfav') put('工作', '工作|shiguan|unfav', 1.9, '', -1);
+    if (kind !== '流年' && gods.some(([god]) => B.GROUP[god] === '食傷') && B.judgeOf(chart, '正官') === 'unfav') put('工作', '工作|shiguan|unfav', kind === '流年' ? 1.0 : 1.9, '', -1);
     const gd = gender();
     if (gd === '男' || gd === '女') {
       const spg = gd === '女' ? '官殺' : '財', cg = gd === '女' ? '食傷' : '比劫';
@@ -576,11 +576,11 @@ async function makeBazi() {
     // 流年：今年的天干、地支十神對錢和感情的影響
     if (kind === '流年') for (const [god, j, w, win] of gods) {
       if (j === 'mid') continue;
-      for (const c of ['財務', '感情']) { if (c === '感情' && gd !== '男' && gd !== '女') continue; if (out.some((f) => f.c === c && f.god === god)) continue; put(c, `${c}|g|${god}|${j}`, w === 2 ? 1.3 : 0.8, win, j === 'fav' ? 1 : -1, god); }
+      for (const c of ['財務', '感情', '工作', '人際', '健康', '自我']) { if (c === '感情' && gd !== '男' && gd !== '女') continue; if (out.some((f) => f.c === c && f.god === god)) continue; put(c, `${c}|g|${god}|${j}`, w === 2 ? 1.3 : 0.8, win, j === 'fav' ? 1 : -1, god); }
     }
     if (B.shenshaOf(chart, gz[1]).includes('桃花')) put('感情', '感情|peach|fav', 0.5, '', 1);
-    if (j0 === 'unfav' && j1 === 'unfav') put('健康', '健康|both|unfav', 1.5, '', -1);
-    if (j0 === 'fav' && j1 === 'fav') put('健康', '健康|both|fav', 1.5, '', 1);
+    if (j0 === 'unfav' && j1 === 'unfav') put('健康', '健康|both|unfav', kind === '流年' ? 1.0 : 1.5, '', -1);
+    if (j0 === 'fav' && j1 === 'fav') put('健康', '健康|both|fav', kind === '流年' ? 1.0 : 1.5, '', 1);
     if (chart.strength === 'weak' && !chart.special && gods.some(([god, j]) => B.GROUP[god] === '官殺' && j === 'unfav')) put('健康', '健康|pressure|unfav', 1, '', -1);
     for (const r of B.relations(chart, gz)) {
       if (['chong', 'he', 'xing', 'hai'].includes(r.kind)) {
@@ -637,8 +637,8 @@ async function makeBazi() {
       let fs = facts.filter((f) => f.c === c.key);
       if (pY && fs.length) {
         const pT = shownTm(c.key), t0 = thOf(fs), pl = new Set(pY[1].filter((f) => f.c === c.key).flatMap((f) => f.card.lk || []));
-        fs = fs.map((f) => { const lk = (f.card.lk || []).filter((q) => !pl.has(q)); return lk.length && lk.length < f.card.lk.length ? { ...f, card: { ...f.card, lk } } : f; });
-        if (pT && t0.card.tm === pT) { const rest = fs.filter((f) => f.card.tm !== pT); fs = rest.length ? [...rest.map((f) => ({ ...f, w: f.w + 2 })), ...fs.filter((f) => f.card.tm === pT).map((f) => ({ ...f, w: 0.3 }))] : fs.map((f) => (f.card.tm === pT ? { ...f, card: { ...f.card, open: '{a}方面，{Y}跟前一年一樣要{tm}。' } } : f)); }
+        fs = fs.map((f) => { const lk = (f.card.lk || []).filter((q) => !pl.has(q)); return lk.length < f.card.lk.length ? { ...f, card: { ...f.card, lk: lk.length ? lk : f.card.lk.slice(0, 1) } } : f; });
+        if (pT && t0.card.tm === pT) { const rest = fs.filter((f) => f.card.tm !== pT); fs = rest.length ? [...rest.map((f) => ({ ...f, w: f.w + 2 })), ...fs.filter((f) => f.card.tm === pT).map((f) => ({ ...f, w: 0.3 }))] : fs.map((f) => (f.card.tm === pT ? { ...f, card: { ...f.card, open: '{a}方面，{Y}跟前一年一樣要{tm}。', sg: '' } } : f)); }
       }
       const dayY = facts.some((f) => /\|(chong|chongp|he|xing|hai)\|day$/.test(f.key)), evs = tally ? tallyEvs(tally, c.key, y, kind === '流年' && !dayY, kind === '流年' ? [B.tenGod(chart.dm, gz[0]), B.tenGod(chart.dm, B.HIDE[gz[1]][0]), ...(dp ? [dp.d.stemGod, dp.d.branchGod] : [])] : null) : [];
       if (!fs.length && !evs.length) { const o0 = (old[0] || '').split('。')[0]; const a1 = c.key === '財務' ? '錢的事' : AREA_BOX(c.key); const HD = [`${Y}${a1}稍微費力，但沒有特別集中的時候，步調放慢一點、別把事情排太滿就好。`, `${a1}在${Y}會比平常多花一點力氣，不過沒有哪一段特別難，照自己的節奏慢慢來。`, `${Y}${a1}要多花一點心思，但起伏不大，事情一件一件處理就好。`], SM = [`${Y}${a1}偏順，沒有特別要注意的時候，想做的事照自己的步調推進就好。`, `${a1}在${Y}整體偏順，想推的事可以照計畫往前走。`, `${Y}${a1}走得比較順，沒有特別卡的時候，可以多做一點想做的事。`];
@@ -650,6 +650,8 @@ async function makeBazi() {
         c.paras = [spG(pick), ...proseGen(a, Y, [], evs, page)]; }
       else {
         const dg = dp && (dp.front ? dp.d.stemGod : dp.d.branchGod), srt = [...fs].sort((p, q) => q.w - p.w), nT = srt.find((f) => f.sg < 0), th0 = nT && nT.w >= 0.55 * srt[0].w ? nT : srt[0];
+        if (pY) { const g1 = gzOf(y - 1), dp1 = dayunPart(y - 1), pe = new Set(tallyEvs(monthTally(y - 1), c.key, y - 1, true, [B.tenGod(chart.dm, g1[0]), B.tenGod(chart.dm, B.HIDE[g1[1]][0]), ...(dp1 ? [dp1.d.stemGod, dp1.d.branchGod] : [])]).map((e) => e.t)); for (let i = evs.length - 1; i >= 0; i--) if (pe.has(evs[i].t)) evs.splice(i, 1); }
+        for (let i = evs.length - 1; i >= 0; i--) if (fs.some((f) => f !== th0 && f.card.th && evs[i].t.startsWith(f.card.th + '，'))) evs.splice(i, 1);
         for (const e of evs) if (th0?.card.th && e.t.startsWith(th0.card.th + '，')) e.t = `前面說的情況會更明顯，${e.t.slice(th0.card.th.length + 1)}`;
         const tie0 = (c.key === '感情' || c.key === '財務') && dg && th0?.god === dg ? (th0.sg < 0 ? '這也是這幾年一直要面對的事，今年特別明顯。' : '這也是這幾年比較順的地方，今年特別好用。') : '', tie = page.tpl.has(tie0) ? '' : (page.tpl.add(tie0), tie0);
         c.paras = proseGen(AREA[c.key], Y, fs, evs, page, tie ? { ctx: tie } : {});
