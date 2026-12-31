@@ -2289,7 +2289,7 @@ async function makeZiwei() {
       const sha = [...shaOf(mp), ...around.flatMap((i) => shaOf(i))].filter((x) => ZC.nat6Sha[c][x]);
       if (sha[0]) ps.push(ZC.nat6Sha[c][sha[0]]);
       const hz = nh.filter((x) => x.idx === mp).sort((a, b) => PRI[a.hua] - PRI[b.hua])[0];
-      if (hz) ps.push(ZC.nat6Hua[c][hz.hua]);
+      if (hz) ps.push((sha[0] && hz.hua !== '忌' ? '不過' : '') + ZC.nat6Hua[c][hz.hua]);
       const gs = [mp, ...around].flatMap((i) => chart.palaces[i].stars.map((x) => HG[x.name])).filter(Boolean);
       if (gs[0] && ps.length < 4) ps.push(ZC.nat6Help[c][gs[0]]);
       if (ms[1] && ZC.brings[ms[1].name]) ps.push(ZC.nat6Two[c].replace('{w}', own.length ? '同一宮還有' : '借來的還有').replace('{s2}', ms[1].name).replace('{tr}', ZC.brings[ms[1].name]));
