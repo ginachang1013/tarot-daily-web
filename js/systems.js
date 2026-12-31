@@ -2285,14 +2285,19 @@ async function makeZiwei() {
       const ps = [];
       if (!own.length) ps.push(ZC.nat6Empty.replace('{pal}', pn(ln)).replace('{opp}', pn(pname(Z.opposite(mp)))).replace('{stars}', ms.map((x) => x.name).join('、')));
       ps.push(base[0]);
+      if (ms[1] && ZC.nat6Pair[c][ms[1].name]) ps.push(ZC.nat6Pair[c][ms[1].name]);
       const around = Z.sanfang(mp).filter((i) => i !== mp);
       const sha = [...shaOf(mp), ...around.flatMap((i) => shaOf(i))].filter((x) => ZC.nat6Sha[c][x]);
-      if (sha[0]) ps.push(ZC.nat6Sha[c][sha[0]]);
+      const pickV = (v) => (Array.isArray(v) ? v[(mp + nh.reduce((t, x) => t + x.idx, 0)) % v.length] : v);
+      if (sha[0]) ps.push(pickV(ZC.nat6Sha[c][sha[0]]));
       const hz = nh.filter((x) => x.idx === mp).sort((a, b) => PRI[a.hua] - PRI[b.hua])[0];
       if (hz) ps.push((sha[0] && hz.hua !== '忌' ? '不過' : '') + ZC.nat6Hua[c][hz.hua]);
+      const sn = ZC.nat6Sec[c], si = sn ? nIdx(sn) : -1;
+      if (si >= 0) { const h2 = nh.filter((x) => x.idx === si).sort((a, b) => PRI[a.hua] - PRI[b.hua])[0], s2 = shaOf(si)[0], T = ZC.nat6SecTxt[c];
+        const line = h2 && (h2.hua === '忌' || h2.hua === '祿') ? T[h2.hua] : s2 ? T.sha.replace('{pal}', pn(sn)).replace('{s}', s2).replace('{eff}', (ZC.nat6SecEff[c] || ZC.nat6SecEff.g)[s2] || ZC.nat6SecEff.g[s2]) : h2 ? T[h2.hua] : '';
+        if (line) ps.push(line); }
       const gs = [mp, ...around].flatMap((i) => chart.palaces[i].stars.map((x) => HG[x.name])).filter(Boolean);
-      if (gs[0] && ps.length < 4) ps.push(ZC.nat6Help[c][gs[0]]);
-      if (ms[1] && ZC.brings[ms[1].name]) ps.push(ZC.nat6Two[c].replace('{w}', own.length ? '同一宮還有' : '借來的還有').replace('{s2}', ms[1].name).replace('{tr}', ZC.brings[ms[1].name]));
+      if (gs[0] && ps.length < 5) ps.push(ZC.nat6Help[c][gs[0]]);
       const cat = { key: c, by: `看${pn(ln)}的主星、生年四化、煞星和吉星`, paras: [ps.join(''), `建議：${base[1]}。`].map(spG), flat: false };
       if (c === '感情') {
         const fq = chart.palaces[nIdx('夫妻')], fh = fq.stars.filter((x) => x.hua).sort((a, b) => PRI[a.hua] - PRI[b.hua])[0];
