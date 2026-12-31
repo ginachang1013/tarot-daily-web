@@ -2293,7 +2293,7 @@ async function makeZiwei() {
       const hz = nh.filter((x) => x.idx === mp).sort((a, b) => PRI[a.hua] - PRI[b.hua])[0];
       if (hz) ps.push((sha[0] && hz.hua !== '忌' ? '不過' : '') + ZC.nat6Hua[c][hz.hua]);
       const sn = ZC.nat6Sec[c], si = sn ? nIdx(sn) : -1;
-      if (si >= 0) { const h2 = nh.filter((x) => x.idx === si).sort((a, b) => PRI[a.hua] - PRI[b.hua])[0], s2 = shaOf(si)[0], T = ZC.nat6SecTxt[c];
+      if (si >= 0) { const h2 = nh.filter((x) => x.idx === si).sort((a, b) => PRI[a.hua] - PRI[b.hua])[0], s2 = shaOf(si).find((x) => x !== sha[0]), T = ZC.nat6SecTxt[c];
         const line = h2 && (h2.hua === '忌' || h2.hua === '祿') ? T[h2.hua] : s2 ? T.sha.replace('{pal}', pn(sn)).replace('{s}', s2).replace('{eff}', (ZC.nat6SecEff[c] || ZC.nat6SecEff.g)[s2] || ZC.nat6SecEff.g[s2]) : h2 ? T[h2.hua] : '';
         if (line) ps.push(line); }
       const gs = [mp, ...around].flatMap((i) => chart.palaces[i].stars.map((x) => HG[x.name])).filter(Boolean);
