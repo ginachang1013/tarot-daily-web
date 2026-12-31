@@ -3,7 +3,7 @@
 import { card, OTHER, SPREADS } from './cards.js';
 import { h } from './util.js';
 import { renderMarkdown, splitKeyPoint } from './markdown.js';
-import { keyPointText, relations, singleNotes } from './quick-prose.js';
+import { yesNoLean, keyPointText, relations, singleNotes } from './quick-prose.js';
 
 // 常見位置名稱的意思（內建牌陣的位置會自動加進來）
 const POSITION_MEANING = {
@@ -91,7 +91,7 @@ export function quickReading(reading, { topic = '', by = '', meanings = {} } = {
 
   // ---- 重點 ----
   // 是非題先講整體傾向，再講牌
-  const lean = /嗎[？?]?\s*$/.test(question) && main.length ? yesNoLean(main) : null;
+  const lean = main.length && /嗎[？?]?\s*$/.test(question) ? yesNoLean(main) : null;
   const keyPoint = keyPointText({ main, jumpers, bottom, lean, topic });
 
   // ---- 每張牌 ----
@@ -122,16 +122,6 @@ export function quickReading(reading, { topic = '', by = '', meanings = {} } = {
     others.length ? ['## 其他牌卡', `另外抽了${others.map((x) => `「${x.customName || x.cardID || '未命名'}」${x.deckName ? `（${x.deckName}）` : ''}`).join('、')}。這類牌卡沒有內建牌義，可以搭配牌卡的說明書一起看。`, ''] : [],
   ].flat();
   return { keyPoint, topic, topicLine, markdown: md.join('\n').trim() };
-}
-
-function yesNoLean(cards) {
-  const up = cards.filter((x) => !x.isReversed).length;
-  const down = cards.length - up;
-  const n = cards.length;
-  const count = (rev, k) => (n === 1 ? `抽到${orient(rev)}` : k === n ? `${n} 張都是${orient(rev)}` : `${orient(rev)} ${k} 張、${orient(!rev)} ${n - k} 張`);
-  if (up > down) return { dir: 1, text: `整體偏向「可以」：${count(false, up)}，但還是要看${n === 1 ? '這' : '每'}張牌提醒的條件。` };
-  if (down > up) return { dir: -1, text: `整體偏向「還不是時候」：${count(true, down)}，先處理牌裡提到的卡點，再往前走。` };
-  return { dir: 0, text: '正逆位各半，答案還沒定下來，取決於你接下來怎麼做。' };
 }
 
 /** 把快速解讀畫成畫面元素（紀錄頁的分頁和抽牌後的視窗共用） */

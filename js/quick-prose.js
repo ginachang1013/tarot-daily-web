@@ -8,7 +8,11 @@ const SUIT_ZH = { wands: '權杖', cups: '聖杯', swords: '寶劍', pentacles: 
 const isMajor = (x) => x.c.arcana === 'major';
 const isCourt = (x) => !isMajor(x) && x.c.number > 10;
 const P = (x) => PHRASES[x.cardID][x.isReversed ? 1 : 0];
-const tone = (x) => P(x)[0], state = (x) => P(x)[1], noun = (x) => P(x)[2], act = (x) => P(x)[3];
+const tone = (x) => P(x)[0], state = (x) => P(x)[1], act = (x) => P(x)[2];
+// 講事情的句子不加「你」，講人的才加
+const MATTER = /^(事情|情況|步調慢慢|原本|變動|很多事|努力|進度|意見|表面|遺憾|選項|難過|擔心慢慢|最難|機會|根基|條件|最缺|有人|瞞著|同樣|好幾個|付出多少|有件事|開心的事|走到圓滿|家裡|早就|只差|拖著|有給|身邊的氣氛|有實際|日子)/;
+const you = (x) => (MATTER.test(state(x)) ? '' : '你') + state(x);
+const self = (x) => (MATTER.test(state(x)) ? '' : '自己') + state(x);
 const end = (t) => (/[。！？]$/.test(t) ? t : `${t}。`);
 /** 句子裡本來就有逗號時用分號隔開，才看得出哪一段講哪張牌 */
 const join = (parts) => parts.join(parts.some((p) => p.includes('，')) ? '；' : '，');
@@ -20,21 +24,22 @@ const NOT_TIME = /月亮|日常|生日|節日|年紀|天賦|天氣/;
 const isTime = (name) => !!TIME_NAME[name] || (TIME_LIKE.test(name) && !NOT_TIME.test(name));
 const CHOICE = /^選項\s*(.+?)\s*的(過程|結果)$/;
 
+/** 每個位置都講成一句完整的話；沒有內建意思的位置回傳 null */
 function placeOf(x) {
-  const name = x.positionName, s = state(x), n = noun(x), t = tone(x);
+  const name = x.positionName, t = tone(x), s = state(x);
   switch (name) {
-    case '過去': return `過去這段時間，${s}`;
-    case '現況': case '現在': case '目前': return `現在${s}`;
-    case '未來': case '近未來': return `接下來${s}`;
-    case '結果': case '結局': return `照這樣走下去，${s}`;
-    case '阻礙': return t > 0 ? `橫在中間的反而是助力：${n}` : `卡在中間的是${n}`;
-    case '根基': return `這件事的底層是${n}`;
-    case '目標': return t < 0 ? `說到目標，${s}` : `你心裡想要的是${n}`;
-    case '自我': return `你自己這邊，${s}`;
-    case '環境': return t < 0 ? `周圍帶來的是${n}` : `周圍給你的是${n}`;
-    case '希望與恐懼': return t > 0 ? `你暗自期待的是${n}` : `你放心不下的是${n}`;
-    case '優點': return t < 0 ? `優勢暫時被${n}蓋住了` : `對你有利的是${n}`;
-    case '缺點': return t > 0 ? `要留意的是別太依賴${n}` : `要留意的是${n}`;
+    case '過去': return `過去這段時間，${you(x)}`;
+    case '現況': case '現在': case '目前': return `現在${you(x)}`;
+    case '未來': case '近未來': return t < 0 ? `接下來要留意${self(x)}` : `接下來${you(x)}`;
+    case '結果': case '結局': return t < 0 ? `照這樣走下去，要小心${self(x)}` : `照這樣走下去，${you(x)}`;
+    case '阻礙': return t < 0 ? `目前卡住的地方，是${you(x)}` : t > 0 ? `眼前沒有太大的阻礙，${you(x)}` : `目前要先面對的，是${you(x)}`;
+    case '根基': return `往深處看，${you(x)}`;
+    case '目標': return t > 0 ? `你期待的樣子，是${s}` : `想到目標，${you(x)}`;
+    case '自我': return MATTER.test(s) ? `從你自己來看，${s}` : `至於你自己，${s}`;
+    case '環境': return `在周圍的環境裡，${you(x)}`;
+    case '希望與恐懼': return t < 0 ? `你最怕的是${self(x)}` : t > 0 ? `你最盼望的是${s}` : `你又期待又擔心的，是${self(x)}`;
+    case '優點': return t < 0 ? `優勢現在還使不出來，因為${you(x)}` : `對你有利的是${s}`;
+    case '缺點': return t > 0 ? `不足的地方不多，${you(x)}` : `要留意的是${self(x)}`;
     case '建議': case '指引': return `${name}這張牌要你${act(x)}`;
     default: return name && isTime(name) ? `${name}${s}` : null;
   }
@@ -46,7 +51,7 @@ function balance(main) {
   const rev = main.filter((x) => x.isReversed).length;
   const good = main.filter((x) => tone(x) > 0).length, hard = main.filter((x) => tone(x) < 0).length;
   const mood = hard * 2 > n ? -1 : good * 2 > n ? 1 : 0;
-  return { n, rev, good, hard, mood, turn: rev * 2 > n ? -1 : rev * 2 < n ? 1 : 0 };
+  return { n, rev, good, hard, mood };
 }
 
 const big = (b, main) => {
@@ -81,34 +86,33 @@ function split(main) {
 
 function opening(main, { seq, lean, topic, choice }) {
   const b = balance(main), [first, last] = trend(main);
-  const N = zh(b.n);
-  const count = b.rev === b.n ? `${N}張都是逆位` : b.rev === 0 ? `${N}張都是正位`
-    : b.turn < 0 ? `${N}張裡有${zh(b.rev)}張逆位` : b.turn > 0 ? `${N}張裡有${zh(b.n - b.rev)}張正位` : '正位和逆位各半';
   if (choice && !lean) return big(b, main);
-  // 正逆位和牌面說的事不同方向時，要先講清楚，不然前後會打架
-  const clash = b.turn * b.mood < 0 ? (b.mood > 0 ? '說的多半是難關正在過去' : '說的卻多半是比較辛苦的事') : '';
-  const path = seq && first < 0 && last > 0 ? '前面比較吃力，後面會慢慢順起來'
-    : seq && first > 0 && last < 0 ? '開頭比較順，後面要多留一點心' : '';
+  const path = seq && first < 0 && last > 0 ? '前面比較辛苦，後面會慢慢好轉' : seq && first > 0 && last < 0 ? '開頭比較順，後面要多留一點心' : '';
+  // 是非題的傾向已經講過整體順不順，這裡只補前後的變化
+  if (lean) return lean.text + (path ? end(path) : '') + big(b, main);
   const body = path || (b.mood < 0 ? (seq ? '這段時間' : '這件事') + SLOW[topic] : b.mood > 0 ? GO[topic] : '有順的地方，也有要調整的地方');
-  if (lean) {
-    // 傾向已經講過正逆位的張數和要先處理卡點，這裡只補它沒講到的
-    const more = [clash && `不過這些牌${clash}`, path].filter(Boolean).join('，');
-    return lean.text + (more ? end(more) : '') + big(b, main);
-  }
-  const head = clash ? `${count}，${clash}` : count;
-  // 牌面已經說難關正在過去，就不用再接「走得順」
-  const tail = clash && b.mood > 0 && !path ? '' : body;
-  return end([head, tail].filter(Boolean).join(clash ? '。' : '，')) + big(b, main);
+  // 張數只在整組同一個方向、又跟牌的意思一致時才提
+  const N = zh(b.n);
+  const count = b.n < 3 || path ? '' : b.rev === b.n ? (b.mood > 0 ? `雖然${N}張都是逆位，說的是難關正在過去，` : b.mood < 0 ? `${N}張都是逆位，` : '') : b.rev === 0 && b.mood > 0 ? `${N}張都是正位，` : '';
+  return end(count + body) + big(b, main);
+}
+
+/** 是非題的整體傾向：看牌說的事順不順，不是只數正逆位 */
+export function yesNoLean(main) {
+  const b = balance(main), d = Math.sign(b.good - b.hard), one = b.n === 1;
+  if (d > 0) return { dir: 1, text: `整體偏向「可以」，${one ? '這張牌說的是順的事' : '順的牌比較多'}，但還是要看${one ? '這' : '每'}張牌提醒的條件。` };
+  if (d < 0) return { dir: -1, text: `整體偏向「還不是時候」，${one ? '這張牌說的是比較吃力的事' : '吃力的牌比較多'}，先處理卡住的地方再往前走。` };
+  return { dir: 0, text: `答案還沒定下來，${one ? '' : '順的和吃力的牌差不多，'}要看你接下來怎麼做。` };
 }
 
 /** 照順序講，語氣轉折的地方用連接詞帶過去，每種連接詞只用一次 */
-function walk(cards, names) {
+function walk(cards, names, full) {
   const used = new Set();
   return cards.map((x, i) => {
-    const prev = i ? tone(cards[i - 1]) : null, t = tone(x), name = names[i];
-    if (prev !== null && prev < 0 && t > 0 && !used.has('up')) { used.add('up'); return `${name}開始好轉，${state(x)}`; }
-    if (prev !== null && prev > 0 && t < 0 && !used.has('down')) { used.add('down'); return `不過${name}${state(x)}`; }
-    return `${name}${state(x)}`;
+    const prev = i ? tone(cards[i - 1]) : null, t = tone(x), name = names[i], s = full(x) ? you(x) : state(x);
+    if (prev !== null && prev < 0 && t > 0 && !used.has('up')) { used.add('up'); return `${name}開始好轉，${s}`; }
+    if (prev !== null && prev > 0 && t < 0 && !used.has('down')) { used.add('down'); return `不過${name}${s}`; }
+    return `${name}${s}`;
   });
 }
 
@@ -139,7 +143,7 @@ function chunks(main, unnamed) {
     const turn = tone(one) * tone(two) < 0;
     const picks = turn ? [one, two] : [one, two].sort((a, b) => part.indexOf(a) - part.indexOf(b));
     const tell = unnamed
-      ? `講的是${noun(picks[0])}，${turn ? '不過' : ''}也會碰到${noun(picks[1])}`
+      ? `${you(picks[0])}；${turn ? '不過' : ''}有時候${state(picks[1])}`
       : join([`${picks[0].positionName}${state(picks[0])}`, `${turn ? '不過' : ''}${picks[1].positionName}${state(picks[1])}`]);
     return end(`${range}${MOOD[m][seen[m]++]}，${tell}`);
   }).join('');
@@ -177,18 +181,16 @@ function choiceText(main) {
 export function keyPointText({ main, jumpers = [], bottom = null, lean = null, topic = '' }) {
   const base = bottom ? `底牌${bottom.c.nameZh}提醒你，${BOTTOM[bottom.cardID]}。` : '';
   if (!main.length) {
-    const jump = jumpers.length ? `跳出來的${jumpers[0].c.nameZh}${jumpers[0].isReversed ? '逆位' : ''}說的是${noun(jumpers[0])}。` : '';
+    const jump = jumpers.length ? `跳出來的${jumpers[0].c.nameZh}${jumpers[0].isReversed ? '逆位' : ''}說的是${state(jumpers[0])}。` : '';
     return `這次沒有主要的牌，可以把它當成整件事的基調來看。${jump}${base}`;
   }
   if (main.length === 1) {
-    const x = main[0], t = tone(x), up = x.isReversed ? -1 : 1;
+    const x = main[0], t = tone(x);
     const name = `${x.c.nameZh}${x.isReversed ? '逆位' : '正位'}`;
-    // 傾向和牌面說的事不同方向時補一句
-    const clash = lean && lean.dir * t < 0 ? (t > 0 ? '不過這張逆位說的是難關正在過去。' : '不過這張牌說的是比較辛苦的事，過程不會太輕鬆。') : '';
-    const lead = lean ? '' : t && t !== up ? (t > 0 ? '，在這裡是好消息：' : '，說的卻是比較辛苦的事：') : '';
+    // 牌的意思跟正逆位給人的印象相反時，先講清楚
+    const lead = lean ? '說的是' : x.isReversed && t > 0 ? '，在這裡是好消息：' : !x.isReversed && t < 0 ? '，說的是比較辛苦的事：' : '，說的是';
     const place = x.positionName && !['指引', '建議'].includes(x.positionName) ? `「${x.positionName}」` : '這次';
-    const top = lean ? `${lean.text}${clash}${name}說的是${noun(x)}，也就是${state(x)}。` : `${place}抽到${name}${lead || '，說的是'}${state(x)}。`;
-    return `${top}${now(x)}${base}`;
+    return `${lean ? lean.text : `${place}抽到`}${name}${lead}${state(x)}。${now(x)}${base}`;
   }
 
   const unnamed = main.every((x) => !x.positionName);
@@ -205,8 +207,8 @@ export function keyPointText({ main, jumpers = [], bottom = null, lean = null, t
   if (seq) {
     const raw = main.map((x) => TIME_NAME[x.positionName] || x.positionName);
     const names = unnamed ? orderNames(main.length) : new Set(raw).size === raw.length ? raw : main.map((x) => x.positionName);
-    const body = main.length >= 6 ? chunks(main, unnamed) : sentences(walk(main, names), 2);
-    return `${head}${body}${now(last)}${base}`;
+    const body = main.length >= 6 ? chunks(main, unnamed) : sentences(walk(main, names, (x) => unnamed || !!TIME_NAME[x.positionName]), 2);
+    return `${head}${body}${main.length >= 6 ? wholeAct(main, (x) => (unnamed ? `${nth(main.indexOf(x) + 1)}的${x.c.nameZh}` : x.positionName), body) : now(last)}${base}`;
   }
   const label = (x) => (x.positionName ? `「${x.positionName}」` : nth(main.indexOf(x) + 1));
   // 建議或指引這張留到最後講，當成收尾
@@ -215,21 +217,33 @@ export function keyPointText({ main, jumpers = [], bottom = null, lean = null, t
   let body;
   if (rest.length >= 6 && known * 2 < rest.length) body = byMood(rest, (x) => label(x));
   else {
-    const parts = rest.map((x, i) => placeOf(x) || (i % 2 ? `${label(x)}這邊，${state(x)}` : `${label(x)}說的是${noun(x)}`));
+    const parts = rest.map((x, i) => placeOf(x) || (i % 2 ? `${label(x)}則是${state(x)}` : `${label(x)}這邊，${state(x)}`));
     body = sentences(parts, 2);
   }
-  return `${head}${body}${guide ? end(placeOf(guide)) : now(last)}${base}`;
+  return `${head}${body}${guide ? end(placeOf(guide)) : wholeAct(main, label, body)}${base}`;
 }
 
 /** 最後收在一件可以做的事 */
 const now = (x) => (tone(x) < 0 ? `${act(x)}。` : `這時候可以${act(x)}。`);
 
+/** 牌很多或位置沒有先後時，做法要顧到整組牌：先看結果和卡住的地方，再看最吃力的那張 */
+function wholeAct(main, label, body) {
+  const at = (name) => main.find((x) => x.positionName === name);
+  const result = at('結果') || at('結局'), block = at('阻礙');
+  if (block && tone(block) < 0) return `${result && tone(result) > 0 ? '結果看起來不錯，' : ''}先從卡住的地方開始，${act(block)}。`;
+  if (result && tone(result) < 0) return `想讓結果好一點，${act(result)}。`;
+  const hard = main.filter((x) => tone(x) < 0), pick = hard.find(isMajor) || hard[hard.length - 1];
+  if (!pick) return now(main[main.length - 1]);
+  // 前面還沒講到這張時，先說它講的是什麼
+  return `整組牌最需要留意的是${label(pick)}，${body.includes(state(pick)) ? '' : `${state(pick)}。`}${act(pick)}。`;
+}
+
 // ---- 牌的組合 ----
 const EL = {
-  fire: { zh: '火', is: '行動力', up: '有動力', down: '動力不穩' },
-  water: { zh: '水', is: '心情', up: '心情穩', down: '心情低' },
-  air: { zh: '風', is: '想法', up: '想得清楚', down: '想法亂' },
-  earth: { zh: '土', is: '實際的事', up: '實際的事做得穩', down: '實際的事不順' },
+  fire: { zh: '火', is: '行動力' },
+  water: { zh: '水', is: '心情' },
+  air: { zh: '風', is: '想法' },
+  earth: { zh: '土', is: '實際的事' },
 };
 const PULL = { 'fire-water': '一邊想快點行動，一邊還在顧感受', 'air-earth': '一邊在講道理，一邊要看實際條件' };
 const DOMINANT = {
@@ -283,19 +297,14 @@ export function relations(main) {
     if (!p) continue;
     const a = main[p.i], b = main[p.i + 1], A = label(p.i), B = label(p.i + 1), ea = EL[a.c.element], eb = EL[b.c.element];
     const ba = tone(a) < 0, bb = tone(b) < 0;
-    const both = a.isReversed && b.isReversed ? '兩張都是逆位，' : '';
-    const who = `${A}的${SUIT_ZH[a.c.suit]}（${ea.zh}，講${ea.is}）和${B}的${SUIT_ZH[b.c.suit]}（${eb.zh}，講${eb.is}）`;
+    const who = `${A}的${SUIT_ZH[a.c.suit]}（${ea.zh}，${ea.is}）和${B}的${SUIT_ZH[b.c.suit]}（${eb.zh}，${eb.is}）`;
+    const both = a.isReversed && b.isReversed ? '兩張都是逆位，' : '兩邊都比較吃力，';
     if (kind === 'support') {
-      const how = ba && bb ? `${both}${ea.is}不順的時候，${eb.is}也容易跟著受影響，先把其中一邊理出頭緒，另一邊會跟著鬆一點`
-        : ba ? `${ea.is}這邊比較卡，可以靠${eb.is}那邊補回來`
-          : bb ? `${eb.is}這邊比較卡，可以靠${ea.is}那邊拉一把`
-            : `${ea.is}顧好了，${eb.is}也會跟著順`;
-      out.push(`${who}相生，意思是兩邊會互相帶動：${how}。`);
+      out.push(`${who}相生，會互相影響。`, ba && bb ? `${both}一邊不順，另一邊也會跟著低落，先理好其中一邊就好。`
+        : ba || bb ? `${ba ? ea.is : eb.is}比較卡的時候，可以靠${ba ? eb.is : ea.is}補回來。` : `${ea.is}顧好了，${eb.is}也會跟著順。`);
     } else {
-      const how = ba && bb ? `${both}兩邊都卡的時候，先停一下，不要同時處理`
-        : ba || bb ? `先顧比較卡的${ba ? ea.is : eb.is}，另一邊可以等`
-          : '兩邊都顧得到，輪流來就好，不用二選一';
-      out.push(`${who}相剋，意思是兩邊想要的不一樣，${PULL[p.key]}。${how}。`);
+      out.push(`${who}相剋，${PULL[p.key]}。`, ba && bb ? `${both}先停一下，不要兩邊同時處理。`
+        : ba || bb ? `先顧比較卡的${ba ? ea.is : eb.is}，另一邊可以等。` : '輪流照顧就好，不用二選一。');
     }
   }
 

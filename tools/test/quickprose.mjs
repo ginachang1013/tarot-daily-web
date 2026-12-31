@@ -11,7 +11,7 @@ const N = Number(process.argv[2] || 4000), r = rng(77);
 const pick = (xs) => xs[Math.floor(r() * xs.length)];
 
 const flat = cards.flatMap((c) => [0, 1].flatMap((o) => PHRASES[c.id]?.[o]?.slice(1) || []));
-check('78 張牌正逆位都有短句和底牌句', cards.every((c) => [0, 1].every((o) => { const p = PHRASES[c.id]?.[o]; return p?.length === 4 && [-1, 0, 1].includes(p[0]) && p.slice(1).every((t) => t && !/[。「」]/.test(t)); }) && BOTTOM[c.id]));
+check('78 張牌正逆位都有短句和底牌句', cards.every((c) => [0, 1].every((o) => { const p = PHRASES[c.id]?.[o]; return p?.length === 3 && [-1, 0, 1].includes(p[0]) && p.slice(1).every((t) => t && !/[。「」]/.test(t)); }) && BOTTOM[c.id]));
 check('短句沒有兩張牌共用', new Set(flat).size === flat.length && new Set(Object.values(BOTTOM)).size === 78);
 check('16 張宮廷牌都有對應的人', cards.filter((c) => c.arcana === 'minor' && c.number > 10).every((c) => COURTS[c.id]?.length === 2));
 
@@ -49,7 +49,9 @@ for (let k = 0; k < N; k++) {
   const hard = T.filter((t) => t < 0).length, good = T.filter((t) => t > 0).length;
   if (/照現在的|走得比較順，照|錢的事比較穩|跟人相處比較順|狀態比較好|狀態不錯/.test(kp) && n > 1 && good <= hard) add('打架', kp);
   if (/不急著|不用急。/.test(kp.split('。')[0]) && n > 1 && hard <= good) add('打架', kp);
-  if (/後面會慢慢順起來/.test(kp) && /最後[一二兩三四]張比較吃力/.test(kp)) add('打架', kp);
+  if (/「可以」/.test(kp) && good <= hard) add('打架', kp);
+  if (/「還不是時候」/.test(kp) && hard <= good) add('打架', kp);
+  if (/後面會慢慢好轉/.test(kp) && /最後[一二兩三四]張比較吃力/.test(kp)) add('打架', kp);
   if (/全部都是正位，能量|能量流動/.test(combo)) add('打架', combo);
   (len[n] ||= []).push(kp.length);
 }
