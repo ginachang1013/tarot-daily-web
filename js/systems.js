@@ -211,7 +211,7 @@ function proseGen(a, Y, facts, evs, page, opt = {}) {
   // 第一段：課題、平常的樣子、另一個長時間的影響、這一年的背景
   if (theme) {
     const c = theme.card, w = theme.win;
-    let p1 = (c.open || pickU(PG.open)).replace('{Y}', Y).replace('{a}', a).replace('{tm}', c.tm) + (w ? pickU(PG.at, k + 1).replace('{w}', w) : '') + (c.lk.length > 1 && c.lk[1].startsWith('另') ? c.lk.join('') : c.lk[v % c.lk.length] + (c.lk.length > 1 ? c.lk[1 - v] : ''));
+    let p1 = (c.open || pickU(PG.open)).replace('{Y}', Y).replace('{a}', a).replace('{tm}', c.tm) + (w ? pickU(PG.at, k + 1).replace('{w}', w) : '') + (c.lkOrd || (c.lk.length > 1 && c.lk[1].startsWith('另')) ? c.lk.join('') : c.lk[v % c.lk.length] + (c.lk.length > 1 ? c.lk[1 - v] : ''));
     const sup2 = opt.two && sup && fs.find((f) => f !== theme && f !== sup && f.sg === tTone && f.card.th !== theme.card.th && f.card.th !== sup.card.th && !f.win);
     if (sup2) { p1 = pickU(PG.open).replace('{Y}', Y).replace('{a}', a).replace('{tm}', c.tm) + (w ? pickU(PG.at, k + 1).replace('{w}', w) : '') + c.lk[0]; page.tpl.add('x'); p1 += pickU(PG.whole[rel(sup2)], k + 4).replace('{t}', thLk(sup2.card)); }
     if (sup) {
@@ -2059,7 +2059,7 @@ async function makeZiwei() {
     const pk = x.hua === '祿' || x.hua === '忌';
     const l0 = pk ? `${sh.how}。` : `${ps}${sh.how}。`, l1 = pk ? base.lk[0] : base.lk[base.lk.length - 1];
     const bg0 = new Set([...sh.how].slice(0, -1).map((ch, i) => ch + sh.how[i + 1])), dup = l1 && [...bg0].filter((z) => l1.includes(z)).length / Math.max(1, bg0.size) >= 0.6;
-    return { tm: sh.tm || base.tm, th: `${ps}${sh.how}`, lk: dup ? [l0] : [l0, l1], sg: sh.alt ? base.sg : sh.sg, dd: sh.alt ? [`${sh.ds}。`, ...base.dd.filter((q) => { const bg = new Set([...sh.ds].slice(0, -1).map((ch, i) => ch + sh.ds[i + 1])); return [...bg].filter((z) => q.includes(z)).length / Math.max(1, bg.size) < 0.4; }).slice(0, 1)] : [sh.dd, base.dd[0]], tn: `${ps}${sh.how}，${sh.ds}`, star: x.star, hua: x.hua, pal: x.idx };
+    return { tm: base.tm, th: `${ps}${sh.how}`, lk: dup ? [l0] : [l1, l0], lkOrd: true, diff: `${ps}${sh.how}`, sg: sh.alt ? base.sg : sh.sg, dd: sh.alt ? [`${sh.ds}。`, ...base.dd.filter((q) => { const bg = new Set([...sh.ds].slice(0, -1).map((ch, i) => ch + sh.ds[i + 1])); return [...bg].filter((z) => q.includes(z)).length / Math.max(1, bg.size) < 0.4; }).slice(0, 1)] : [sh.dd, base.dd[0]], tn: `${ps}${sh.how}，${sh.ds}`, star: x.star, hua: x.hua, pal: x.idx };
   };
   /** 時間點：只挑跟這一類今年的主題有關的月份（或年份）：落在這一層這一類的宮位、同一顆星再被引動、落在主題的宮位 */
   const zwEvs = (c, units, Yk, th) => {
@@ -2102,7 +2102,7 @@ async function makeZiwei() {
     const good0 = t.advice['祿'][pname(yk)], good = used.has(good0) ? '' : (used.add(good0), good0), W = Y === '這十年' || Y === '這個月' ? Y : '這一年';
     const yw = (x) => (x || '').replaceAll('今年', Y);
     const tone = c === '財務' || c === '健康' ? '' : ms.map((x) => ZS.tone[x.name]).find(Boolean), sf0 = hs && !(sha.length && /阻力/.test(sfTone(yk, hs, c))) ? sfTone(yk, hs, c) : '', sft = used.has(sf0) ? '' : (used.add(sf0), sf0);
-    return { tm: yw(cc.tm), th: yw(cc.lk).replace(/。$/, ''), lk: [yw(cc.lk) + (sha.length ? `${W}也要留意：${sha.join('；')}。` : '') + sft], ex: (sha.length ? `${W}也要留意：${sha.join('；')}。` : '') + sft, sg: cc.sg,
+    return { tm: yw(cc.tm), th: yw(cc.lk).replace(/。$/, ''), lk: [yw(cc.lk) + (sha.length ? `${W}也要留意：${sha.join('；')}。` : '') + sft], bgs: [...ms, ...Z.majorsOf(chart.palaces[nIdx(nm === '命' ? '命宮' : nm)])].map((m) => (c === '財務' || c === '健康' ? ZS.natTone[c][m.name] : ZS.natTone.g[m.name])).filter(Boolean).map((t) => [t, c === '財務' || c === '健康' ? `${W}你${t}。` : `${W}${CSUB[c]}你會比較${t}。`]), ex: (sha.length ? `${W}也要留意：${sha.join('；')}。` : '') + sft, sg: cc.sg,
       dd: [yw(cc.dd) || '照平常的步調安排就好。'], tn: '' };
   };
   const zwCtx = (c, Y, base) => {
@@ -2136,7 +2136,11 @@ async function makeZiwei() {
       const decTie0 = thF && dec?.some((x) => x.idx === thF.card.pal && x.star === thF.card.star && x.hua === thF.card.hua) ? (thF.sg < 0 ? '這也是這十年一直要面對的課題，這一年特別明顯。' : '這也是這十年比較順的地方，這一年特別好用。') : '', decTie = page.used.has(decTie0) ? '' : (page.used.add(decTie0), decTie0);
       let ps;
       if (fs.length) ps = proseGen(ZA[c.key], Y, fs, evs2, page, { ctx: decTie + (cd ? cd.ex : '') });
-      else ps = cd ? proseGen(ZA[c.key], Y, [{ c: c.key, card: pT && cd.tm === pT ? { ...cd, open: '{a}方面，{Y}跟前一年一樣要{tm}。', lk: [cd.lk[0].split(/(?<=。)/).filter((z, i) => i === 0 || !pC?.lk[0].includes(z)).slice(1).join('') || cd.lk[0]] } : cd, w: 0.5, sg: 0, win: '' }], evs2, page) : [(SCQ[c.key] || '{W}這一塊沒有特別的事，照平常的步調就好。').replace('{W}', Y)];
+      else if (cd) {
+        const bg = (cd.bgs || []).find(([t]) => !evs2.some((e) => e.t.includes(t)))?.[1] || '', body = cd.lk[0].replace(cd.ex, '') + bg + cd.ex, cont = pT && cd.tm === pT;
+        const card = cont ? { ...cd, open: '{a}方面，{Y}跟前一年一樣要{tm}。', lk: [body.split(/(?<=。)/).filter((z, i) => i > 0 && !pC?.lk[0].includes(z)).join('') || body] } : { ...cd, lk: [body] };
+        ps = proseGen(ZA[c.key], Y, [{ c: c.key, card, w: 0.5, sg: 0, win: '' }], evs2, page);
+      } else ps = [(SCQ[c.key] || '{W}這一塊沒有特別的事，照平常的步調就好。').replace('{W}', Y)];
       c.paras = ps.map(spG);
       c.basis = [{ when: '依據', lines: dedupBasis(old.map((x) => x.replace(/\u0001.+?\u0001/g, '')), ps.join('')) }];
       c.n = old.length;
@@ -2212,7 +2216,7 @@ async function makeZiwei() {
       let last = -1;
       if (c !== '財務') for (const i of pals.slice(1)) { const m2 = msOf(i).ms[0]?.name; if (m2 && toneOf('g', m2)) { ps.push(`${ZS.psub[pname(i)]}你${toneOf('g', m2)}。`); last = i; if (c !== '自我') break; } }
       const hz = nh.filter((x) => pals.includes(x.idx)).sort((a, b) => PRI[a.hua] - PRI[b.hua]).slice(0, 2);
-      for (const x of hz) { const sh = shOf(x.star, x.hua, pname(x.idx) === '福德' ? '健康' : c); if (sh) { ps.push(`${x.idx === last ? '' : ZS.psub[pname(x.idx)]}${sh.how}，${(sh.alt ? ZS.natHuaAlt : ZS.natHua)[x.hua]}`); last = x.idx; } }
+      for (const x of hz) { const sh = shOf(x.star, x.hua, pname(x.idx) === '福德' ? '健康' : c); if (sh) { ps.push(`${x.hua === '忌' && ps.length ? '不過' : ''}${x.idx === last ? '' : ZS.psub[pname(x.idx)]}${sh.how}，${(sh.alt ? ZS.natHuaAlt : ZS.natHua)[x.hua]}`); last = x.idx; } }
       const sha = shaOf(mp).map((x) => (c === '健康' ? SHB : SHA)[x]).filter(Boolean);
       if (sha.length) ps.push(`也要留意：${sha.join('；')}。`);
       const sf = c === '自我' ? '' : sfTone(mp, nh, c, true); if (sf && !(sha.length && sf.includes('拖累'))) ps.push(sf);
