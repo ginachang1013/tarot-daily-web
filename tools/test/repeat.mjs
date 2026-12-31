@@ -18,6 +18,21 @@ if (kind === 'n') {
   if (bad) { console.log(`本命六類有 ${bad} 句跟十二宮重複`); process.exitCode = 1; } else console.log('通過：本命六類沒有重貼十二宮的句子');
   process.exit();
 }
+if (kind === 'l') {
+  // 感情的單身、有伴兩句：十年流年、一年十二個流月、一生的大運/大限，相鄰兩期不同，十期裡同一句最多 3 次
+  for (const [date, time, pl, gender] of births) {
+    const s = await sys(id, { date, time, place: { ...place(pl) }, gender });
+    const ds = s.decades?.() || [];
+    const sets = { 十年流年: Array.from({ length: 10 }, (_, i) => s.year(2026 + i)), 十二個流月: s.year(2026).periods.map((p) => s.detail(p)), 大運大限: id === 'astro' ? [] : ds.map((_, k) => s.decade(k)) };
+    for (const [nm, pages] of Object.entries(sets)) for (const f of ['single', 'partner']) {
+      const xs = pages.map((P) => (P.cats || []).find((c) => c.key === '感情')?.[f] || '');
+      for (let i = 1; i < xs.length; i++) if (xs[i] && xs[i] === xs[i - 1]) { bad++; console.log(`${date} ${nm} 相鄰兩期${f === 'single' ? '單身' : '有伴'}同句：${xs[i]}`); }
+      for (let i = 0; i + 10 <= Math.max(10, xs.length); i++) { const win = xs.slice(i, i + 10), cnt = new Map(); for (const x of win) if (x) cnt.set(x, (cnt.get(x) || 0) + 1); for (const [x, v] of cnt) if (v > 3) { bad++; console.log(`${date} ${nm} ${f === 'single' ? '單身' : '有伴'}出現 ${v} 次：${x}`); } }
+    }
+  }
+  if (bad) { console.log(`${id}：單身、有伴有 ${bad} 處重複`); process.exitCode = 1; } else console.log(`通過：${id} 單身、有伴相鄰兩期不同，十期最多 3 次`);
+  process.exit();
+}
 for (const [date, time, pl, gender] of births) {
   const s = await sys(id, { date, time, place: { ...place(pl) }, gender });
   const pages = kind === 'm' ? s.year(2026).periods.map((p) => s.detail(p)) : Array.from({ length: 10 }, (_, i) => s.year(2026 + i));

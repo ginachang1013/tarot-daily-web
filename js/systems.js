@@ -168,11 +168,21 @@ export function sayYear(o, label) {
   return out;
 }
 /** 流年頁、流月頁看的不是今年時，「今年」改寫成那一年的年份 */
-function yearWords(id, x) {
+/** 感情的單身、有伴兩句：照感情第一段最先講到的事挑主題，再照第幾期輪流用四組，相鄰兩期不同、十期裡同一句最多三次 */
+function loveTails(o, n, LT) {
+  const c = o?.cats?.find((x) => x.key === '感情'); if (!c || (!c.single && !c.partner) || !LT) return o;
+  const t = String((c.paras || []).find((x) => typeof x === 'string') || ''), head = t.split('。').slice(0, 3).join('。');
+  let best = null; for (const tp of LT.topics) { const m = head.match(new RegExp(tp.re)); if (m && (!best || m.index < best.i)) best = { i: m.index, tp }; }
+  const v = best ? best.tp.v : LT.gen, [sg, pt] = v[((n % v.length) + v.length) % v.length];
+  c.single = sg; c.partner = pt; return o;
+}
+async function yearWords(id, x) {
+  const LT = await texts('love-tails').catch(() => null);
   const cur = () => periodYear(id, x.periodAt(new Date()));
-  const year0 = x.year.bind(x), detail0 = x.detail.bind(x);
-  x.year = (y) => { const o = year0(y); return y === cur() ? o : sayYear(o, `${y} 年`); };
-  x.detail = (p) => { const o = detail0(p), y = periodYear(id, p); return y === cur() ? o : sayYear(o, `${y} 年`); };
+  const year0 = x.year.bind(x), detail0 = x.detail.bind(x), dec0 = x.decade?.bind(x);
+  x.year = (y) => { const o = loveTails(year0(y), y, LT); return y === cur() ? o : sayYear(o, `${y} 年`); };
+  x.detail = (p) => { const y = periodYear(id, p), o = loveTails(detail0(p), p.start ? p.start.getFullYear() * 12 + p.start.getMonth() : y, LT); return y === cur() ? o : sayYear(o, `${y} 年`); };
+  if (dec0) x.decade = (k) => loveTails(dec0(k), typeof k === 'number' ? k : new Date().getFullYear(), LT);
   return x;
 }
 export function resetSystems() { delete systems.bazi; delete systems.astro; delete systems.ziwei; birthCache = undefined; }
