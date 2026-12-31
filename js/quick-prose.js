@@ -109,7 +109,10 @@ export function yesNoLean(main) {
 function walk(cards, names, full) {
   const used = new Set();
   return cards.map((x, i) => {
-    const prev = i ? tone(cards[i - 1]) : null, t = tone(x), name = names[i], s = full(x) ? you(x) : state(x);
+    const prev = i ? tone(cards[i - 1]) : null, t = tone(x), name = names[i];
+    // 第一次講到人時說「你」，後面就不重複
+    const s = full(x) && !used.has('you') ? you(x) : state(x);
+    if (s !== state(x)) used.add('you');
     if (prev !== null && prev < 0 && t > 0 && !used.has('up')) { used.add('up'); return `${name}開始好轉，${s}`; }
     if (prev !== null && prev > 0 && t < 0 && !used.has('down')) { used.add('down'); return `不過${name}${s}`; }
     return `${name}${s}`;
