@@ -1,7 +1,8 @@
 // 同一句話不要年年出現：虛構生日、十年的流年（和一年十二個流月），每一類的句子最多出現 MAX 次。
 // 用法：node tools/test/repeat.mjs ziwei|bazi [y|m]
 import { sys, place } from './env.mjs';
-const [id = 'ziwei', kind = 'y'] = process.argv.slice(2);
+const [id = 'ziwei', kind = 'y', only = ''] = process.argv.slice(2);
+const ONLY = only ? only.split(',') : null;
 const MAX = 4;
 const births = [['1990-06-18', '19:20', '新竹', '女'], ['1985-11-02', '06:10', '台北', '男'], ['1998-03-27', '14:45', '高雄', '女'], ['2001-09-09', '03:30', '台中', '男'], ['1976-01-25', '22:05', '台南', '女'], ['1993-12-30', '11:40', '花蓮', '男']];
 const norm = (x) => x.replace(/(20\d\d|19\d\d) ?年/g, 'Y').replace(/今年|這一年/g, 'Y').replace(/農曆[閏]?.{1,3}月（[^）]*）/g, 'M').replace(/\d+\/\d+ 起的那個月|\d+(–\d+)? 月/g, 'M').trim();
@@ -23,7 +24,7 @@ for (const [date, time, pl, gender] of births) {
   const cnt = new Map();
   for (const P of pages) {
     const seen = new Set();
-    for (const c of P.cats || []) for (const p of c.paras || []) for (const sen of String(p).split(/(?<=。)/)) {
+    for (const c of (P.cats || []).filter((x) => !ONLY || ONLY.includes(x.key))) for (const p of c.paras || []) for (const sen of String(p).split(/(?<=。)/)) {
       const k = c.key + '|' + norm(sen); if (norm(sen).length < 12 || seen.has(k)) continue; seen.add(k); cnt.set(k, (cnt.get(k) || 0) + 1);
     }
   }
