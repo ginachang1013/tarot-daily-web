@@ -2185,7 +2185,7 @@ async function makeZiwei() {
       for (const x of hz) { const sh = shOf(x.star, x.hua, pname(x.idx) === '福德' ? '健康' : c); if (sh) { ps.push(`${x.idx === last ? '' : ZS.psub[pname(x.idx)]}${sh.how}，${(sh.alt ? ZS.natHuaAlt : ZS.natHua)[x.hua]}`); last = x.idx; } }
       const sha = shaOf(mp).map((x) => (c === '健康' ? SHB : SHA)[x]).filter(Boolean);
       if (sha.length) ps.push(`也要留意：${sha.join('；')}。`);
-      const sf = c === '自我' ? '' : sfTone(mp, nh, c, true); if (sf && !(sha.length && sf.includes('阻力'))) ps.push(sf);
+      const sf = c === '自我' ? '' : sfTone(mp, nh, c, true); if (sf && !(sha.length && sf.includes('拖累'))) ps.push(sf);
       const ji = hz.find((x) => x.hua === '忌'), shj = ji && shOf(ji.star, '忌', c);
       const adv = [lead ? (ZS.natDo[c] || (c === '感情' ? D.starLove : D.starDo))[lead] : '', shj ? (shj.alt ? shj.ds : shj.dd.replace(/。$/, '')) : ''].filter(Boolean);
       const cat = { key: c, by: `看${CAT_PALS[c].map((n) => (n === '命宮' ? '命宮' : n + '宮')).join('、')}的主星、生年四化和三方四正`, paras: [ps.join(''), ...(adv.length ? [`建議：${adv.join('；')}。`] : [])].map(spG), flat: false };
