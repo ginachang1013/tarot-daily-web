@@ -1708,7 +1708,7 @@ async function makeAstro() {
       const say = (x) => `${x.start.getFullYear()}${x.end.getFullYear() !== x.start.getFullYear() ? `–${x.end.getFullYear()}` : ''} 年：${x.text}`;
       const g1 = pickB(true), h1 = pickB(false);
       const dLead = boxLead(boxFacts(bag), { dots: 3, name: '' }, '這十年', co.cats.flatMap((c) => c.paras || []).join(''));
-      const yWhy = (yy, sg) => { const i = yy - y0, c = CATS.map((cc) => ({ cc, v: vals[cc][i] * sg })).sort((p, q) => q.v - p.v)[0]; const w = c && c.v > 0 ? whys[c.cc][i][sg > 0 ? 'p' : 'n'] : ''; return c && c.v > 0 ? `${yy} 年${({ 財務: '錢的事', 自我: '自己的狀態' }[c.cc] || AC.area[c.cc])}${sg > 0 ? '比較順' : '比較吃力'}${w ? `，${w.replace(/。$/, '')}` : ''}` : `${yy} 年${sg > 0 ? '整體比較順' : '整體比較吃力'}`; };
+      const yWhy = (yy, sg) => { const i = yy - y0, c = CATS.map((cc) => ({ cc, v: vals[cc][i] * sg })).sort((p, q) => q.v - p.v)[0]; const w = c && c.v > 0 ? whys[c.cc][i][sg > 0 ? 'p' : 'n'] : ''; return c && c.v > 0 ? `${yy} 年${({ 財務: '錢的事', 自我: '自己的狀態' }[c.cc] || AC.area[c.cc])}${sg > 0 ? '比較順' : '比較吃力'}${w ? `（${w.replace(/。$/, '')}）` : ''}` : `${yy} 年${sg > 0 ? '整體比較順' : '整體比較吃力'}`; };
       const yrsLine = (best.length || hard.length ? [...best.map((yy) => yWhy(yy, 1)), ...hard.map((yy) => yWhy(yy, -1))].join('；') + '。' : '十年裡沒有特別突出的順年或費力的年份。')
         + (g1 && h1 && say(g1).split('：')[0] === say(h1).split('：')[0] ? `${say(g1).split('：')[0]}是接下來的轉折，好的和要準備的同時出現：一方面${g1.text.replace(/。$/, '')}；另一方面${h1.text}` : (g1 ? `接下來的機會在 ${say(g1)}` : '') + (h1 ? `要先準備的在 ${say(h1)}` : ''));
       const basis = [g1 ? `機會：${g1.label}` : '', h1 ? `要準備的：${h1.label}` : ''].filter(Boolean).join('；');
