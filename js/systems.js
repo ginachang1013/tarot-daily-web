@@ -2083,7 +2083,7 @@ async function makeZiwei() {
     const SHA = { 擎羊: '衝勁太強，容易跟人硬碰硬', 陀羅: '事情容易拖著、卡住', 火星: '脾氣容易一下子上來', 鈴星: '壓力容易悶在心裡，表面沒事卻睡不好', 地空: '計畫想得多，真正做到的少，容易白忙一場', 地劫: '容易有意外的開銷' }, SHB = { 擎羊: '運動或做事容易衝過頭', 陀羅: '累了容易拖著不休息', 火星: '脾氣和身體都容易急躁', 鈴星: '壓力容易悶在心裡，表面沒事卻睡不好', 地空: '排好的作息常做不到', 地劫: '休息時間容易被突發的事佔掉' }, sha = shaOf(yk).map((x) => (c === '健康' ? SHB : SHA)[x]).filter(Boolean);
     const good0 = t.advice['祿'][pname(yk)], good = used.has(good0) ? '' : (used.add(good0), good0), W = Y === '這十年' || Y === '這個月' ? Y : '這一年';
     const yw = (x) => (x || '').replaceAll('今年', Y);
-    const tone = c === '財務' || c === '健康' ? '' : ms.map((x) => ZS.tone[x.name]).find(Boolean), sf0 = hs ? sfTone(yk, hs, c) : '', sft = used.has(sf0) ? '' : (used.add(sf0), sf0);
+    const tone = c === '財務' || c === '健康' ? '' : ms.map((x) => ZS.tone[x.name]).find(Boolean), sf0 = hs && !(sha.length && /阻力/.test(sfTone(yk, hs, c))) ? sfTone(yk, hs, c) : '', sft = used.has(sf0) ? '' : (used.add(sf0), sf0);
     return { tm: yw(cc.tm), th: yw(cc.lk).replace(/。$/, ''), lk: [yw(cc.lk) + (tone ? `${W}${CSUB[c]}${tone}。` : '') + (sha.length ? `${W}也要留意：${sha.join('；')}。` : '') + sft], sg: cc.sg,
       dd: [yw(cc.dd) || '照平常的步調安排就好。'], tn: '' };
   };
