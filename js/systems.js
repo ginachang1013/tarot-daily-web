@@ -2059,7 +2059,7 @@ async function makeZiwei() {
     const cc = pname(x.idx) === '福德' ? '健康' : catOf(x.idx), sh = shOf(x.star, x.hua, cc); if (!base) return base; if (!sh) return { ...base, pal: x.idx };
     const ps = ZS.psub[pname(x.idx)] || '';
     const pk = x.hua === '祿' || x.hua === '忌';
-    const l0 = pk ? `${sh.how}。` : `${ps}${sh.how}。`, l1 = pk ? base.lk[0] : base.lk[base.lk.length - 1];
+    const l0 = pk ? `${sh.how}。` : `${ps}${sh.how}。`, l1 = base.lk[0];
     const bg0 = new Set([...sh.how].slice(0, -1).map((ch, i) => ch + sh.how[i + 1])), dup = l1 && [...bg0].filter((z) => l1.includes(z)).length / Math.max(1, bg0.size) >= 0.6;
     return { tm: base.tm, th: `${ps}${sh.how}`, lk: dup ? [l0] : [l1, l0], lkOrd: true, diff: `${ps}${sh.how}`, sg: sh.alt ? base.sg : sh.sg, dd: sh.alt ? [`${sh.ds}。`, ...base.dd.filter((q) => { const bg = new Set([...sh.ds].slice(0, -1).map((ch, i) => ch + sh.ds[i + 1])); return [...bg].filter((z) => q.includes(z)).length / Math.max(1, bg.size) < 0.4; }).slice(0, 1)] : [sh.dd, base.dd[0]], tn: `${ps}${sh.how}，${sh.ds}`, star: x.star, hua: x.hua, pal: x.idx };
   };
@@ -2079,6 +2079,8 @@ async function makeZiwei() {
     return pickE;
   };
   /** 三方四正的助力和阻力，寫成白話 */
+  /** 煞星句依類別換說法；空字串表示這一類不寫 */
+  const SHC = { 感情: { 擎羊: '吵起來容易硬碰硬', 陀羅: '心結容易拖著不解', 鈴星: '不開心容易悶著', 地空: '期待容易落空', 地劫: '' }, 人際: { 地空: '幫了忙容易白費', 地劫: '容易因為人情花錢' }, 自我: { 地空: '想法容易落空', 地劫: '計畫容易被打亂' }, 工作: { 地劫: '容易有突發的狀況打亂進度' } };
   const sfTone = (Yk, hs, c, natal = false) => {
     const sf = Z.sanfang(Yk), G = new Set(), B = new Set(); let v = 0;
     for (const i of sf) for (const st of chart.palaces[i].stars) { if (Z.GOOD.includes(st.name)) { v++; G.add(st.name); } if (Z.BAD.includes(st.name)) { v--; B.add(st.name); } }
@@ -2100,7 +2102,7 @@ async function makeZiwei() {
     if (!cc) return null;
     const own = Z.majorsOf(chart.palaces[yk]), ms = (own.length ? own : Z.majorsOf(chart.palaces[Z.opposite(yk)])).slice(0, 2);
     const SD = c === '感情' ? D.starLove : D.starDo, sd = [...new Set(ms.map((x) => SD[x.name]).filter(Boolean))].filter((x) => !used.has(x)); sd.forEach((x) => used.add(x));
-    const SHA = { 擎羊: '衝勁太強，容易跟人硬碰硬', 陀羅: '事情容易拖著、卡住', 火星: '脾氣容易一下子上來', 鈴星: '壓力容易悶在心裡，表面沒事卻睡不好', 地空: '計畫想得多，真正做到的少，容易白忙一場', 地劫: '容易有意外的開銷' }, SHB = { 擎羊: '運動或做事容易衝過頭', 陀羅: '累了容易拖著不休息', 火星: '脾氣和身體都容易急躁', 鈴星: '壓力容易悶在心裡，表面沒事卻睡不好', 地空: '排好的作息常做不到', 地劫: '休息時間容易被突發的事佔掉' }, sha = shaOf(yk).map((x) => (c === '健康' ? SHB : SHA)[x]).filter(Boolean);
+    const SHA = { 擎羊: '衝勁太強，容易跟人硬碰硬', 陀羅: '事情容易拖著、卡住', 火星: '脾氣容易一下子上來', 鈴星: '壓力容易悶在心裡，表面沒事卻睡不好', 地空: '計畫想得多，真正做到的少，容易白忙一場', 地劫: '容易有意外的開銷' }, SHB = { 擎羊: '運動或做事容易衝過頭', 陀羅: '累了容易拖著不休息', 火星: '脾氣和身體都容易急躁', 鈴星: '壓力容易悶在心裡，表面沒事卻睡不好', 地空: '排好的作息常做不到', 地劫: '休息時間容易被突發的事佔掉' }, sha = shaOf(yk).map((x) => (c === '健康' ? SHB : { ...SHA, ...SHC[c] })[x]).filter(Boolean);
     const good0 = t.advice['祿'][pname(yk)], good = used.has(good0) ? '' : (used.add(good0), good0), W = Y === '這十年' || Y === '這個月' ? Y : '這一年';
     const yw = (x) => (x || '').replaceAll('今年', Y);
     const tone = c === '財務' || c === '健康' ? '' : ms.map((x) => ZS.tone[x.name]).find(Boolean), sf0 = hs && !(sha.length && /阻力/.test(sfTone(yk, hs, c))) ? sfTone(yk, hs, c) : '', sft = used.has(sf0) ? '' : (used.add(sf0), sf0);
@@ -2128,7 +2130,7 @@ async function makeZiwei() {
       const pF = prev ? prev.facts.filter((f) => f.c === c.key) : [], pC = prev && zwCard(c.key, Y, prev.base, new Set(), prev.hs), pT = prev && zwShown(c.key, Y, prev.prev, prev), t0 = zwTheme(fs);
       if (pT && t0 && t0.card.tm === pT) { const rest = fs.filter((f) => f.card.tm !== pT); const cd0 = !rest.length && zwCard(c.key, Y, base, new Set(), hs); fs = rest.length ? [...rest.map((f) => ({ ...f, w: f.w + 2 })), ...fs.filter((f) => f.card.tm === pT).map((f) => ({ ...f, w: 0.3 }))] : cd0 && cd0.tm !== pT ? [{ c: c.key, key: `ctx|${c.key}`, card: { ...cd0, lk: [cd0.lk[0].replace(cd0.ex, '')] }, w: 3, sg: 0, win: '' }, ...fs.map((f) => ({ ...f, w: 0.3 }))]
         : fs.map((f) => (f === t0 ? { ...f, card: { ...f.card, open: '{a}方面，{Y}跟前一年一樣要{tm}，' + (f.card.diff ? '不過起因不同：' : ''), lk: f.card.diff ? [`${f.card.diff}。`] : f.card.lk.slice(0, 1) } } : f)); }
-      if (prev) { const pl = new Set([...pF.flatMap((f) => f.card.lk || []), ...(pC ? [pC.lk[0].replace(pC.ex, '')] : [])].flatMap((q) => q.split(/(?<=。)/))); fs = fs.map((f) => { const lk = (f.card.lk || []).filter((q) => !q.split(/(?<=。)/).some((z) => pl.has(z))); return lk.length && lk.length < f.card.lk.length ? { ...f, card: { ...f.card, lk } } : f; }); }
+      if (prev) { const pl = new Set([...pF.flatMap((f) => f.card.lk || []), ...(pC ? [pC.lk[0].replace(pC.ex, '')] : [])].flatMap((q) => q.split(/(?<=。)/))); fs = fs.map((f) => { const lk = (f.card.lk || []).filter((q, i) => (f.card.lkOrd && i === 0) || !q.split(/(?<=。)/).some((z) => pl.has(z))); return lk.length && lk.length < f.card.lk.length ? { ...f, card: { ...f.card, lk } } : f; }); }
       const thF = zwTheme(fs), thK = thF?.key;
       const nm = MAIN_PAL[c.key], Yk = nm === '命' ? base : flowOf(base, nm);
       const evs = units ? zwEvs(c.key, units, Yk, thF).filter((e) => e.key === thK || !fs.some((f) => f.key === e.key)) : [];
@@ -2219,7 +2221,7 @@ async function makeZiwei() {
       if (c !== '財務') for (const i of pals.slice(1)) { const m2 = msOf(i).ms[0]?.name; if (m2 && toneOf('g', m2)) { ps.push(`${ZS.psub[pname(i)]}你${toneOf('g', m2)}。`); last = i; if (c !== '自我') break; } }
       const hz = nh.filter((x) => pals.includes(x.idx)).sort((a, b) => PRI[a.hua] - PRI[b.hua]).slice(0, 2);
       for (const x of hz) { const sh = shOf(x.star, x.hua, pname(x.idx) === '福德' ? '健康' : c); if (sh) { ps.push(`${x.hua === '忌' && ps.length ? '不過' : ''}${x.idx === last ? '' : ZS.psub[pname(x.idx)]}${sh.how}，${(sh.alt ? ZS.natHuaAlt : ZS.natHua)[x.hua]}`); last = x.idx; } }
-      const sha = shaOf(mp).map((x) => (c === '健康' ? SHB : SHA)[x]).filter(Boolean);
+      const sha = shaOf(mp).map((x) => (c === '健康' ? SHB : { ...SHA, ...SHC[c] })[x]).filter(Boolean);
       if (sha.length) ps.push(`也要留意：${sha.join('；')}。`);
       const sf = c === '自我' ? '' : sfTone(mp, nh, c, true); if (sf && !(sha.length && sf.includes('拖累'))) ps.push(sf);
       const ji = hz.find((x) => x.hua === '忌'), shj = ji && shOf(ji.star, '忌', c);
