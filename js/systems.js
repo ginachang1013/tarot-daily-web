@@ -2230,19 +2230,18 @@ async function makeZiwei() {
     const nm = (ms) => ms.map((x) => x.name).join('、'), tempo = (ms) => (ms.some((x) => ZC.move.includes(x.name)) ? 'm' : 'q');
     const kwOf = (n) => nt.star[n]?.kw || nt.auxKw?.[n] || '';
     // 命宮：平常的樣子
-    const M = msOf(soul), sp = chart.palaces[soul], ming = [];
-    const me = M.ms.map((x) => ZC.star[x.name]?.me).filter(Boolean);
+    const M = msOf(soul), ming = [];
+    const me = M.ms.map((x) => ZC.star[x.name]?.me).filter(Boolean).map((q, j) => (j ? q.replace(/^放到日常裡，/, '') : q));
     if (M.own) ming.push(me.join(''));
-    else if (M.ms.length) ming.push(ZC.empty.replace('{stars}', nm(M.ms)) + ZC.emptyLead.replace('{stars}', nm(M.ms)) + me.join(''));
-    const gd = sp.stars.filter((x) => Z.GOOD.includes(x.name)), bd = sp.stars.filter((x) => Z.BAD.includes(x.name)), lab = (xs) => xs.map((x) => `${x.name}（${nt.auxKw?.[x.name] || kwOf(x.name)}）`).join('、');
-    const aux = gd.length || bd.length ? (gd.length ? ZC.auxGood.replace('{list}', lab(gd)) : '') + (bd.length ? ZC.auxBad.replace('{list}', lab(bd)) : '') + ZC.auxEnd : '';
-    ming.push(aux + (M.ms.length ? ZC[tempo(M.ms) === 'm' ? 'dailyMove' : 'dailyStill'] : '') + (M.ms.map((x) => ZC.star[x.name]?.watch).filter(Boolean)[0] || ''));
+    else if (M.ms.length) ming.push(ZC.empty.replace('{stars}', nm(M.ms)) + ZC.emptyLead.replace('{stars}', nm(M.ms)) + me.join('').replace(/^放到日常裡，(你)?/, ''));
     // 三方四正
     const idxs = Z.sanfang(soul), sf = [ZC.sfHead];
     const iOf = (n) => idxs.find((i) => pname(i) === n);
     for (const [n, [pal, f]] of Object.entries(ZC.roles)) { const i = iOf(n); if (i == null) continue; const R = msOf(i); if (!R.ms.length) continue; sf.push(`${pal}${R.own ? '' : '沒有主星，借對宮的'}${nm(R.ms)}：${R.ms.map((x) => ZC.star[x.name]?.[f]).filter(Boolean).map((q, j) => (j ? q.replace(/^在外面|^在錢上/, '') : q)).join('；')}。`); }
     const tm = (n) => { const i = n === '命宮' ? soul : iOf(n); const R = i == null ? null : msOf(i); return R?.ms.length ? tempo(R.ms) : null; };
     const c1 = tm('命宮'), c2 = tm('官祿'), c3 = tm('財帛'), c4 = tm('遷移');
+    if (M.ms.length) { const W2 = iOf('官祿') != null ? msOf(iOf('官祿')).ms : [], M2 = iOf('財帛') != null ? msOf(iOf('財帛')).ms : [];
+      ming.push((W2.length && M2.length && c1 && c2 ? ZC.link.replace('{s}', M.ms.map((x) => x.name).join('和')).replace('{w}', W2.map((x) => x.name).join('和')).replace('{m}', M2.map((x) => x.name).join('和')).replace('{label}', ZC.label[c1 + c2]) : '') + ZC[tempo(M.ms) === 'm' ? 'dailyMove' : 'dailyStill'] + (M.ms.map((x) => ZC.star[x.name]?.watch).filter(Boolean)[0] || '')); }
     if (c1 && c2) sf.push(ZC.mingWork[c1 + c2]);
     if (c3 && c4) sf.push(ZC.moneyOut[c3 + c4]);
     const G = [], Bd = [];
