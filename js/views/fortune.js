@@ -1070,22 +1070,6 @@ function zwChong(c, t, ft, idx) {
 }
 const zwChildhood = (c, t) => (c.ju > 1 ? muted(t.childhood.replace('{ju}', c.ju).replace('{list}', ['命宮', '財帛宮', '疾厄宮', '夫妻宮', '福德宮'].slice(0, c.ju - 1).map((n, k) => `${k + 1} 歲看${n}`).join('、'))) : null);
 
-function zwSanfangText(c, t, nh) {
-  const S = t.sanfang, idxs = Z.sanfang(c.soul);
-  const others = '財帛宮、官祿宮和遷移宮';
-  const good = [], bad = [];
-  for (const i of idxs) for (const st of c.palaces[i].stars) { if (Z.GOOD.includes(st.name)) good.push(st.name); if (Z.BAD.includes(st.name)) bad.push(st.name); }
-  const hua = nh.filter((x) => idxs.includes(x.idx));
-  const parts = [];
-  if (good.length) parts.push(`吉星${good.join('、')}`);
-  if (bad.length) parts.push(`煞星${bad.join('、')}`);
-  if (hua.length) parts.push(`生年${hua.map((x) => `${x.star}化${x.hua}`).join('、')}`);
-  let out = S.intro.replace('{others}', others);
-  if (!parts.length) return out + S.none;
-  const v = good.length + hua.filter((x) => x.hua !== '忌').length - bad.length - hua.filter((x) => x.hua === '忌').length;
-  return out + S.stars.replace('{list}', parts.join('，')) + S.v[v >= 3 ? 'strong' : v >= 1 ? 'good' : v === 0 ? 'even' : 'hard'];
-}
-
 function ziweiNatal(c, t, sys) {
   const out = [];
   const ft = sys.texts;
@@ -1097,14 +1081,11 @@ function ziweiNatal(c, t, sys) {
   })), h('div', { class: 'muted small gloss-skip' }, '點宮位跳到那一宮的解讀。淡紅底是命宮，綠框是現在的大限。'));
   const nh = Z.huaPlaces(c, c.lunar.yearGan);
   const byName = (n) => c.palaces.find((p) => p.name === n);
-  out.push(...block('命宮：你這個人', zwPalaceItem(c, t, c.palaces[c.soul])));
+  const core = sys.natalCore ? sys.natalCore() : null;
+  out.push(...block('命宮：你這個人', zwPalaceItem(c, t, c.palaces[c.soul]), ...(core ? core.ming.map(para) : [])));
   out.push(...block('命盤基本',
     ...c.notes.map((x) => h('div', { class: 'warn' }, x)),
-    para(t.ju[String(c.ju)]),
-    para(t.body[c.palaces[c.body].name]),
-    para(t.soulBody.replace('{soul}', c.soulStar).replace('{body}', c.bodyStar).replace('{st}', t.mingzhu[c.soulStar]).replace('{bt}', t.shenzhu[c.bodyStar])),
-    para(zwSanfangText(c, t, nh)),
-    para(`你生在${c.yearGz}年，生年四化是${nh.map((x) => `${x.star}化${x.hua}（${pn(c.palaces[x.idx].name)}）`).join('、')}，各自的意思寫在下面的宮位裡。${zwChong(c, t, ft, nh.find((x) => x.hua === '忌').idx)}`)));
+    ...(core ? core.basic.flatMap((sec) => [h('strong', { style: { marginTop: '6px' } }, sec.title), ...sec.paras.map(para)]) : [])));
   // 十二宮：其他 11 宮各說自己的意思；六類另外綜合幾個宮位寫結論和建議
   const ORDER = ['兄弟', '夫妻', '子女', '財帛', '疾厄', '遷移', '交友', '官祿', '田宅', '福德', '父母'];
   out.push(...block('十二宮', muted('命宮寫在最上面，這裡是其他十一宮，每一宮看自己管的那一塊。'),

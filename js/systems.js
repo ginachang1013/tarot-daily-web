@@ -1351,7 +1351,7 @@ async function makeAstro() {
   };
   const bodyOfX = (x) => x.house?.hb || x.hb || x.body;
   const clsOfCard = (f) => (f.card.kind === 'asp' ? clsOf(f.x) : (f.card.tone || 0) > 0 ? 'soft' : 'hard');
-  const tmOf = (c, f) => SC.tmc?.[c]?.[`${bodyOfX(f.x)}|${clsOfCard(f)}`] || f.card.th;
+  const tmOf = (c, f, alt = false) => (alt && SC.tmc2?.[c]?.[`${bodyOfX(f.x)}|${clsOfCard(f)}`]) || SC.tmc?.[c]?.[`${bodyOfX(f.x)}|${clsOfCard(f)}`] || f.card.th;
   const sgn = (f) => Math.sign(f.card?.tone || f.x.tone || f.x.face || 0);
   const PA = {
     open: { year: ['{Y}{a}的課題是{tm}。', '{Y}在{a}上，最重要的功課是{tm}。', '說到{a}，{Y}要做的是{tm}。', '{a}方面，{Y}的重點是{tm}。'],
@@ -1383,7 +1383,8 @@ async function makeAstro() {
     if (theme) {
       used.add(theme.x); tTone = sgn(theme);
       const w = roughW(theme.x, kind);
-      out.push((theme.card.kind === 'house' ? pickU(PA.openH[kind]).replace('{th}', theme.card.th.replace(new RegExp(`^${a}上的?，?`), '')) : pickU(PA.open[kind]).replace('{tm}', tmOf(c, theme))).replace('{Y}', Y).replace('{a}', a) + (w ? pickU(PA.at, k + 1).replace('{w}', w) : '') + theme.card.lk[v % theme.card.lk.length] + (theme.card.lk.length > 1 && !w ? theme.card.lk[1 - v] : ''));
+      const alt = kind === 'year' && page.y0 % 2 === 1 && SC.tmc2?.[c]?.[`${bodyOfX(theme.x)}|${clsOfCard(theme)}`];
+      out.push((theme.card.kind === 'house' && !alt ? pickU(PA.openH[kind]).replace('{th}', theme.card.th.replace(new RegExp(`^${a}上的?，?`), '')) : pickU(PA.open[kind]).replace('{tm}', tmOf(c, theme, kind === 'year' && page.y0 % 2 === 1))).replace('{Y}', Y).replace('{a}', a) + (w ? pickU(PA.at, k + 1).replace('{w}', w) : '') + theme.card.lk[v % theme.card.lk.length] + (theme.card.lk.length > 1 && !w ? theme.card.lk[1 - v] : ''));
     }
     // 其他時間點：依時間排，寫成同一個故事
     const bodyT = theme && bodyOfX(theme.x);
@@ -1473,7 +1474,7 @@ async function makeAstro() {
   /** 把加長的小段接到每一類：結論、主軸、時間怎麼走、節奏、具體做法 */
   const deepen = (cats, kind, { mains = {}, vals = {}, whys = {}, rhythmT, unitR, base = 1, seed0 = 0 }) => {
     const L = DP.label[kind], told = new Set(), whole = AC.whole[kind];
-    const page = { i: 0, seed: seed0 % 4, flowSeen: new Set(), tpl: new Set() };
+    const page = { i: 0, seed: seed0 % 4, y0: seed0, flowSeen: new Set(), tpl: new Set() };
     for (const c of cats) {
       if (c.flat && SC.quiet?.[c.key] && kind !== 'month') { const old = c.paras[0], W1 = old.split('沒有')[0]; c.paras = [SC.quiet[c.key].replace('{W}', W1)]; c.basis = [{ when: '依據', lines: [old] }]; c.n = 1; delete c._x; continue; }
       if (c.flat || !c._x) { delete c._x; continue; }
@@ -1860,7 +1861,7 @@ export function zwHuaItems(hs, layer, t, palaceName, areaOf, prefix = '') {
 }
 
 async function makeZiwei() {
-  const [lib, t, nt, b, ZS, SCA] = await Promise.all([Z.loadLunar(), texts('ziwei-texts'), texts('natal-ziwei'), birth(), texts('ziwei-scenes'), texts('astro-scenes')]);
+  const [lib, t, nt, b, ZS, SCA, ZC] = await Promise.all([Z.loadLunar(), texts('ziwei-texts'), texts('natal-ziwei'), birth(), texts('ziwei-scenes'), texts('astro-scenes'), texts('ziwei-core')]);
   const SCQ = SCA.quiet || {};
   const chart = b?.date && b.time ? Z.natalChart(lib, b) : null;
   const yearCache = new Map();
@@ -2221,6 +2222,52 @@ async function makeZiwei() {
     return { ms, h, hs, paras, ...cats, summary: zb.s1, summaryMore: zb.more, summaryFold: [summary0, ...(yMore ? [yMore] : [])], basis };
   }
   const flowView = (idx, label, short, hs, decIdx) => ({ idx, label, short, hua: hs, decIdx });
+  /** 本命頁的命宮「平常的樣子」和命盤基本（三方四正、生年四化、身宮、五行局命主身主） */
+  const natalCore = () => {
+    if (!chart) return null;
+    const nh = huaAt(chart.lunar.yearGan), soul = chart.soul;
+    const msOf = (i) => { const own = Z.majorsOf(chart.palaces[i]); return { own: own.length > 0, ms: own.length ? own : Z.majorsOf(chart.palaces[Z.opposite(i)]) }; };
+    const nm = (ms) => ms.map((x) => x.name).join('、'), tempo = (ms) => (ms.some((x) => ZC.move.includes(x.name)) ? 'm' : 'q');
+    const kwOf = (n) => nt.star[n]?.kw || nt.auxKw?.[n] || '';
+    // 命宮：平常的樣子
+    const M = msOf(soul), sp = chart.palaces[soul], ming = [];
+    const me = M.ms.map((x) => ZC.star[x.name]?.me).filter(Boolean);
+    if (M.own) ming.push(me.join(''));
+    else if (M.ms.length) ming.push(ZC.empty.replace('{stars}', nm(M.ms)) + ZC.emptyLead.replace('{stars}', nm(M.ms)) + me.join(''));
+    const gd = sp.stars.filter((x) => Z.GOOD.includes(x.name)), bd = sp.stars.filter((x) => Z.BAD.includes(x.name)), lab = (xs) => xs.map((x) => `${x.name}（${nt.auxKw?.[x.name] || kwOf(x.name)}）`).join('、');
+    const aux = gd.length || bd.length ? (gd.length ? ZC.auxGood.replace('{list}', lab(gd)) : '') + (bd.length ? ZC.auxBad.replace('{list}', lab(bd)) : '') + ZC.auxEnd : '';
+    ming.push(aux + (M.ms.length ? ZC[tempo(M.ms) === 'm' ? 'dailyMove' : 'dailyStill'] : '') + (M.ms.map((x) => ZC.star[x.name]?.watch).filter(Boolean)[0] || ''));
+    // 三方四正
+    const idxs = Z.sanfang(soul), sf = [ZC.sfHead];
+    const iOf = (n) => idxs.find((i) => pname(i) === n);
+    for (const [n, [pal, f]] of Object.entries(ZC.roles)) { const i = iOf(n); if (i == null) continue; const R = msOf(i); if (!R.ms.length) continue; sf.push(`${pal}${R.own ? '' : '沒有主星，借對宮的'}${nm(R.ms)}：${R.ms.map((x) => ZC.star[x.name]?.[f]).filter(Boolean).map((q, j) => (j ? q.replace(/^在外面|^在錢上/, '') : q)).join('；')}。`); }
+    const tm = (n) => { const i = n === '命宮' ? soul : iOf(n); const R = i == null ? null : msOf(i); return R?.ms.length ? tempo(R.ms) : null; };
+    const c1 = tm('命宮'), c2 = tm('官祿'), c3 = tm('財帛'), c4 = tm('遷移');
+    if (c1 && c2) sf.push(ZC.mingWork[c1 + c2]);
+    if (c3 && c4) sf.push(ZC.moneyOut[c3 + c4]);
+    const G = [], Bd = [];
+    for (const i of idxs) { const pl = pn(pname(i)); for (const x of chart.palaces[i].stars) { const kn = nt.auxKw?.[x.name] ? `${x.name}（${nt.auxKw[x.name]}）` : x.name; if (Z.GOOD.includes(x.name)) G.push([pl, kn]); if (Z.BAD.includes(x.name)) Bd.push([pl, kn]); }
+      for (const h of nh.filter((h) => h.idx === i)) (h.hua === '忌' ? Bd : G).push([pl, `${h.star}化${h.hua}`]); }
+    const grp = (xs) => [[...new Set(xs.map((x) => x[0]))].join('、'), xs.map((x) => x[1]).join('、')];
+    if (G.length) { const [a1, b1] = grp(G); sf.push(ZC.sfGood.replace('{pals}', a1).replace('{list}', b1)); }
+    if (Bd.length) { const [a1, b1] = grp(Bd); sf.push(ZC.sfBad.replace('{pals}', a1).replace('{list}', b1)); }
+    if (!G.length && !Bd.length) sf.push(ZC.sfNone);
+    else { const v = G.length - Bd.length; sf.push(nt.sanfang.v[v >= 3 ? 'strong' : v >= 1 ? 'good' : v === 0 ? 'even' : 'hard']); }
+    // 生年四化
+    const hu = [ZC.huaHead];
+    for (const k of ['祿', '權', '科', '忌']) { const h = nh.find((x) => x.hua === k); if (!h) continue; const n = pname(h.idx), kw = kwOf(h.star).split('、')[0];
+      hu.push(ZC.hua[k].replace(/\{star\}/g, h.star).replace('{pal}', pn(n)).replace('{area}', area(n)).replace(kw ? '{kw}' : /\{star\}的\{kw\}|\{star\}帶來的\{kw\}/, kw || '這顆星的特質') + (k === '忌' ? ZC.huaChong.replace('{opp}', pn(pname(Z.opposite(h.idx)))).replace('{oarea}', area(pname(Z.opposite(h.idx)))).replace('{area}', area(n)) : '')); }
+    const lu = nh.find((x) => x.hua === '祿'), ji = nh.find((x) => x.hua === '忌');
+    if (lu && ji) { const la = area(pname(lu.idx)), ja = area(pname(ji.idx)), k = lu.idx === ji.idx ? 'same' : Z.opposite(lu.idx) === ji.idx ? 'opp' : Z.sanfang(lu.idx).includes(ji.idx) ? 'sf' : 'apart';
+      hu.push(ZC.luji[k].replace('{area}', la).replace('{lu}', la).replace('{ji}', ja)); }
+    // 身宮
+    const bn = pname(chart.body), body = [ZC.bodyHead, nt.body[bn] || ''];
+    if (chart.body !== soul) { const bm = Z.majorsOf(chart.palaces[chart.body]); body.push(bm.length ? ZC.bodyStars.replace('{stars}', nm(bm)).replace('{kw}', bm.length === 1 ? kwOf(bm[0].name) : bm.map((x) => kwOf(x.name).split('、')[0]).join('、')) : ZC.bodyEmpty); }
+    // 五行局、命主、身主
+    const ju = ZC.juHead + nt.ju[String(chart.ju)] + nt.soulBody.replace('{soul}', chart.soulStar).replace('{body}', chart.bodyStar).replace('{st}', nt.mingzhu[chart.soulStar]).replace('{bt}', nt.shenzhu[chart.bodyStar]);
+    const cl = (xs) => xs.filter(Boolean).map(spG);
+    return { ming: cl(ming), basic: [{ title: '三方四正', paras: cl(sf) }, { title: '生年四化', paras: cl(hu) }, { title: '身宮', paras: cl([body.join('')]) }, { title: '五行局、命主、身主', paras: cl([ju]) }] };
+  };
   /** 本命六類：每一類綜合主要宮位的主星、另一個宮位、生年四化、煞星和三方四正，寫結論和建議，不重貼各宮的句子 */
   const natalCats = () => {
     if (!chart) return [];
@@ -2256,6 +2303,7 @@ async function makeZiwei() {
   };
   return {
     natalCats,
+    natalCore,
     id: 'ziwei', name: '紫微', hasChart: !!chart, chart, texts: t, noScore: true,
     periodsInMonth, periodAt,
     detail(p) {
