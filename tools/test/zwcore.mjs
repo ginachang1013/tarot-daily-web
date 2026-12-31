@@ -7,7 +7,7 @@ const leaves = (el, out = []) => { const own = [...el.childNodes].filter((n) => 
 const cj = (x) => (x.match(/[\p{Script=Han}]/gu) || []).length;
 const sens = (t) => t.split(/(?<=[。；])/).map((x) => x.replace(/^.*?：/, '').replace(/[。；]$/, '').trim()).filter((x) => x.length >= 10);
 const prob = {}, add = (k, x) => { (prob[k] = prob[k] || []).push(x); };
-const len = { 命宮: [], 命盤基本: [], 最長的一宮: [], 十二宮平均: [] }, seen = new Set();
+const len = { 命宮: [], 命盤基本: [], 最長的一宮: [], 十二宮平均: [], 六類每類: [], 大限: [] }, seen = new Set();
 let emptyN = 0, n = 0;
 for (let i = 0; i < N; i++) {
   const b = randBirth(r, 1950, 2010);
@@ -18,7 +18,11 @@ for (let i = 0; i < N; i++) {
   const tag = `${b.date} ${b.time}`;
   if (!(i1 >= 0 && i1 < i2 && i2 < i3 && i3 < i4)) { add('段落順序', tag); continue; }
   n++;
-  const ming = L.slice(i1 + 1, i2).join(''), basic = L.slice(i2 + 1, i3).join(''), pals = L.slice(i3 + 1, i4).filter((x) => cj(x) > 40), cats = L.slice(i4).join('');
+  const i5 = L.indexOf('大限', i4), i6 = L.findIndex((x, k) => k > i5 && /^看這一段大限|^看一生每一段|^\d+ 歲以前是童限/.test(x));
+  const ming = L.slice(i1 + 1, i2).join(''), basic = L.slice(i2 + 1, i3).join(''), pals = L.slice(i3 + 1, i4).filter((x) => cj(x) > 40), cats = L.slice(i4, i5 > 0 ? i5 : undefined).join('');
+  const dec = i5 > 0 ? L.slice(i5 + 1, i6 > 0 ? i6 : undefined).join('') : '';
+  len.六類每類.push(Math.round(cj(L.slice(i4 + 2, i5 > 0 ? i5 : undefined).filter((x) => !/^(看|感情|工作|財務|人際|健康|自我|單身|有伴)$/.test(x) && !/^看.*三方四正$/.test(x)).join('')) / 6)); if (dec) len.大限.push(cj(dec));
+  { const cs = sens(cats).filter((x) => !/^看/.test(x)); const d6 = cs.filter((x, k) => cs.indexOf(x) !== k); if (d6.length) add('六類自己重複', `${tag} ${d6[0]}`); for (const x of cs) if ((pals.join('') + ming + basic).includes(x)) add('六類跟十二宮、命宮或命盤基本重複', `${tag} ${x}`); }
   const isEmpty = /借對宮/.test(ming); if (isEmpty) emptyN++;
   if (HOLE.test(ming + basic)) add('缺字或標點', `${tag} ${(ming + basic).match(HOLE)[0]}`);
   for (const sub of ['三方四正', '生年四化', '身宮', '五行局、命主、身主']) if (!L.slice(i2, i3).includes(sub)) add('少了子標題', `${tag} ${sub}`);
@@ -35,5 +39,5 @@ const avg = (xs) => Math.round(xs.reduce((a, x) => a + x, 0) / Math.max(1, xs.le
 console.log(`各區平均字數（${n} 張盤，${emptyN} 張命宮空宮）：` + Object.entries(len).map(([k, v]) => `${k} ${avg(v)}`).join('，'));
 check('有測到命宮空宮的盤', emptyN > 0, `${emptyN} 張`);
 check(`不同的盤命宮讀起來不一樣（${seen.size}/${n} 種）`, seen.size >= n * 0.6);
-for (const k of ['段落順序', '缺字或標點', '少了子標題', '命宮沒比最長的一宮長', '命盤基本沒比最長的一宮長', '跟十二宮或六類重複', '命宮和命盤基本自己重複']) check(`紫微本命 ${k}（${N} 張盤）`, !prob[k], (prob[k] || []).slice(0, 3).join('；'));
+for (const k of ['六類自己重複', '六類跟十二宮、命宮或命盤基本重複', '段落順序', '缺字或標點', '少了子標題', '命宮沒比最長的一宮長', '命盤基本沒比最長的一宮長', '跟十二宮或六類重複', '命宮和命盤基本自己重複']) check(`紫微本命 ${k}（${N} 張盤）`, !prob[k], (prob[k] || []).slice(0, 3).join('；'));
 done();

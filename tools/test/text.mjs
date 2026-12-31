@@ -178,7 +178,7 @@ for (let i = 0; i < N; i++) {
       if (id === 'astro') for (const x of lines(Y)) if (/都在容許度內/.test(x || '')) add('整年容許度', tag);
       if (id === 'bazi') { const w = Y.cats.flatMap((c) => c.paras).join(''); if (/格局比較能發揮/.test(w) && !/怕見的十神/.test(w) && Y.level.dots <= 2 && !/方向是對的/.test(w)) add('等級和格局的句子沒接上', `${tag} ${y}`); }
       const ysAll = Y.summary + (id === 'astro' ? (Y.summaryMore || []).join('') : '');
-      if (Y.level && ((Y.level.dots >= 4 && !/比較順的是|助力|好用/.test(ysAll) && !/平穩/.test(ysAll)) || (Y.level.dots <= 2 && !/要留意的是|壓力在|費力|原因|要花力氣/.test(ysAll)))) add('等級和重點對不上', `${id} ${tag} ${y}`);
+      if (Y.level && ((Y.level.dots >= 4 && !/比較順的是|比較順：|助力|好用/.test(ysAll) && !/平穩/.test(ysAll)) || (Y.level.dots <= 2 && !/要留意的是|壓力在|費力|比較吃力：|原因|要花力氣/.test(ysAll)))) add('等級和重點對不上', `${id} ${tag} ${y}`);
     }
     if (id === 'bazi' && s.decades()) for (const d of s.decades()) {
       const x = s.decade(d.k); if (id === 'bazi') baziCats(`大運 ${tag} ${d.title}`, x); if (id === 'ziwei') ziweiCats(`大限 ${tag} ${d.title}`, x); scan(`大運 ${tag} ${d.title}`, lines(x), x.summary, x.basis); toneCheck(`大運 ${tag} ${d.title}`, x);

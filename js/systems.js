@@ -199,7 +199,7 @@ const PG = {
   at: ['這在{w}最明顯：', '{w}最容易感覺到：', '最明顯的是{w}，'],
   whole: { up: ['另一方面，{t}。', '也有好的部分：{t}。'], down: ['同時也要留意，{t}。', '要小心的是，{t}。'], sameP: ['此外，{t}。', '還有一個好處：{t}。'], sameN: ['同時，{t}。', '再加上{t}。'], mid: ['另外，{t}。', '還有一件事：{t}。'] },
   ev: {
-    first: { up: ['{w}會比較好過：{t}。', '{w}是比較順的時候：{t}。'], down: ['{w}要多留意：{t}。', '{w}比較吃力：{t}。'], sameN: ['{w}也要多留意：{t}。', '另外，{w}{t}。'], sameP: ['{w}也很好用：{t}。', '另外，{w}{t}。'], mid: ['{w}{t}。', '另外，{w}{t}。'] },
+    first: { up: ['{w}會比較好過：{t}。', '{w}是比較順的時候：{t}。'], down: ['{w}要多留意：{t}。', '{w}比較吃力：{t}。'], sameN: ['{w}也要多留意：{t}。', '另外，{w}{t}。'], sameP: ['{w}也比較順：{t}。', '另外，{w}{t}。'], mid: ['{w}{t}。', '另外，{w}{t}。'] },
     next: { up: ['到了{w}，情況會好一點：{t}。', '{w}則比較順：{t}。', '{w}會更好過一些：{t}。'], down: ['到了{w}，要多留意：{t}。', '{w}則要放慢：{t}。'], sameN: ['{w}也要小心：{t}。', '到了{w}，{t}。'], sameP: ['{w}同樣是好時機：{t}。', '到了{w}，{t}。'], mid: ['到了{w}，{t}。', '{w}則是{t}。'] },
   },
   sign: { neg: ['最早的訊號通常是{s}。', '可以留意一個徵兆：{s}。', '如果發現{s}，就是該調整的時候。'], pos: [''], mid: ['當{s}，可以這樣安排：', '如果發現{s}，可以這樣調整：', '可以留意一個徵兆：{s}。'] },
@@ -228,7 +228,7 @@ function proseGen(a, Y, facts, evs, page, opt = {}) {
     if (sup) {
       const st = thLk(sup.card);
       p1 += sup.win && sup.win !== w ? (sup.sg && sup.sg !== tTone ? (sup.sg > 0 ? `到了${sup.win}，情況會好一點：${st}。` : `到了${sup.win}，要多留意：${st}。`) : `到了${sup.win}，${st}。`)
-        : sup.win && sup.win === w && sup.sg && sup.sg !== tTone ? (sup.sg > 0 ? `同一段時間裡也有好用的地方：${st}。` : `同一段時間裡也有要小心的事：${st}。`)
+        : sup.win && sup.win === w && sup.sg && sup.sg !== tTone ? (sup.sg > 0 ? `同一段時間裡也有比較順的事：${st}。` : `同一段時間裡也有要小心的事：${st}。`)
           : pickU(PG.whole[rel(sup)], k + 2).replace('{t}', st);
     }
     if (sup && sup.card.god && sup.card.lk.length > 1 && !p1.includes(sup.card.lk[1])) p1 += sup.card.lk[1];
@@ -254,11 +254,16 @@ function proseGen(a, Y, facts, evs, page, opt = {}) {
   }
   if (E.length) {
     const timed = E.sort((p, q) => p.ord - q.ord);
-    out.push(timed.map((e, j) => (e.peak ? (e.sg < 0 ? '最要小心的是{w}：{t}。' : '最好用的是{w}：{t}。')
-      : (timed.slice(0, j).some((q) => q.sg && e.sg && q.sg !== e.sg && q.r[0] === e.r[0] && q.r[1] === e.r[1]) || (theme && theme.win && e.w === theme.win && e.sg && e.sg !== tTone)) ? (e.sg < 0 ? '同一段時間裡，{w}同時有要小心的事：{t}。' : '同一段時間裡，{w}也有好用的地方：{t}。')
-        : pickU(PG.ev[j ? 'next' : 'first'][j && timed[j - 1].sg === e.sg && e.sg ? (e.sg > 0 ? 'sameP' : 'sameN') : j && e.sg && timed[j - 1].sg && timed[j - 1].sg !== e.sg ? (e.sg > 0 ? 'up' : 'down') : rel(e)], k + 3 + j)).replace('{w}', e.w).replace('{t}', e.t)).join(''));
+    out.push(timed.map((e, j) => (e.peak ? `{w}是${{ 錢: '錢的事', 自己: '自己的狀態' }[a] || a}${e.sg < 0 ? '最要小心' : '最順'}的時候：{t}。`
+      : (timed.slice(0, j).some((q) => q.sg && e.sg && q.sg !== e.sg && q.r[0] === e.r[0] && q.r[1] === e.r[1]) || (theme && theme.win && e.w === theme.win && e.sg && e.sg !== tTone)) ? (e.sg < 0 ? '同一段時間裡，{w}同時有要小心的事：{t}。' : '同一段時間裡，{w}也有比較順的事：{t}。')
+        : pickU(PG.ev[j ? 'next' : 'first'][j && timed[j - 1].sg === e.sg && e.sg ? (e.sg > 0 ? 'sameP' : 'sameN') : j && e.sg && timed[j - 1].sg && timed[j - 1].sg !== e.sg ? (e.sg > 0 ? 'up' : 'down') : rel(e)], k + 3 + j)).replace('{w}', e.w).replace('{t}', e.peak ? e.t.replace(/^前面說的情況會更明顯，/, theme?.card.th ? `${theme.card.th.replace(/。$/, '')}，` : '') : e.t)).join(''));
   }
   return out.map((x) => spG(x.replace(/([月年])前面說的情況/g, '$1，前面說的情況').replace(/(下半年最明顯|最明顯的是下半年|下半年最容易感覺到)(.*?)到了上半年，/, '$1$2上半年則是：')));
+}
+/** 比較順、比較吃力的年份或月份：時間後面直接接那時候的事，例如「2019 年在心情上體力比較好」 */
+function whenLine(best, worst) {
+  const one = (x, sg) => { const m = x.match(/^(.+?(?:年|月|起）|那個月))，(.+)$/), tag = sg > 0 ? '比較順' : '比較吃力'; return m ? (/最順|最吃力/.test(m[2]) ? `${m[1]}${m[2]}` : `${m[1]}${tag}：${m[2]}`) : `${x}${tag}`; };
+  return [best ? one(best, 1) : '', worst ? one(worst, -1) : ''].filter(Boolean).join('；') + '。';
 }
 /** 重點框：課題、樣子、訊號、做法，另一面，最好用和最要小心的時候 */
 function boxGen(facts, lv, W, seen, areaOf, best, worst, opt = {}) {
@@ -266,7 +271,7 @@ function boxGen(facts, lv, W, seen, areaOf, best, worst, opt = {}) {
   const fs = [...facts].sort((p, q) => q.w - p.w), neg = fs.find((f) => f.sg < 0), pos = fs.find((f) => f.sg > 0);
   const theme = lv && lv.dots <= 2 ? neg || pos : lv && lv.dots >= 4 ? pos || neg : neg && fs[0] && neg.w >= 0.55 * fs[0].w ? neg : fs[0];
   const head = `${W}${lv?.name ? `整體${lv.name}，` : ''}`;
-  if (!theme) return { s1: spG(`${head}沒有特別強的助力或壓力，照自己的步調安排就好。`), more: [best || worst ? spG(`${best ? `最好用的是${best}` : ''}${best && worst ? '；' : ''}${worst ? `最要小心的是${worst}` : ''}。`) : ''].filter(Boolean) };
+  if (!theme) return { s1: spG(`${head}沒有特別強的助力或壓力，照自己的步調安排就好。`), more: [best || worst ? spG(whenLine(best, worst)) : ''].filter(Boolean) };
   const c = theme.card, lk = fresh(c.lk), dd = fresh(c.dd), sg = opt.sign || !seen.includes(c.sg) ? c.sg : '';
   if (best) best = best.replace(`，${c.th}`, theme.sg > 0 && c.tn ? `，${c.tn}` : ''); if (worst) worst = worst.replace(`，${c.th}`, theme.sg < 0 && c.tn ? `，${c.tn}` : '');
   const s1 = `${head}${theme.sg > 0 ? '助力主要在' : '壓力主要在'}${theme.area || areaOf(theme.c)}${theme.win ? `，${theme.win}最明顯` : ''}：${c.th}。${lk}` + (sg ? `早期的訊號是${sg}${dd ? `；這時候${dd}` : '。'}` : dd ? dd : '');
@@ -276,7 +281,7 @@ function boxGen(facts, lv, W, seen, areaOf, best, worst, opt = {}) {
   const s1b = same ? (theme.sg < 0 ? `${same.area || areaOf(same.c)}也要多花一點力氣：${same.card.th}。` : `${same.area || areaOf(same.c)}也比較順：${same.card.th}。`) : '';
   for (const f of other) { if (best) best = best.replace(`，${f.card.th}`, `，${areaOf(f.c)}最順`); if (worst) worst = worst.replace(`，${f.card.th}`, `，${areaOf(f.c)}最吃力`); }
   const p2 = other.length ? (theme.sg < 0 ? `另一方面，${other[0].area || areaOf(other[0].c)}比較順：${other[0].card.th}。` : `要留意的是${other[0].area || areaOf(other[0].c)}：${other[0].card.th}。`) + (other[1] ? `${other[1].area || areaOf(other[1].c)}也${theme.sg < 0 ? '是，' : '要多花一點心思，'}${other[1].card.th}。` : '') : '';
-  const p3 = best || worst ? `${best ? `最好用的是${best}` : ''}${best && worst ? '；' : ''}${worst ? `最要小心的是${worst}` : ''}。` : '';
+  const p3 = best || worst ? whenLine(best, worst) : '';
   return { s1: spG(s1 + s1b), more: [p2, p3].filter(Boolean).map(spG) };
 }
 
@@ -670,7 +675,7 @@ async function makeBazi() {
         if (pY) { const g1 = gzOf(y - 1), dp1 = dayunPart(y - 1), pe = new Set(tallyEvs(monthTally(y - 1), c.key, y - 1, true, [B.tenGod(chart.dm, g1[0]), B.tenGod(chart.dm, B.HIDE[g1[1]][0]), ...(dp1 ? [dp1.d.stemGod, dp1.d.branchGod] : [])]).map((e) => e.t)); for (let i = evs.length - 1; i >= 0; i--) if (pe.has(evs[i].t)) evs.splice(i, 1); }
         for (let i = evs.length - 1; i >= 0; i--) { const f1 = fs.find((f) => f !== th0 && f.card.th && evs[i].t.startsWith(f.card.th + '，')); if (f1 && f1.win && f1.win !== th0?.win && !evs.some((e, j) => j !== i && e.t.startsWith('前面說的'))) evs[i].t = `前面說的${f1.win}情況會更明顯，${evs[i].t.slice(f1.card.th.length + 1)}`; else if (f1) evs.splice(i, 1); }
         for (const e of evs) if (th0?.card.th && e.t.startsWith(th0.card.th + '，')) e.t = `前面說的情況會更明顯，${e.t.slice(th0.card.th.length + 1)}`;
-        const tie0 = (c.key === '感情' || c.key === '財務') && dg && th0?.god === dg ? (th0.sg < 0 ? '這也是這幾年一直要面對的事，今年特別明顯。' : '這也是這幾年比較順的地方，今年特別好用。') : '', tie = page.tpl.has(tie0) ? '' : (page.tpl.add(tie0), tie0);
+        const tie0 = (c.key === '感情' || c.key === '財務') && dg && th0?.god === dg ? (th0.sg < 0 ? '這也是這幾年一直要面對的事，今年特別明顯。' : '這也是這幾年比較順的地方，今年特別順。') : '', tie = page.tpl.has(tie0) ? '' : (page.tpl.add(tie0), tie0);
         c.paras = proseGen(AREA[c.key], Y, fs, evs, page, tie ? { ctx: tie } : {});
       }
       c.basis = [{ when: '依據', lines: dedupBasis(old.map(strip), (c.paras || []).join('')) }];
@@ -1360,8 +1365,8 @@ async function makeAstro() {
     whole: { pos: ['另一方面，{t}。', '也有好的部分：{t}。'], neg: ['同時也要留意，{t}。', '要小心的是，{t}。'], mid: ['另外，{t}。', '還有一件事：{t}。'] },
     openH: { year: ['{Y}{a}的重點是：{th}。', '{Y}在{a}上，{th}。', '{a}方面，{Y}{th}。'], decade: ['這十年{a}的重點是：{th}。', '這十年在{a}上，{th}。', '{a}方面，這十年{th}。'] },
     ev: {
-      first: { up: ['{w}會比較好過：{t}。', '{w}是比較順的時候：{t}。'], down: ['{w}要多留意：{t}。', '{w}比較吃力：{t}。'], sameN: ['{w}也要多留意：{t}。', '另外，{w}{t}。'], sameP: ['{w}也很好用：{t}。', '另外，{w}{t}。'], mid: ['{w}{t}。', '另外，{w}{t}。'] },
-      next: { up: ['到了{w}，情況會好一點：{t}。', '{w}則比較順：{t}。', '{w}會更好過一些：{t}。'], down: ['到了{w}，要多留意：{t}。', '{w}則要放慢：{t}。'], sameN: ['{w}也要小心：{t}。', '到了{w}，{t}。'], sameP: ['{w}也很好用：{t}。', '到了{w}，{t}。'], mid: ['到了{w}，{t}。', '{w}則是{t}。'] },
+      first: { up: ['{w}會比較好過：{t}。', '{w}是比較順的時候：{t}。'], down: ['{w}要多留意：{t}。', '{w}比較吃力：{t}。'], sameN: ['{w}也要多留意：{t}。', '另外，{w}{t}。'], sameP: ['{w}也比較順：{t}。', '另外，{w}{t}。'], mid: ['{w}{t}。', '另外，{w}{t}。'] },
+      next: { up: ['到了{w}，情況會好一點：{t}。', '{w}則比較順：{t}。', '{w}會更好過一些：{t}。'], down: ['到了{w}，要多留意：{t}。', '{w}則要放慢：{t}。'], sameN: ['{w}也要小心：{t}。', '到了{w}，{t}。'], sameP: ['{w}也比較順：{t}。', '到了{w}，{t}。'], mid: ['到了{w}，{t}。', '{w}則是{t}。'] },
     },
     sign: { neg: ['最早的訊號通常是{s}。', '可以留意一個徵兆：{s}。', '如果發現{s}，就是該調整的時候。'], pos: ['像是{s}，就是可以往前推的時候。', '看到{s}，就可以放手去做。', '當{s}，代表時機到了。'] },
     upDo: ['比較順的那段時間，{d}', '順的時候，{d}'],
@@ -1402,7 +1407,7 @@ async function makeAstro() {
       const wholeE = evs.filter((e) => !e.w), timed = evs.filter((e) => e.w).sort((p, q) => p.r[0] - q.r[0] || p.r[1] - q.r[1]);
       const rel = (e) => (!e.sg ? 'mid' : tTone && e.sg !== tTone ? (e.sg > 0 ? 'up' : 'down') : !tTone ? (e.sg > 0 ? 'up' : 'down') : e.sg > 0 ? 'sameP' : 'sameN');
       const S = [...wholeE.map((e) => pickU(PA.whole[e.sg > 0 ? 'pos' : e.sg < 0 ? 'neg' : 'mid'], k + 2).replace('{t}', e.t)),
-        ...timed.map((e, j) => (timed.slice(0, j).some((q) => q.sg && e.sg && q.sg !== e.sg && q.r[0] <= e.r[1] && e.r[0] <= q.r[1]) ? (e.sg < 0 ? '同一段時間裡，{w}同時有要小心的事：{t}。' : '同一段時間裡，{w}也有好用的地方：{t}。') : pickU(PA.ev[j ? 'next' : 'first'][j && timed[j - 1].sg === e.sg && e.sg ? (e.sg > 0 ? 'sameP' : 'sameN') : rel(e)], k + 3 + j)).replace('{w}', e.w).replace('{t}', e.t))].map((x) => x.replace(/：這段時間/, '：'));
+        ...timed.map((e, j) => (timed.slice(0, j).some((q) => q.sg && e.sg && q.sg !== e.sg && q.r[0] <= e.r[1] && e.r[0] <= q.r[1]) ? (e.sg < 0 ? '同一段時間裡，{w}同時有要小心的事：{t}。' : '同一段時間裡，{w}也有比較順的事：{t}。') : pickU(PA.ev[j ? 'next' : 'first'][j && timed[j - 1].sg === e.sg && e.sg ? (e.sg > 0 ? 'sameP' : 'sameN') : rel(e)], k + 3 + j)).replace('{w}', e.w).replace('{t}', e.t))].map((x) => x.replace(/：這段時間/, '：'));
       if (!theme) out.push(PR.quiet[kind].replace('{a}', a));
       out.push(S.join(''));
     }
@@ -1435,9 +1440,9 @@ async function makeAstro() {
   /** 流月：這個月容易遇到什麼，哪幾天適合做什麼 */
   const PM = {
     openSlow: ['這個月{a}開始進入一段比較長的時期：{th}。', '從這個月起，{a}這一塊會持續好幾個月：{th}。'],
-    openP: ['這個月{a}有幾天比較好用。', '{a}這個月比較順手的日子比較多。'],
+    openP: ['這個月{a}有幾天比較順。', '{a}這個月比較順手的日子比較多。'],
     openN: ['這個月{a}有幾天要多留意。', '{a}這個月有要小心的日子。'],
-    openM: ['這個月{a}有好用的日子，也有要小心的日子。', '{a}這個月順的和卡的日子都有，分開來看比較清楚。'],
+    openM: ['這個月{a}有比較順的日子，也有要小心的日子。', '{a}這個月順的和卡的日子都有，分開來看比較清楚。'],
     openQ: ['這個月{a}沒有特別大的事，比較值得注意的是：'],
   };
   const dayW = (x) => (x.date0 ? `${x.date0.getDate()} 日前後` : x.when === AC.whole.month ? '整個月' : x.when);
@@ -1464,7 +1469,7 @@ async function makeAstro() {
       const day = dayW(x), t = rest(x), o = days.find((y) => y.day === day);
       if (o) o.t.push(t); else days.push({ day, t: [t], sg: x.asp === '合' ? 0 : Math.sign(x.tone || x.face || 0) });
     }
-    const DW = { 1: ['{d}比較好用，', '{d}適合主動：'], '-1': ['{d}要多留意，', '{d}要放慢一點：'], 0: ['{d}，', '{d}，'] };
+    const DW = { 1: ['{d}比較順，', '{d}適合主動：'], '-1': ['{d}要多留意，', '{d}要放慢一點：'], 0: ['{d}，', '{d}，'] };
     const dl = days.map((y, j) => pick(DW[y.sg] || DW[0], k + j).replace('{d}', y.day) + y.t.join('；') + '。').join('');
     const out = [];
     if (ctx.length) { if (slow && ctx.length > 1) { out.push(ctx[0]); out.push(ctx.slice(1).join('') + dl); } else { out.push(ctx.join('')); if (dl) out.push(dl); } }
@@ -1703,7 +1708,8 @@ async function makeAstro() {
       const say = (x) => `${x.start.getFullYear()}${x.end.getFullYear() !== x.start.getFullYear() ? `–${x.end.getFullYear()}` : ''} 年：${x.text}`;
       const g1 = pickB(true), h1 = pickB(false);
       const dLead = boxLead(boxFacts(bag), { dots: 3, name: '' }, '這十年', co.cats.flatMap((c) => c.paras || []).join(''));
-      const yrsLine = (best.length ? `十年裡最順的是 ${best.join(' 和 ')} 年` : '十年裡沒有特別突出的順年') + (hard.length ? `，最費力的是 ${hard.join(' 和 ')} 年。` : '，也沒有特別費力的年份。')
+      const yWhy = (yy, sg) => { const i = yy - y0, c = CATS.map((cc) => ({ cc, v: vals[cc][i] * sg })).sort((p, q) => q.v - p.v)[0]; const w = c && c.v > 0 ? whys[c.cc][i][sg > 0 ? 'p' : 'n'] : ''; return c && c.v > 0 ? `${yy} 年${({ 財務: '錢的事', 自我: '自己的狀態' }[c.cc] || AC.area[c.cc])}${sg > 0 ? '比較順' : '比較吃力'}${w ? `，${w.replace(/。$/, '')}` : ''}` : `${yy} 年${sg > 0 ? '整體比較順' : '整體比較吃力'}`; };
+      const yrsLine = (best.length || hard.length ? [...best.map((yy) => yWhy(yy, 1)), ...hard.map((yy) => yWhy(yy, -1))].join('；') + '。' : '十年裡沒有特別突出的順年或費力的年份。')
         + (g1 && h1 && say(g1).split('：')[0] === say(h1).split('：')[0] ? `${say(g1).split('：')[0]}是接下來的轉折，好的和要準備的同時出現：一方面${g1.text.replace(/。$/, '')}；另一方面${h1.text}` : (g1 ? `接下來的機會在 ${say(g1)}` : '') + (h1 ? `要先準備的在 ${say(h1)}` : ''));
       const basis = [g1 ? `機會：${g1.label}` : '', h1 ? `要準備的：${h1.label}` : ''].filter(Boolean).join('；');
       return { title: '未來十年行運', sub: `${y0}–${y0 + 9}`, summary: dLead.s1.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2'), summaryMore: [dLead.p2, yrsLine].filter(Boolean).map((x) => x.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2')), summaryFold: more.map((x) => x.replace(/([\p{Script=Han}])(\d)/gu, '$1 $2')), basis, intro, planets, cats: co.cats, years };
@@ -1798,7 +1804,7 @@ async function makeAstro() {
           const why = (i, sg) => { const h = [...mItems(i)].filter((x) => Math.sign(x.pts) === sg && !TERMX.test(firstS(x))).sort((a, b2) => Math.abs(b2.pts) - Math.abs(a.pts))[0]; return h ? firstS(h) : ''; };
           const mj = (arr, sg) => { const g = []; for (const x of arr) { const r = why(x.i, sg), o = g.find((y) => y.r === r && r); if (o) o.m.push(x.i + 1); else g.push({ r, m: [x.i + 1] }); } return g.map((y) => `${y.m.join(' 月和 ')} 月${y.r ? `，${y.r}` : ''}`); };
           const gm = mj(good, 1), bm = mj(bad, -1);
-          const p3 = [gm.length ? `最好用的是 ${gm.join('；還有 ')}。` : '', bm.length ? `最要小心的是 ${bm.join('；還有 ')}。` : ''].join('');
+          const p3 = [...gm.map((x) => whenLine(x, '')), ...bm.map((x) => whenLine('', x))].join('');
           yBox = { s1: sp2(lead.s1), more: [lead.p2, p3].filter(Boolean).map(sp2), basis: [...mainS, ...flowS].map(sp2) };
         }
       } else paras.push('設定生日後會顯示今年慢行星對你的參考等級。');
@@ -2099,6 +2105,7 @@ async function makeZiwei() {
   /** 三方四正的助力和阻力，寫成白話 */
   /** 煞星句依類別換說法；空字串表示這一類不寫 */
   const SHC = { 感情: { 擎羊: '吵起來容易硬碰硬', 陀羅: '心結容易拖著不解', 鈴星: '不開心容易悶著', 地空: '期待容易落空', 地劫: '' }, 人際: { 地空: '幫了忙容易白費', 地劫: '容易因為人情花錢' }, 自我: { 地空: '想法容易落空', 地劫: '計畫容易被打亂' }, 工作: { 地劫: '容易有突發的狀況打亂進度' } };
+  const trigOf = (c, x) => ZC.trigC?.[c]?.[x] || (c === '健康' ? ZC.trigB : ZC.trig)[x];
   const sfTone = (Yk, hs, c, natal = false) => {
     const sf = Z.sanfang(Yk), G = new Set(), B = new Set(); let v = 0;
     for (const i of sf) for (const st of chart.palaces[i].stars) { if (Z.GOOD.includes(st.name)) { v++; G.add(st.name); } if (Z.BAD.includes(st.name)) { v--; B.add(st.name); } }
@@ -2109,10 +2116,10 @@ async function makeZiwei() {
     if (c === '人際') { Object.assign(GW, { 左輔: '朋友和同事願意幫忙', 右弼: '朋友和同事願意幫忙', 天魁: '容易遇到肯照顧你的前輩', 天鉞: '容易遇到肯照顧你的前輩', 文昌: '話比較說得清楚，誤會少', 文曲: '話比較說得清楚，誤會少', 祿存: '' }); Object.assign(BW, { 陀羅: '人際的事容易拖著', 鈴星: '不滿容易悶著', 地空: '幫了忙容易白費', 地劫: '容易因為人情花錢' }); }
     if (c === '自我') { Object.assign(GW, { 左輔: '身邊有人支持你', 右弼: '身邊有人支持你', 文昌: '想法比較清楚', 文曲: '想法比較清楚', 祿存: '心裡比較有餘裕' }); Object.assign(BW, { 陀羅: '想做的事容易拖著', 鈴星: '心事容易悶著', 地空: '想法容易落空', 地劫: '計畫容易被打亂' }); }
     if (c === '財務') { Object.assign(GW, { 左輔: '有人幫你分擔', 右弼: '有人幫你分擔', 天魁: '容易遇到願意給機會的人', 天鉞: '容易遇到願意給機會的人', 文昌: '合約和帳目比較順', 文曲: '合約和帳目比較順' }); Object.assign(BW, { 擎羊: '談錢容易硬碰硬', 陀羅: '錢容易卡著進不來', 火星: '容易衝動花錢', 鈴星: '為錢的事悶著煩' }); }
-    if (c === '健康') { Object.assign(GW, { 左輔: '身邊有人提醒你休息', 右弼: '身邊有人提醒你休息', 天魁: '有懂的人給你建議', 天鉞: '有懂的人給你建議', 文昌: '心情比較放得開', 文曲: '心情比較放得開', 祿存: '比較有餘裕休息' }); Object.assign(BW, { 擎羊: '容易衝過頭', 陀羅: '累了容易拖著不休息', 火星: '容易急躁', 地空: '排好的作息常做不到', 地劫: '休息時間容易被突發的事佔掉' }); }
+    if (c === '健康') { Object.assign(GW, { 左輔: '身邊有人提醒你休息', 右弼: '身邊有人提醒你休息', 天魁: '有懂的人給你建議', 天鉞: '有懂的人給你建議', 文昌: '心情比較放得開', 文曲: '心情比較放得開', 祿存: '比較有餘裕休息' }); Object.assign(BW, { 擎羊: '容易衝過頭', 陀羅: '累了容易拖著不休息', 火星: natal ? '脾氣和步調都容易急起來' : '容易急躁', 地空: '排好的作息常做不到', 地劫: '休息時間容易被突發的事佔掉' }); }
     const ws = (set, W) => [...new Set([...set].map((x) => W[x]).filter(Boolean))].slice(0, 2).join('，');
     if (v >= 2 && ws(G, GW)) return natal ? `你在這方面常有助力，${ws(G, GW)}。` : `整體來說助力比較多：${ws(G, GW)}。`;
-    if (v <= -3 && ws(B, BW)) return natal ? `不過這方面也容易被拖累：${ws(B, BW)}，這些地方要多留意。` : `整體來說阻力比較多：${ws(B, BW)}，這些地方多留意。`;
+    if (v <= -3 && ws(B, BW)) return natal ? `不過${[...B].filter((x) => BW[x]).slice(0, 2).map((x) => `${trigOf(c, x)}，${BW[x]}`).join('；')}。` : `整體來說阻力比較多：${ws(B, BW)}，這些地方多留意。`;
     return '';
   };
   const zwCard = (c, Y, base, used = new Set(), hs = null) => {
@@ -2155,7 +2162,7 @@ async function makeZiwei() {
       const evs2 = evs.map((e) => (e.key === thK ? { ...e, peak: true } : e));
       const cd = zwCard(c.key, Y, base, page.used, hs);
       // 這一層這一類的宮位每一層都會換，主星、煞星、三方四正都在這張卡裡
-      const decTie0 = thF && dec?.some((x) => x.idx === thF.card.pal && x.star === thF.card.star && x.hua === thF.card.hua) ? (thF.sg < 0 ? '這也是這十年一直要面對的課題，這一年特別明顯。' : '這也是這十年比較順的地方，這一年特別好用。') : '', decTie = page.used.has(decTie0) ? '' : (page.used.add(decTie0), decTie0);
+      const decTie0 = thF && dec?.some((x) => x.idx === thF.card.pal && x.star === thF.card.star && x.hua === thF.card.hua) ? (thF.sg < 0 ? '這也是這十年一直要面對的課題，這一年特別明顯。' : '這也是這十年比較順的地方，這一年特別順。') : '', decTie = page.used.has(decTie0) ? '' : (page.used.add(decTie0), decTie0);
       let ps;
       if (fs.length) ps = proseGen(ZA[c.key], Y, fs, evs2, page, { ctx: decTie + (cd ? cd.ex : '') });
       else if (cd) {
@@ -2270,7 +2277,7 @@ async function makeZiwei() {
   /** 本命六類：每一類綜合主要宮位的主星、另一個宮位、生年四化、煞星和三方四正，寫結論和建議，不重貼各宮的句子 */
   const natalCats = () => {
     if (!chart) return [];
-    const nh = huaAt(chart.lunar.yearGan), PRI = { 忌: 0, 祿: 1, 權: 2, 科: 3 }, out = [];
+    const nh = huaAt(chart.lunar.yearGan), PRI = { 忌: 0, 祿: 1, 權: 2, 科: 3 }, out = [], usedP = new Set();
     const SHA = { 擎羊: '衝勁太強，容易跟人硬碰硬', 陀羅: '事情容易拖著、卡住', 火星: '脾氣容易一下子上來', 鈴星: '壓力容易悶在心裡', 地空: '想得多、做到的少', 地劫: '容易有意外的開銷' };
     const SHB = { 擎羊: '運動或做事容易衝過頭', 陀羅: '累了容易拖著不休息', 火星: '容易急躁', 鈴星: '壓力常悶在心裡，晚上不容易放鬆', 地空: '排好的作息常做不到', 地劫: '休息時間容易被突發的事佔掉' };
     const msOf = (i) => { const own = Z.majorsOf(chart.palaces[i]); return { own: own.length > 0, ms: own.length ? own : Z.majorsOf(chart.palaces[Z.opposite(i)]) }; };
@@ -2282,13 +2289,19 @@ async function makeZiwei() {
       if (c !== '自我' && lead) ps.push(`${ZS.natOpen[c]}${toneOf(c, lead)}。`);
       let last = -1;
       if (c !== '財務') for (const i of pals.slice(1)) { const m2 = msOf(i).ms[0]?.name; if (m2 && toneOf('g', m2)) { ps.push(`${ZS.psub[pname(i)]}你${toneOf('g', m2)}。`); last = i; if (c !== '自我') break; } }
-      const hz = nh.filter((x) => pals.includes(x.idx)).sort((a, b) => PRI[a.hua] - PRI[b.hua]).slice(0, 2);
+      const hz = nh.filter((x) => pals.includes(x.idx)).sort((a, b) => PRI[a.hua] - PRI[b.hua]).slice(0, 2).sort((a, b) => (a.hua === '忌') - (b.hua === '忌'));
       for (const x of hz) { const sh = shOf(x.star, x.hua, pname(x.idx) === '福德' ? '健康' : c); if (sh) { ps.push(`${x.hua === '忌' && ps.length ? '不過' : ''}${x.idx === last ? '' : ZS.psub[pname(x.idx)]}${sh.how}，${(sh.alt ? ZS.natHuaAlt : ZS.natHua)[x.hua]}`); last = x.idx; } }
-      const sha = shaOf(mp).map((x) => (c === '健康' ? SHB : { ...SHA, ...SHC[c] })[x]).filter(Boolean);
-      if (sha.length) ps.push(`也要留意：${sha.join('；')}。`);
-      const sf = c === '自我' ? '' : sfTone(mp, nh, c, true); if (sf && !(sha.length && sf.includes('拖累'))) ps.push(sf);
+      const shaN = shaOf(mp).filter((x) => (c === '健康' ? SHB : { ...SHA, ...SHC[c] })[x]).slice(0, 2);
+      const sha = shaN.map((x) => `${trigOf(c, x)}，${(c === '健康' ? SHB : { ...SHA, ...SHC[c] })[x]}`).filter((q) => !usedP.has(q)); sha.forEach((q) => usedP.add(q));
+      let sf = c === '自我' ? '' : sfTone(mp, nh, c, true); const sfBad = sf && /^不過/.test(sf);
+      if (sfBad) { const parts = sf.replace(/^不過/, '').replace(/。$/, '').split('；').filter((q) => !usedP.has(q)); parts.forEach((q) => usedP.add(q)); sf = parts.length ? `不過${parts.join('；')}。` : ''; }
+      if (sf && !sfBad) ps.push(sf);
+      if (sha.length) ps.push(`${ps.some((q) => q.includes('不過')) ? '另外，' : '不過'}${sha.join('；')}。`);
+      if (sf && sfBad && !sha.length) ps.push(ps.some((q) => q.includes('不過')) ? sf.replace(/^不過/, '另外，') : sf);
+      const cw = !sha.length && !sfBad && !hz.some((x) => x.hua === '忌') && ZC.catWhen[c]?.[ms.some((x) => ZC.move.includes(x.name)) ? 'm' : 'q']; if (cw) ps.push(cw[0]);
+      const shaA = shaN.length ? shaN : sfBad ? Z.sanfang(mp).flatMap((i) => chart.palaces[i].stars.map((x) => x.name)).filter((x) => Z.BAD.includes(x) && ZC.shaDo[x]) : [];
       const ji = hz.find((x) => x.hua === '忌'), shj = ji && shOf(ji.star, '忌', c);
-      const adv = [lead ? (ZS.natDo[c] || (c === '感情' ? D.starLove : D.starDo))[lead] : '', shj ? (shj.alt ? shj.ds : shj.dd.replace(/。$/, '')) : ''].filter(Boolean);
+      const adv = [lead ? (ZS.natDo[c] || (c === '感情' ? D.starLove : D.starDo))[lead] : '', shj ? (shj.alt ? shj.ds : shj.dd.replace(/。$/, '')) : '', ...shaA.map((x) => (c === '健康' ? ZC.shaDoB : ZC.shaDo)[x]).filter((q) => q && !usedP.has(q)).slice(0, 1).map((q) => (usedP.add(q), q)), cw ? cw[1] : ''].filter(Boolean); { const fl = adv.flatMap((q) => q.split('；')).filter((q) => q && !usedP.has(q)); adv.length = 0; adv.push(...new Set(fl)); adv.forEach((q) => usedP.add(q)); }
       const cat = { key: c, by: `看${CAT_PALS[c].map((n) => (n === '命宮' ? '命宮' : n + '宮')).join('、')}的主星、生年四化和三方四正`, paras: [ps.join(''), ...(adv.length ? [`建議：${adv.join('；')}。`] : [])].map(spG), flat: false };
       if (c === '感情') {
         const fq = chart.palaces[nIdx('夫妻')], fh = fq.stars.filter((x) => x.hua).sort((a, b) => PRI[a.hua] - PRI[b.hua])[0];
@@ -2300,9 +2313,16 @@ async function makeZiwei() {
     }
     return out;
   };
+  /** 本命頁的大限：這十年的重心之後，寫比較順和要多花心力的事 */
+  const natalDecade = (idx) => {
+    if (!chart || idx == null || idx < 0) return '';
+    const hs = huaAt(chart.palaces[idx].gan), lu = g(hs, '祿'), ji = g(hs, '忌'), ln = pname(lu.idx), jn = pname(ji.idx);
+    return spG((lu.idx === ji.idx ? ZC.decSame : ZC.decLead).replace('{lu}', area(ln)).replace('{lut}', ZC.decLu[ln]).replace('{ji}', area(jn)).replace('{jit}', ZC.decJi[jn]));
+  };
   return {
     natalCats,
     natalCore,
+    natalDecade,
     id: 'ziwei', name: '紫微', hasChart: !!chart, chart, texts: t, noScore: true,
     periodsInMonth, periodAt,
     detail(p) {

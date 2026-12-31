@@ -1102,6 +1102,7 @@ function ziweiNatal(c, t, sys) {
       const dp = c.palaces[dec.idx];
       cur.push(h('strong', {}, `現在：${dec.from}–${dec.to} 歲，大限命宮在本命${pn(dp.name)}（${dp.gan}${dp.zhi}）`));
       cur.push(para(ft.flowPalace.decadal[dp.name].replace(/^這十年的大限命宮(在本命.{2,3}|跟本命命宮重疊)，/, '')));
+      const dz = sys.natalDecade ? sys.natalDecade(dec.idx) : ''; if (dz) cur.push(para(dz));
     }
     const k = dec ? list.findIndex((p) => p.idx === dec.idx) : -1;
     out.push(...block('大限', ...cur, zwChildhood(c, t),
