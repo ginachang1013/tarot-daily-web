@@ -2228,7 +2228,7 @@ async function makeZiwei() {
     const nh = huaAt(chart.lunar.yearGan), soul = chart.soul;
     const msOf = (i) => { const own = Z.majorsOf(chart.palaces[i]); return { own: own.length > 0, ms: own.length ? own : Z.majorsOf(chart.palaces[Z.opposite(i)]) }; };
     const nm = (ms) => ms.map((x) => x.name).join('、'), tempo = (ms) => (ms.some((x) => ZC.move.includes(x.name)) ? 'm' : 'q');
-    const kwOf = (n) => nt.star[n]?.kw || nt.auxKw?.[n] || '';
+    const kwOf = (n) => (nt.star[n]?.kw || nt.auxKw?.[n] || '').replace('慾望', '好奇心').replace(/（(.+?)）/g, '、$1');
     // 命宮：平常的樣子
     const M = msOf(soul), ming = [];
     const me = M.ms.map((x) => ZC.star[x.name]?.me).filter(Boolean).map((q, j) => (j ? q.replace(/^放到日常裡，/, '') : q));
@@ -2241,11 +2241,11 @@ async function makeZiwei() {
     const tm = (n) => { const i = n === '命宮' ? soul : iOf(n); const R = i == null ? null : msOf(i); return R?.ms.length ? tempo(R.ms) : null; };
     const c1 = tm('命宮'), c2 = tm('官祿'), c3 = tm('財帛'), c4 = tm('遷移');
     if (M.ms.length) { const W2 = iOf('官祿') != null ? msOf(iOf('官祿')).ms : [], M2 = iOf('財帛') != null ? msOf(iOf('財帛')).ms : [];
-      ming.push((W2.length && M2.length && c1 && c2 ? ZC.link.replace('{s}', M.ms.map((x) => x.name).join('和')).replace('{w}', W2.map((x) => x.name).join('和')).replace('{m}', M2.map((x) => x.name).join('和')).replace('{label}', ZC.label[c1 + c2]) : '') + ZC[tempo(M.ms) === 'm' ? 'dailyMove' : 'dailyStill'] + (M.ms.map((x) => ZC.star[x.name]?.watch).filter(Boolean)[0] || '')); }
+      ming.push((W2.length && M2.length && c1 && c2 ? ZC.link.replace('{own}', M.own ? '的' : '借來的').replace('{s}', M.ms.map((x) => x.name).join('和')).replace('{w}', W2.map((x) => x.name).join('和')).replace('{m}', M2.map((x) => x.name).join('和')).replace('{label}', ZC.label[c1 + c2]) : '') + ZC[tempo(M.ms) === 'm' ? 'dailyMove' : 'dailyStill'] + (M.ms.map((x) => ZC.star[x.name]?.watch).filter(Boolean)[0] || '')); }
     if (c1 && c2) sf.push(ZC.mingWork[c1 + c2]);
     if (c3 && c4) sf.push(ZC.moneyOut[c3 + c4]);
     const G = [], Bd = [];
-    for (const i of idxs) { const pl = pn(pname(i)); for (const x of chart.palaces[i].stars) { const kn = nt.auxKw?.[x.name] ? `${x.name}（${nt.auxKw[x.name]}）` : x.name; if (Z.GOOD.includes(x.name)) G.push([pl, kn]); if (Z.BAD.includes(x.name)) Bd.push([pl, kn]); }
+    for (const i of idxs) { const pl = pn(pname(i)); for (const x of chart.palaces[i].stars) { const kn = nt.auxKw?.[x.name] ? `${x.name}（${kwOf(x.name)}）` : x.name; if (Z.GOOD.includes(x.name)) G.push([pl, kn]); if (Z.BAD.includes(x.name)) Bd.push([pl, kn]); }
       for (const h of nh.filter((h) => h.idx === i)) (h.hua === '忌' ? Bd : G).push([pl, `${h.star}化${h.hua}`]); }
     const grp = (xs) => [[...new Set(xs.map((x) => x[0]))].join('、'), xs.map((x) => x[1]).join('、')];
     if (G.length) { const [a1, b1] = grp(G); sf.push(ZC.sfGood.replace('{pals}', a1).replace('{list}', b1)); }
