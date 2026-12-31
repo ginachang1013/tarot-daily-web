@@ -28,6 +28,15 @@ for (const [date, time, pl, gender] of births) {
       const k = c.key + '|' + norm(sen); if (norm(sen).length < 12 || seen.has(k)) continue; seen.add(k); cnt.set(k, (cnt.get(k) || 0) + 1);
     }
   }
+  // 相鄰兩年同一類：課題不能相同，相同的內文句最多一句
+  if (kind === 'y') for (let i = 1; i < pages.length; i++) for (const c of (pages[i].cats || []).filter((x) => !ONLY || ONLY.includes(x.key))) {
+    const c0 = (pages[i - 1].cats || []).find((x) => x.key === c.key); if (!c0) continue;
+    const sens = (cc) => (cc.paras || []).flatMap((p) => String(p).split(/(?<=。)/)).map(norm).filter((x) => x.length >= 12);
+    const tmOf = (cc) => (String((cc.paras || [])[0] || '').split('。')[0].match(/(?:課題是|功課是|要做的是|重點是)(.+)$/) || [])[1] || '';
+    const a = sens(c0), b = sens(c), same = b.filter((x) => a.includes(x)), t0 = tmOf(c0), t1 = tmOf(c);
+    if (t1 && t0 === t1) { bad++; console.log(`${date} ${2025 + i}→${2026 + i} ${c.key} 課題相同：${t1}`); }
+    if (same.length > 1) { bad++; console.log(`${date} ${2025 + i}→${2026 + i} ${c.key} 相同的內文 ${same.length} 句：${same[0].slice(0, 40)}`); }
+  }
   for (const [k, v] of cnt) if (v > MAX) { bad++; console.log(`${date} ${kind === 'm' ? '12 個月' : '十年'}出現 ${v} 次：${k.slice(0, 70)}`); }
 }
 if (bad) { console.log(`${id}：有 ${bad} 句重複太多次`); process.exitCode = 1; } else console.log(`通過：${id} ${kind === 'm' ? '流月' : '流年'}同一句最多出現 ${MAX} 次`);
