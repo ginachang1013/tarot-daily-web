@@ -2301,7 +2301,7 @@ async function makeZiwei() {
       const cw = !sha.length && !sfBad && !hz.some((x) => x.hua === '忌') && ZC.catWhen[c]?.[ms.some((x) => ZC.move.includes(x.name)) ? 'm' : 'q']; if (cw) ps.push(cw[0]);
       const shaA = shaN.length ? shaN : sfBad ? Z.sanfang(mp).flatMap((i) => chart.palaces[i].stars.map((x) => x.name)).filter((x) => Z.BAD.includes(x) && ZC.shaDo[x]) : [];
       const ji = hz.find((x) => x.hua === '忌'), shj = ji && shOf(ji.star, '忌', c);
-      const adv = [lead ? (ZS.natDo[c] || (c === '感情' ? D.starLove : D.starDo))[lead] : '', shj ? (shj.alt ? shj.ds : shj.dd.replace(/。$/, '')) : '', ...shaA.map((x) => (c === '健康' ? ZC.shaDoB : ZC.shaDo)[x]).filter((q) => q && !usedP.has(q)).slice(0, 1).map((q) => (usedP.add(q), q)), cw ? cw[1] : ''].filter(Boolean); { const fl = adv.flatMap((q) => q.split('；')).filter((q) => q && !usedP.has(q)); adv.length = 0; adv.push(...new Set(fl)); adv.forEach((q) => usedP.add(q)); }
+      const adv = [lead ? (ZS.natDo[c] || (c === '感情' ? D.starLove : D.starDo))[lead] : '', shj ? (shj.alt ? shj.ds : shj.dd.replace(/。$/, '')) : '', ...shaA.map((x) => (c === '健康' ? ZC.shaDoB : ZC.shaDo)[x]).filter((q) => q && !usedP.has(q)).slice(0, 1), cw ? cw[1] : ''].filter(Boolean); { const fl = adv.flatMap((q) => q.split('；')).filter((q) => q && !usedP.has(q)); adv.length = 0; adv.push(...new Set(fl)); adv.forEach((q) => usedP.add(q)); }
       const cat = { key: c, by: `看${CAT_PALS[c].map((n) => (n === '命宮' ? '命宮' : n + '宮')).join('、')}的主星、生年四化和三方四正`, paras: [ps.join(''), ...(adv.length ? [`建議：${adv.join('；')}。`] : [])].map(spG), flat: false };
       if (c === '感情') {
         const fq = chart.palaces[nIdx('夫妻')], fh = fq.stars.filter((x) => x.hua).sort((a, b) => PRI[a.hua] - PRI[b.hua])[0];
