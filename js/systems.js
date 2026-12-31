@@ -2241,11 +2241,11 @@ async function makeZiwei() {
     const tm = (n) => { const i = n === '命宮' ? soul : iOf(n); const R = i == null ? null : msOf(i); return R?.ms.length ? tempo(R.ms) : null; };
     const c1 = tm('命宮'), c2 = tm('官祿'), c3 = tm('財帛'), c4 = tm('遷移');
     if (M.ms.length) { const W2 = iOf('官祿') != null ? msOf(iOf('官祿')).ms : [], M2 = iOf('財帛') != null ? msOf(iOf('財帛')).ms : [];
-      ming.push((W2.length && M2.length && c1 && c2 ? ZC.link.replace('{own}', M.own ? '的' : '借來的').replace('{s}', M.ms.map((x) => x.name).join('和')).replace('{w}', W2.map((x) => x.name).join('和')).replace('{m}', M2.map((x) => x.name).join('和')).replace('{label}', ZC.label[c1 + c2]) : '') + ZC[tempo(M.ms) === 'm' ? 'dailyMove' : 'dailyStill'] + (M.ms.map((x) => ZC.star[x.name]?.watch).filter(Boolean)[0] || '')); }
+      ming.push((W2.length && M2.length && c1 && c2 ? ZC.link.replace('{own}', M.own ? '的' : '借來的').replace('{s}', M.ms.map((x) => x.name).join('和')).replace('{w}', W2.map((x) => x.name).join('和')).replace('{m}', M2.map((x) => x.name).join('和')).replace('{label}', ZC.label[c1 + c2]) : '') + (ZC.star[M.ms[0].name]?.need || ZC[tempo(M.ms) === 'm' ? 'dailyMove' : 'dailyStill']) + (M.ms.map((x) => ZC.star[x.name]?.watch).filter(Boolean)[0] || '')); }
     if (c1 && c2) sf.push(ZC.mingWork[c1 + c2]);
     if (c3 && c4) sf.push(ZC.moneyOut[c3 + c4]);
     const G = [], Bd = [];
-    for (const i of idxs) { const pl = pn(pname(i)); for (const x of chart.palaces[i].stars) { const kn = nt.auxKw?.[x.name] ? `${x.name}（${kwOf(x.name)}）` : x.name; if (Z.GOOD.includes(x.name)) G.push([pl, kn]); if (Z.BAD.includes(x.name)) Bd.push([pl, kn]); }
+    for (const i of idxs) { const pl = pn(pname(i)); for (const x of chart.palaces[i].stars) { const kn = ZC.auxGloss?.[x.name] ? `${x.name}（${ZC.auxGloss[x.name]}）` : x.name; if (Z.GOOD.includes(x.name)) G.push([pl, kn]); if (Z.BAD.includes(x.name)) Bd.push([pl, kn]); }
       for (const h of nh.filter((h) => h.idx === i)) (h.hua === '忌' ? Bd : G).push([pl, `${h.star}化${h.hua}`]); }
     const grp = (xs) => [[...new Set(xs.map((x) => x[0]))].join('、'), xs.map((x) => x[1]).join('、')];
     if (G.length) { const [a1, b1] = grp(G); sf.push(ZC.sfGood.replace('{pals}', a1).replace('{list}', b1)); }
@@ -2254,16 +2254,16 @@ async function makeZiwei() {
     else { const v = G.length - Bd.length; sf.push(nt.sanfang.v[v >= 3 ? 'strong' : v >= 1 ? 'good' : v === 0 ? 'even' : 'hard']); }
     // 生年四化
     const hu = [ZC.huaHead];
-    for (const k of ['祿', '權', '科', '忌']) { const h = nh.find((x) => x.hua === k); if (!h) continue; const n = pname(h.idx), kw = kwOf(h.star).split('、')[0];
-      hu.push(ZC.hua[k].replace(/\{star\}/g, h.star).replace('{pal}', pn(n)).replace('{area}', area(n)).replace(kw ? '{kw}' : /\{star\}的\{kw\}|\{star\}帶來的\{kw\}/, kw || '這顆星的特質') + (k === '忌' ? ZC.huaChong.replace('{opp}', pn(pname(Z.opposite(h.idx)))).replace('{oarea}', area(pname(Z.opposite(h.idx)))).replace('{area}', area(n)) : '')); }
+    for (const k of ['祿', '權', '科', '忌']) { const h = nh.find((x) => x.hua === k); if (!h) continue; const n = pname(h.idx), kw = ZC.brings?.[h.star] || '', o = pname(Z.opposite(h.idx));
+      hu.push(ZC.huaLead.replace('{star}', h.star).replace('{hua}', k).replace('{pal}', pn(n)) + (ZC.huaByPal[k][n] || '') + (kw ? ZC.huaStar[k].replace('{star}', h.star).replace('{kw}', kw) : '') + (k === '忌' ? ZC.chongLead.replace('{opp}', pn(o)) + (ZC.chong[o] || '') : '')); }
     const lu = nh.find((x) => x.hua === '祿'), ji = nh.find((x) => x.hua === '忌');
     if (lu && ji) { const la = area(pname(lu.idx)), ja = area(pname(ji.idx)), k = lu.idx === ji.idx ? 'same' : Z.opposite(lu.idx) === ji.idx ? 'opp' : Z.sanfang(lu.idx).includes(ji.idx) ? 'sf' : 'apart';
-      hu.push(ZC.luji[k].replace('{area}', la).replace('{lu}', la).replace('{ji}', ja)); }
+      hu.push(ZC.luji[k].replace('{lu}', la).replace('{ji}', ja)); }
     // 身宮
     const bn = pname(chart.body), body = [ZC.bodyHead, nt.body[bn] || ''];
     if (chart.body !== soul) { const bm = Z.majorsOf(chart.palaces[chart.body]); body.push(bm.length ? ZC.bodyStars.replace('{stars}', nm(bm)).replace('{kw}', bm.length === 1 ? kwOf(bm[0].name) : bm.map((x) => kwOf(x.name).split('、')[0]).join('、')) : ZC.bodyEmpty); }
     // 五行局、命主、身主
-    const ju = ZC.juHead + nt.ju[String(chart.ju)] + nt.soulBody.replace('{soul}', chart.soulStar).replace('{body}', chart.bodyStar).replace('{st}', nt.mingzhu[chart.soulStar]).replace('{bt}', nt.shenzhu[chart.bodyStar]);
+    const ju = nt.ju[String(chart.ju)] + nt.soulBody.replace('{soul}', chart.soulStar).replace('{body}', chart.bodyStar).replace('{st}', nt.mingzhu[chart.soulStar]).replace('{bt}', nt.shenzhu[chart.bodyStar]);
     const cl = (xs) => xs.filter(Boolean).map(spG);
     return { ming: cl(ming), basic: [{ title: '三方四正', paras: cl(sf) }, { title: '生年四化', paras: cl(hu) }, { title: '身宮', paras: cl([body.join('')]) }, { title: '五行局、命主、身主', paras: cl([ju]) }] };
   };
