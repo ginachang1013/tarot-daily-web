@@ -184,6 +184,7 @@ async function birth() {
 // ---------- 八字 ----------
 // ---- 八字、紫微共用的白話段落：一條主線（課題）、其他時間點照時間寫進故事、最後是訊號和做法 ----
 const PG = {
+  openMid: ['{Y}{a}沒有大起大落{w}比較常碰到的是這樣的情況：', '{a}方面，{Y}整體平穩{w}日常裡比較會出現的是：', '{Y}{a}起伏不大{w}比較明顯的是這一點：'],
   open: ['{Y}{a}的課題是{tm}。', '{Y}在{a}上，最重要的功課是{tm}。', '說到{a}，{Y}要做的是{tm}。', '{a}方面，{Y}的重點是{tm}。'],
   at: ['這在{w}最明顯：', '{w}最容易感覺到：', '最明顯的是{w}，'],
   whole: { up: ['另一方面，{t}。', '也有好的部分：{t}。'], down: ['同時也要留意，{t}。', '要小心的是，{t}。'], sameP: ['此外，{t}。', '還有一個好處：{t}。'], sameN: ['同時，{t}。', '再加上{t}。'], mid: ['另外，{t}。', '還有一件事：{t}。'] },
@@ -207,11 +208,11 @@ function proseGen(a, Y, facts, evs, page, opt = {}) {
   const tTone = theme ? theme.sg : 0;
   const rel = (e) => (!e.sg ? 'mid' : tTone && e.sg !== tTone ? (e.sg > 0 ? 'up' : 'down') : !tTone ? (e.sg > 0 ? 'up' : 'down') : e.sg > 0 ? 'sameP' : 'sameN');
   const sup = fs.find((f) => f !== theme && f.card.th !== theme?.card.th);
-  const thLk = (cd) => { if (cd.lk.length === 1 && cd.god) return cd.lk[0].replace(/。$/, ''); const tb = new Set([...cd.th].slice(0, -1).map((ch, i) => ch + cd.th[i + 1])), ov = [...tb].filter((q) => cd.lk[0].includes(q)).length / Math.max(1, tb.size); return ov > 0.3 ? cd.lk[0].replace(/。$/, '') : `${cd.th}，${cd.lk[0].replace(/。$/, '')}`; };
+  const thLk = (cd) => { if (cd.god && cd.lk.length) return cd.lk[0].replace(/。$/, ''); const tb = new Set([...cd.th].slice(0, -1).map((ch, i) => ch + cd.th[i + 1])), ov = [...tb].filter((q) => cd.lk[0].includes(q)).length / Math.max(1, tb.size); return ov > 0.3 ? cd.lk[0].replace(/。$/, '') : `${cd.th}，${cd.lk[0].replace(/。$/, '')}`; };
   // 第一段：課題、平常的樣子、另一個長時間的影響、這一年的背景
   if (theme) {
     const c = theme.card, w = theme.win;
-    let p1 = (c.open || pickU(PG.open)).replace('{Y}', Y).replace('{a}', a).replace('{tm}', c.tm) + (w ? pickU(PG.at, k + 1).replace('{w}', w) : '') + (c.lkOrd || (c.lk.length > 1 && c.lk[1].startsWith('另')) ? c.lk.join('') : c.lk[v % c.lk.length] + (c.lk.length > 1 ? c.lk[1 - v] : ''));
+    let p1 = (c.mid && !c.open ? pickU(PG.openMid).replace('{Y}', Y).replace('{a}', a).replace('{w}', w ? `，${w}` : '，') : (c.open || pickU(PG.open)).replace('{Y}', Y).replace('{a}', a).replace('{tm}', c.tm) + (w ? pickU(PG.at, k + 1).replace('{w}', w) : '')) + (c.lkOrd || (c.lk.length > 1 && c.lk[1].startsWith('另')) ? c.lk.join('') : c.lk[v % c.lk.length] + (c.lk.length > 1 ? c.lk[1 - v] : ''));
     const sup2 = opt.two && sup && fs.find((f) => f !== theme && f !== sup && f.sg === tTone && f.card.th !== theme.card.th && f.card.th !== sup.card.th && !f.win);
     if (sup2) { p1 = pickU(PG.open).replace('{Y}', Y).replace('{a}', a).replace('{tm}', c.tm) + (w ? pickU(PG.at, k + 1).replace('{w}', w) : '') + c.lk[0]; page.tpl.add('x'); p1 += pickU(PG.whole[rel(sup2)], k + 4).replace('{t}', thLk(sup2.card)); }
     if (sup) {
@@ -220,6 +221,7 @@ function proseGen(a, Y, facts, evs, page, opt = {}) {
         : sup.win && sup.win === w && sup.sg && sup.sg !== tTone ? (sup.sg > 0 ? `同一段時間裡也有好用的地方：${st}。` : `同一段時間裡也有要小心的事：${st}。`)
           : pickU(PG.whole[rel(sup)], k + 2).replace('{t}', st);
     }
+    if (sup && sup.card.god && sup.card.lk.length > 1 && !p1.includes(sup.card.lk[1])) p1 += sup.card.lk[1];
     if (opt.ctx) p1 += opt.ctx;
     out.push(p1);
   } else if (opt.ctx) out.push(opt.ctx);
@@ -227,8 +229,10 @@ function proseGen(a, Y, facts, evs, page, opt = {}) {
   if (theme) {
     const here = (t, w) => t.replace(/這段時間/g, w || Y);
     let p2 = (theme.card.sg ? pickU(PG.sign[tTone > 0 ? 'pos' : tTone < 0 ? 'neg' : 'mid'], k + 5) : '').replace('{s}', theme.card.sg).replace('發現你發現', '發現').replace('當你發現', '當') + here(theme.card.dd[0], theme.win);
+    if (theme.card.god && theme.card.dd.length > 1) p2 += here(theme.card.dd[1], theme.win);
+    if (sup && sup.card.god && sup.card.sg && sup.win && sup.win !== theme.win && !p2.includes(sup.card.sg)) p2 += `${sup.win}的訊號則是${sup.card.sg}。`;
     if (sup && sup.sg && sup.sg === -tTone) p2 += here(sup.card.dd[(page.seed + 1) % sup.card.dd.length], sup.win);
-    else if (theme.card.dd.length > 1) p2 += here(theme.card.dd[1], theme.win);
+    else if (!theme.card.god && theme.card.dd.length > 1) p2 += here(theme.card.dd[1], theme.win);
     out.push(p2);
   }
   // 第三段：轉折的時間點
@@ -556,10 +560,10 @@ async function makeBazi() {
   const ovl = (a, b) => { const bg = new Set([...a].slice(0, -1).map((ch, i) => ch + a[i + 1])); return [...bg].filter((z) => b.includes(z)).length / Math.max(1, bg.size); };
   const bzCompose = (c, god, sg, base) => {
     const f = god && BZ.godFlavor[c]?.[god]?.[sg > 0 ? 'fav' : 'unfav']; if (!f || (!base && !f.tm)) return base;
-    return { ...(base || {}), tm: f.tm || base.tm, th: f.how, lk: f.lk ? [f.lk] : [`${f.how}。`, base.lk[0]], sg: f.sg || base.sg, dd: [`${f.ds}。`], tn: `${f.how}，${f.ds}`, god };
+    return { ...(base || {}), tm: f.tm || base.tm, th: f.how, lk: f.lk ? [f.lk, ...(f.why ? [f.why] : []), ...(f.lk2 ? [f.lk2] : [])] : [`${f.how}。`, base.lk[0]], ...(f.lk && f.lk2 ? { lkOrd: true } : {}), sg: f.sg || base.sg, dd: [`${f.ds}。`, ...(f.dd2 ? [f.dd2] : [])], tn: `${f.how}，${f.ds}`, god };
   };
   const bzFacts = (gz, kind, wins, ords = []) => {
-    const out = [], put = (c, key, w, win, sg, god) => { const card = bzCompose(c, god, sg, BZ[key]), o = ords[wins.indexOf(win)]; if (card) out.push({ c, key, card, w, win, sg, god, ...(win && o ? { ord: o[0], r: o } : {}) }); };
+    const midG = [], out = [], put = (c, key, w, win, sg, god) => { const card = bzCompose(c, god, sg, BZ[key]), o = ords[wins.indexOf(win)]; if (card) out.push({ c, key, card, w, win, sg, god, ...(win && o ? { ord: o[0], r: o } : {}) }); };
     const sgd = B.tenGod(chart.dm, gz[0]), bgd = B.tenGod(chart.dm, B.HIDE[gz[1]][0]);
     const j0 = B.judgeOf(chart, sgd), j1 = zhiJ({ god: bgd, ch: gz[1] });
     const gods = [[sgd, j0, 2, wins[0]], [bgd, j1, 1, wins[1]]];
@@ -575,10 +579,12 @@ async function makeBazi() {
     }
     // 流年：今年的天干、地支十神對錢和感情的影響
     if (kind === '流年') for (const [god, j, w, win] of gods) {
-      if (j === 'mid') continue;
+      if (j === 'mid') { midG.push([god, w, win]); continue; }
       for (const c of ['財務', '感情', '工作', '人際', '健康', '自我']) { if (c === '感情' && gd !== '男' && gd !== '女') continue; if (out.some((f) => f.c === c && f.god === god)) continue; put(c, `${c}|g|${god}|${j}`, w === 2 ? 1.3 : 0.8, win, j === 'fav' ? 1 : -1, god); }
     }
     if (B.shenshaOf(chart, gz[1]).includes('桃花')) put('感情', '感情|peach|fav', 0.5, '', 1);
+    // 流年：喜忌不明顯的十神，只在那一類沒有別的事時寫，說法放輕
+    if (kind === '流年') for (const c of ['財務', '感情', '工作', '人際', '健康', '自我']) { if ((c === '感情' && gd !== '男' && gd !== '女') || out.some((f) => f.c === c)) continue; for (const [god, w, win] of midG) { put(c, `${c}|g|${god}|mid`, w === 2 ? 0.5 : 0.4, win, 1, god); const f = out.at(-1); if (f?.god === god && f.c === c) f.card = { ...f.card, mid: true }; } }
     if (j0 === 'unfav' && j1 === 'unfav') put('健康', '健康|both|unfav', kind === '流年' ? 1.0 : 1.5, '', -1);
     if (j0 === 'fav' && j1 === 'fav') put('健康', '健康|both|fav', kind === '流年' ? 1.0 : 1.5, '', 1);
     if (chart.strength === 'weak' && !chart.special && gods.some(([god, j]) => B.GROUP[god] === '官殺' && j === 'unfav')) put('健康', '健康|pressure|unfav', 1, '', -1);
@@ -598,8 +604,9 @@ async function makeBazi() {
     if (kind !== '流月') for (const x of B.gejuFlowText(chart, gz, t.gejuFlow, WHEN[kind])) { const tn = gjTone(x); if (tn) put('工作', `工作|geju|${tn > 0 ? 'fav' : 'unfav'}`, 1, '', tn); }
     // 同一張卡只留分量最重的一次
     const seen = new Map();
-    for (const f of out) { const o = seen.get(f.key); if (!o || o.w < f.w) seen.set(f.key, f); }
-    return [...seen.values()];
+    for (const f of out) { const k = f.god ? `${f.key}|${f.god}` : f.key, o = seen.get(k); if (!o || o.w < f.w) seen.set(k, f); }
+    const gk = new Set([...seen.values()].filter((f) => f.god).map((f) => f.key));
+    return [...seen.values()].filter((f) => f.god || !gk.has(f.key));
   };
   const evKey = (c, why, sg) => {
     const m = why.match(/^(?:天干|地支)(.{2})$/);
@@ -651,7 +658,7 @@ async function makeBazi() {
       else {
         const dg = dp && (dp.front ? dp.d.stemGod : dp.d.branchGod), srt = [...fs].sort((p, q) => q.w - p.w), nT = srt.find((f) => f.sg < 0), th0 = nT && nT.w >= 0.55 * srt[0].w ? nT : srt[0];
         if (pY) { const g1 = gzOf(y - 1), dp1 = dayunPart(y - 1), pe = new Set(tallyEvs(monthTally(y - 1), c.key, y - 1, true, [B.tenGod(chart.dm, g1[0]), B.tenGod(chart.dm, B.HIDE[g1[1]][0]), ...(dp1 ? [dp1.d.stemGod, dp1.d.branchGod] : [])]).map((e) => e.t)); for (let i = evs.length - 1; i >= 0; i--) if (pe.has(evs[i].t)) evs.splice(i, 1); }
-        for (let i = evs.length - 1; i >= 0; i--) if (fs.some((f) => f !== th0 && f.card.th && evs[i].t.startsWith(f.card.th + '，'))) evs.splice(i, 1);
+        for (let i = evs.length - 1; i >= 0; i--) { const f1 = fs.find((f) => f !== th0 && f.card.th && evs[i].t.startsWith(f.card.th + '，')); if (f1 && f1.win && f1.win !== th0?.win && !evs.some((e, j) => j !== i && e.t.startsWith('前面說的'))) evs[i].t = `前面說的${f1.win}情況會更明顯，${evs[i].t.slice(f1.card.th.length + 1)}`; else if (f1) evs.splice(i, 1); }
         for (const e of evs) if (th0?.card.th && e.t.startsWith(th0.card.th + '，')) e.t = `前面說的情況會更明顯，${e.t.slice(th0.card.th.length + 1)}`;
         const tie0 = (c.key === '感情' || c.key === '財務') && dg && th0?.god === dg ? (th0.sg < 0 ? '這也是這幾年一直要面對的事，今年特別明顯。' : '這也是這幾年比較順的地方，今年特別好用。') : '', tie = page.tpl.has(tie0) ? '' : (page.tpl.add(tie0), tie0);
         c.paras = proseGen(AREA[c.key], Y, fs, evs, page, tie ? { ctx: tie } : {});
