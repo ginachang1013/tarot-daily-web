@@ -146,9 +146,33 @@ function cleanAnalysis(text) {
   const lines = text.split(/\r?\n/);
   while (lines.length) {
     const t = lines[lines.length - 1].trim();
-    if (!t || t.startsWith('```') || /^[-—_*=]+$/.test(t)) lines.pop(); else break;
+    if (!t || t.startsWith('```') || /^[-—_*=#>]+$/.test(t)) lines.pop(); else break;
   }
   return lines.join('\n').trim();
+}
+
+const fieldsIn = (text) => new Set(text.split('\n').map((l) => splitField(stripDecoration(l))?.[0]).filter(Boolean));
+
+/** 資料區塊從哪裡開始、欄位從哪裡讀。括號被換掉、或標記那行漏掉時，看後面有沒有那些欄位來認 */
+function findDataBlock(text) {
+  const marks = [...text.matchAll(/【\s*塔羅日記\s*】|^[ \t#>*_`]*[[［〔「]?\s*塔羅日記\s*[\]］〕」]?[ \t*_`：:]*$/gm)]
+    .map((m) => ({ start: m.index, end: m.index + m[0].length }));
+  const real = marks.filter((m) => fieldsIn(unfoldBlock(text.slice(m.end))).size >= 2);
+  if (real.length) return real[real.length - 1];
+  const exact = text.lastIndexOf(MARKER);
+  if (exact >= 0) return { start: exact, end: exact + MARKER.length };
+  // 沒有標記：從最後一個「問題：」起，後面要有牌，再加標題、摘要、標籤裡的兩個
+  const heads = [...text.matchAll(/^[ \t>*_-]*問題[*_]*[：:]/gm)];
+  const last = heads[heads.length - 1];
+  if (!last) return null;
+  const f = fieldsIn(text.slice(last.index));
+  return f.has('cards') && ['title', 'summary', 'tags'].filter((k) => f.has(k)).length >= 2 ? { start: last.index, end: last.index } : null;
+}
+
+/** 複製後整個區塊黏成一兩行時，在欄位名稱和牌的編號前面換行 */
+function unfoldBlock(block) {
+  if (block.split('\n').filter((l) => l.trim()).length > 2) return block;
+  return block.replace(/\s+(?=(?:問題|牌|底牌|其他牌卡|標題|摘要|標籤)[：:])/g, '\n').replace(/\s+(?=\d{1,2}[.、]\s*[^\s｜|]+\s*[｜|])/g, '\n');
 }
 
 const tarotCard = (c, isReversed) => ({ deckID: RWS, deckName: '', cardID: c.id, customName: '', subtitle: '', isReversed });
@@ -160,14 +184,15 @@ const customCard = (deck, name, isReversed = false, subtitle = '') => ({ deckID:
  */
 export function parseReply(text) {
   const reply = { analysis: '', hasDataBlock: false, question: null, cards: [], bottom: null, others: [], title: null, summary: null, tags: [], unrecognized: [] };
-  const idx = text.lastIndexOf(MARKER);
-  if (idx < 0) { reply.analysis = text.trim(); return reply; }
+  text = String(text || '').replace(/\r\n?|[\u2028\u2029]/g, '\n').replace(/[\u200B-\u200F\u2060\uFEFF]/g, '');
+  const at = findDataBlock(text);
+  if (!at) { reply.analysis = text.trim(); return reply; }
   reply.hasDataBlock = true;
-  reply.analysis = cleanAnalysis(text.slice(0, idx));
+  reply.analysis = cleanAnalysis(text.slice(0, at.start));
 
   let current = null;
   const got = {};
-  for (const rawLine of text.slice(idx + MARKER.length).split(/\r?\n/)) {
+  for (const rawLine of unfoldBlock(text.slice(at.end)).split('\n')) {
     const line = stripDecoration(rawLine);
     if (!line || line.startsWith('```')) continue;
     const f = splitField(line);

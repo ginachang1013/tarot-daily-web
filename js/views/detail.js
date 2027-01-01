@@ -2,10 +2,11 @@
 import { getEntry, getPhotos, saveEntry, deleteEntry, onChange, allEntries } from '../db.js';
 import { getLens, loadSystem } from '../systems.js';
 import { openPeriodSheet } from './period-sheet.js';
-import { cardThumb, cardName, card, OTHER } from '../cards.js';
-import { h, fmtDateTime, openSheet, confirmSheet, toast, lightbox, fill } from '../util.js';
+import { cardThumb, cardName, card, OTHER, hasCardImage, zoomCard } from '../cards.js';
+import { h, fmtDateTime, openSheet, confirmSheet, toast, fill } from '../util.js';
+import { lightbox } from '../viewer.js';
 import { displayDate, heading, sortedCards, cardLabel, outcomeText, isYearly, yearlyByText, SOURCE_LABEL } from '../model.js';
-import { renderMarkdown, splitKeyPoint } from '../markdown.js';
+import { renderMarkdown, splitKeyPoint, tidySections } from '../markdown.js';
 import { go, back } from '../nav.js';
 import { quickReadingFor, quickView } from '../quick.js';
 
@@ -29,7 +30,7 @@ export async function render(root, [id]) {
     const parts = [navbar(entry, { onMenu: openMenu })];
 
     if (photos.length) {
-      const imgs = photos.map((b) => { const u = URL.createObjectURL(b); urls.push(u); return h('img', { src: u, alt: '占卜照片', onclick: () => lightbox(u) }); });
+      const imgs = photos.map((b) => { const u = URL.createObjectURL(b); urls.push(u); return h('img', { src: u, alt: '占卜照片', onclick: () => lightbox(u, { alt: '占卜照片' }) }); });
       parts.push(h('div', { class: 'photos' + (photos.length === 1 ? ' one' : '') }, ...imgs));
     }
 
@@ -53,7 +54,7 @@ export async function render(root, [id]) {
       parts.push(h('div', { class: 'card-frame', style: { marginTop: '12px' } }, ...cards.map(cardSlot)));
     }
 
-    const { keyPoint, rest } = splitKeyPoint(r?.analysis || '');
+    const { keyPoint, rest } = splitKeyPoint(tidySections(r?.analysis || ''));
     const kp = keyPoint || entry.summary;
     if (kp) parts.push(h('div', { class: 'keypoint md', html: renderMarkdown(kp) }));
 
@@ -162,8 +163,8 @@ function navbar(entry, { onMenu } = {}) {
 
 function cardSlot(c) {
   const lab = c.role === 'bottom' ? (cardLabel(c) || '底牌') : cardLabel(c);
-  const isRws = c.deckID !== OTHER && card(c.cardID);
-  const slot = h(isRws ? 'a' : 'div', { class: 'card-slot', href: isRws ? `#/card/${c.cardID}` : null },
+  const zoom = hasCardImage(c);
+  const slot = h(zoom ? 'button' : 'div', { class: 'card-slot', onclick: zoom ? () => zoomCard(c, { withMeaning: true }) : null },
     h('div', { class: 'lab' }, lab || ''),
     cardThumb(c),
     h('div', { class: 'nm' }, cardName(c), c.isReversed ? h('span', { class: 'rv' }, '（逆）') : null),

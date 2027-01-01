@@ -1,6 +1,7 @@
 // 78 張牌、牌陣、牌名比對（移植自原生版 CardCatalog、Spread、CardNameMatcher）
 import { h } from './util.js';
 import { deckImage } from './decks.js';
+import { lightbox } from './viewer.js';
 
 export let CARDS = [];
 export let SPREADS = [];
@@ -47,6 +48,17 @@ export function cardThumb(c, { faceDown = false } = {}) {
   }
   return h('div', { class: 'tcard' + (c.isReversed ? ' rev' : ''), 'aria-label': cardName(c) + (c.isReversed ? '（逆位）' : '') },
     h('img', { src: cardImage(c.cardID), alt: '', loading: 'lazy', decoding: 'async' }));
+}
+
+/** 有牌圖可以放大（自己打字的神諭卡等只有文字，沒有圖） */
+export const hasCardImage = (c) => c.deckID !== OTHER && !!card(c.cardID);
+/** 把一張牌放大看，逆位照樣倒著；withMeaning 會在下方放「看牌義」 */
+export function zoomCard(c, { withMeaning = false } = {}) {
+  lightbox(cardImage(c.cardID), {
+    alt: cardName(c) + (c.isReversed ? '（逆位）' : ''),
+    reversed: !!c.isReversed,
+    link: withMeaning ? { href: `#/card/${c.cardID}`, text: `看「${cardName(c)}」的牌義 ›` } : null,
+  });
 }
 
 // ---- 牌陣 ----

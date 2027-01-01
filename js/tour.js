@@ -1,5 +1,6 @@
 // 第一次開啟時的簡短導覽（可左右滑、可略過），看完記在 localStorage；設定 →「使用說明」可以重看
 import { h } from './util.js';
+import { lightbox } from './viewer.js';
 
 const SEEN = 'tarot-tour-seen';
 
@@ -27,21 +28,13 @@ const pct = (v, total) => `${(v / total * 100).toFixed(2)}%`;
 export function screenShot(name, size, hl, round, zoom = false) {
   const [w, h0] = size;
   const src = `img/guide/${name}.webp`;
-  const box = h(zoom ? 'button' : 'div', { class: 'shot', style: { '--ar': String(w / h0) }, ...(zoom ? { 'aria-label': '放大畫面', onclick: () => zoomShot(src) } : {}) },
+  const box = h(zoom ? 'button' : 'div', { class: 'shot', style: { '--ar': String(w / h0) }, ...(zoom ? { 'aria-label': '放大畫面', onclick: () => lightbox(src, { alt: '畫面放大' }) } : {}) },
     h('img', { src, alt: '', width: w, height: h0 }));
   if (hl) {
     const [x, y, bw, bh] = hl;
     box.append(h('div', { class: 'shot-hl' + (round ? ' round' : ''), style: { left: pct(x, w), top: pct(y, h0), width: pct(bw, w), height: pct(bh, h0) } }));
   }
   return box;
-}
-
-// 使用說明裡點截圖放大看，點任何地方關閉
-function zoomShot(src) {
-  const close = () => { ov.remove(); document.body.classList.remove('no-scroll'); };
-  const ov = h('div', { class: 'shot-zoom', role: 'dialog', 'aria-label': '畫面放大', onclick: close }, h('img', { src, alt: '' }));
-  document.body.append(ov);
-  document.body.classList.add('no-scroll');
 }
 
 export function tourSeen() { try { return localStorage.getItem(SEEN) === '1'; } catch { return true; } }

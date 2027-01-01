@@ -1,5 +1,5 @@
 // 牌庫：78 張牌的牌義與故事，以及每張牌在日記裡出現過幾次
-import { CARDS, SUITS, card, cardThumb, OTHER } from '../cards.js';
+import { CARDS, SUITS, card, cardThumb, zoomCard, OTHER } from '../cards.js';
 import { allEntries } from '../db.js';
 import { h, add, fmtDate, fill } from '../util.js';
 import { displayDate, heading } from '../model.js';
@@ -73,7 +73,7 @@ function renderCard(root, id, used) {
   }).catch(() => {});
 
   add(root, nav,
-    h('div', { class: 'card-hero' }, cardThumb({ deckID: 'rws', cardID: id })),
+    h('div', { class: 'card-hero' }, h('button', { class: 'zoom-btn', 'aria-label': `放大${c.nameZh}`, onclick: () => zoomCard({ deckID: 'rws', cardID: id }) }, cardThumb({ deckID: 'rws', cardID: id }))),
     h('div', { class: 'center' }, h('h2', { style: { margin: '0', fontSize: '24px' } }, c.nameZh), h('div', { class: 'muted small' }, c.nameEn)),
     h('div', { class: 'section-title' }, '正位'),
     h('div', { class: 'panel' }, h('div', { class: 'kw' }, ...c.uprightKeywords.map((k) => h('span', {}, k))), h('p', { style: { margin: '6px 0 0' } }, c.upright)),

@@ -1,10 +1,11 @@
 // 記錄畫面：記錄實體占卜、app 抽牌後存檔、寫日記、編輯舊紀錄
 import { getEntry, getPhotos, saveEntry } from '../db.js';
-import { cardThumb, cardName, card, OTHER, RWS, TAG_PRESETS, FREE_PREFIX, spreadById } from '../cards.js';
-import { h, add, toLocalInput, openSheet, confirmSheet, toast, copyText, lightbox, fill } from '../util.js';
+import { cardThumb, cardName, card, OTHER, RWS, TAG_PRESETS, FREE_PREFIX, spreadById, hasCardImage, zoomCard } from '../cards.js';
+import { h, add, toLocalInput, openSheet, confirmSheet, toast, copyText, fill } from '../util.js';
+import { lightbox } from '../viewer.js';
 import { newEntry, sortedCards } from '../model.js';
 import { physicalPrompt, appDrawPrompt, parseReply, MARKER } from '../reply.js';
-import { renderMarkdown } from '../markdown.js';
+import { renderMarkdown, tidySections } from '../markdown.js';
 import { processPhoto } from '../photo.js';
 import { pickTarot, pickOther } from '../picker.js';
 import { getPending, clearPending } from '../draft.js';
@@ -237,7 +238,7 @@ export async function render(root, params, path) {
       const label = h('input', { value: c.positionName, placeholder: c.role === 'main' ? '位置標籤（例如：過去、12 月）' : '標籤（可留空）', disabled: cardsLocked && c.role !== 'other' ? true : null,
         oninput: (e) => { c.positionName = e.target.value; markDirty(); } });
       return h('div', { class: 'edit-card' },
-        cardThumb(c),
+        hasCardImage(c) ? h('button', { class: 'zoom-btn', 'aria-label': `放大${cardName(c)}`, onclick: () => zoomCard(c) }, cardThumb(c)) : cardThumb(c),
         h('div', { class: 'info' },
           h('div', { class: 'n' }, cardName(c), h('span', { class: 'muted small' }, `　${roleName}`)),
           c.deckID === OTHER && c.subtitle ? h('div', { class: 'muted small' }, c.subtitle) : null,
@@ -289,10 +290,10 @@ export async function render(root, params, path) {
       return;
     }
     fill(analysisBox, h('div', { class: 'panel' },
-      h('div', { class: 'md', style: { maxHeight: '160px', overflow: 'hidden', maskImage: 'linear-gradient(#000 70%, transparent)', WebkitMaskImage: 'linear-gradient(#000 70%, transparent)' }, html: renderMarkdown(a) }),
+      h('div', { class: 'md', style: { maxHeight: '160px', overflow: 'hidden', maskImage: 'linear-gradient(#000 70%, transparent)', WebkitMaskImage: 'linear-gradient(#000 70%, transparent)' }, html: renderMarkdown(tidySections(a)) }),
       h('div', { class: 'row', style: { marginTop: '8px' } },
         h('span', { class: 'muted small' }, `${a.length} 字`), h('span', { class: 'spacer' }),
-        h('button', { class: 'btn small ghost', onclick: () => openSheet(h('div', {}, h('h3', { class: 'serif' }, '解析全文'), h('div', { class: 'md', html: renderMarkdown(a) })), { full: true }) }, '看全文'),
+        h('button', { class: 'btn small ghost', onclick: () => openSheet(h('div', {}, h('h3', { class: 'serif' }, '解析全文'), h('div', { class: 'md', html: renderMarkdown(tidySections(a)) })), { full: true }) }, '看全文'),
         h('button', { class: 'btn small', onclick: editAnalysis }, '修改'))));
   }
 

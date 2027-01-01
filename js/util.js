@@ -185,11 +185,6 @@ export async function copyText(text) {
   }
 }
 
-export function lightbox(src) {
-  const box = h('div', { class: 'lightbox', onclick: () => box.remove() }, h('img', { src, alt: '照片' }));
-  document.body.appendChild(box);
-}
-
 export function debounce(fn, ms) {
   let t;
   return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
