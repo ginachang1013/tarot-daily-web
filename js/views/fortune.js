@@ -747,7 +747,7 @@ function baziNatalCats(c, t) {
   const W = gg ? N.work[gg] : N.work[c.special?.kind === 'congStrong' ? '比肩' : '偏財'];
   const ws = stateOf('官殺'), wj = jOf('官殺');
   const A = c.gejuA || {};
-  out.push(cat('工作', N.byWork, W, [ws.k === 'weak' ? N.workSt.weak : fillS(N.workSt[ws.k][wj], ws, wj), !c.special && N.gejuSt[A.status] ? N.gejuSt[A.status].replace('{geju}', c.geju) : '']));
+  out.push(cat('工作', N.byWork, W, [ws.k === 'weak' ? N.workSt[c.fav.includes('官殺') ? 'weakFav' : 'weak'] : fillS(N.workSt[ws.k][wj], ws, wj), !c.special && N.gejuSt[A.status] ? N.gejuSt[A.status].replace('{geju}', c.geju) : '']));
   // 財務：財星透、藏、不明顯，再接比劫、食傷或印
   const ms = stateOf('財'), mj = jOf('財'), mk = ms.k === 'weak' ? 'weak' : ms.k + (mj === 'unfav' ? 'U' : '');
   const mm = gw['比劫'] >= 2.5 && ms.k !== 'weak' ? 'bijie' : gw['食傷'] >= 0.8 && gw['財'] >= 0.8 && jOf('食傷') !== 'unfav' ? 'shishang' : gw['印'] >= 2 && ms.k === 'tou' ? 'yin' : '';
@@ -772,16 +772,22 @@ function baziNatalCats(c, t) {
 const N_ME = (t) => t.nb.meTitle;
 function baziMe(c, t) {
   const N = t.nb, J = (g) => (c.fav.includes(g) ? 1 : c.unfav.includes(g) ? -1 : 0);
-  const p1 = `${N.dmLead.replace('{dm}', c.dm).replace('{el}', c.dmElement)}${t.dayMaster[c.dm]}${N.dm[c.dm]}`;
+  const dz = c.pillars[2]?.zhi, dzGod = dz && tenGodOf(c, HIDE[dz][0]), mg = c.pillars[1]?.ganGod;
+  const p1 = `${N.dmLead.replace('{dm}', c.dm).replace('{el}', c.dmElement)}${t.dayMaster[c.dm]}${N.dm[c.dm]}${dzGod && mg ? N.twoSides.replace('{z}', dz).replace('{dg}', dzGod).replace('{dt}', N.dayZhi[GROUP[dzGod]]).replace('{mp}', c.pillars[1].gan + c.pillars[1].zhi).replace('{mg}', mg).replace('{mt}', N.monthGan[GROUP[mg]]) : ''}`;
   const mz = c.pillars[1].zhi;
   const p2 = N.season.replace('{season}', `${t.season[mz]}（月令${mz}）`).replace('{str}', N.str[c.special ? 'special' : c.strength].replace('{geju}', c.geju));
-  const gj = c.special ? N.gejuSpecial.replace('{geju}', c.geju) : N.geju[c.geju] || '';
+  const sp = c.special && (N.specialWhat[c.special.kind === 'hua' ? '化' : c.geju] || '').replaceAll('{el}', c.special.el || '').replace('{with}', c.special.with || '');
+  const gj = c.special ? sp : N.geju[c.geju] || '';
   const sc = c.pillars.filter((p) => p.key !== 'day').map((p) => ({ p, v: J(GROUP[p.ganGod]) + J(GROUP[tenGodOf(c, HIDE[p.zhi][0])]) }));
-  const best = sc.find((x) => x.v === 2), worst = sc.find((x) => x.v === -2), dn = (x) => `${x.p.name}（${t.pillarDomain[x.p.key]}）`;
+  const best = sc.find((x) => x.v === 2), worst = sc.find((x) => x.v === -2);
   const pil = best && worst ? N.pil.both : best ? N.pil.best : worst ? N.pil.worst : '';
   const p3 = pil.replace('{best}', best ? best.p.name : '').replace('{bd}', best ? t.pillarDomain[best.p.key] : '').replace('{worst}', worst ? worst.p.name : '').replace('{wd}', worst ? t.pillarDomain[worst.p.key] : '');
-  const life = c.fav[0] && N.life[c.fav[0]] ? N.life[c.fav[0]] : '';
-  return [p1, p2 + gj, p3 + life].filter(Boolean);
+  // 生活裡的樣子：只寫一個（忌神柱先寫，因為比較需要知道）
+  const pl = worst ? N.pilLife[worst.p.key]?.bad : best ? N.pilLife[best.p.key]?.good : '';
+  // 喜用照命盤裡實際的份量排：盤裡有的才用得上
+  const gw = godWeights(c).w, fv = [...c.fav].sort((a, z) => (gw[z] || 0) - (gw[a] || 0)), uf = [...c.unfav].sort((a, z) => (gw[z] || 0) - (gw[a] || 0));
+  const life = fv[0] ? N.lifeLead.replace('{a}', N.lifeA[fv[0]]).replace('{b}', fv[1] ? N.lifeB[fv[1]] : N.lifeB[fv[0]]) : '', avoid = (uf[0] && N.lifeAvoid[uf[0]]) || '';
+  return [p1, p2 + gj, p3 + (pl || ''), life + avoid].filter(Boolean);
 }
 function baziNatal(c, t, sys) {
   const pt = sys.texts;

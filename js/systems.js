@@ -643,7 +643,7 @@ async function makeBazi() {
   const tallyEvs = (tally, c, y, noDay = false, yGods = null) => tally.map((x) => ({ x, v: x.v[c].v })).filter((o) => Math.abs(o.v) >= 1 && !(noDay && x0day(o.x, c, Math.sign(o.v))) && !(yGods && brGod(o.x, c, Math.sign(o.v), yGods))).sort((p, q) => Math.abs(q.v) - Math.abs(p.v)).slice(0, 3)
     .map(({ x, v }) => { const sg = Math.sign(v), why = x.v[c].why.find(([n]) => Math.sign(n) === sg)?.[1] || '', card = BZ[evKey(c, why, sg)]; if (!card) return null;
       const ord = x.m.start ? +x.m.start : x.m.y, gd = why.match(/^(?:天干|地支)(.{2})$/)?.[1], f = gd && BZ.godFlavor[c]?.[gd]?.[sg > 0 ? 'fav' : 'unfav'];
-      return { label: x.m.start ? mLab(x.m.start, y) : `${x.m.y} 年`, t: f ? `${f.how}，${f.ds}` : card.tn, sg, ord, r: [ord, ord] }; }).filter(Boolean);
+      return { label: x.m.start ? mLab(x.m.start, y) : `${x.m.y} 年`, alt: f ? `${f.how}，${f.ds}` : '', lk: f?.lk, t: f ? ((y || 0) % 2 && f.lk ? `${f.lk.replace(/。$/, '')}，${f.ds}` : `${f.how}，${f.ds}`) : (y || 0) % 2 && card.th && card.dd?.[0] ? `${card.th}，${card.dd[0].replace(/。$/, '')}` : card.tn, sg, ord, r: [ord, ord], v }; }).filter(Boolean);
   const BZTERM = /[比劫食傷財官殺印]星|正財|偏財|正官|七殺|正印|偏印|比肩|劫財|食神|傷官|喜用|忌神|天干|地支|大運|流年|流月|格局|[日月年時]支|三合|半合|[沖刑]|本命|神煞|桃花/;
   const bzQuiet = (c, Y) => (SCQ[c] || '{W}這一塊沒有特別的事，照平常的步調就好。').replace('{W}', Y);
   const bzRewrite = (cats, kind, gz, { tally = null, seed = 0, Y = WHEN[kind], wins = HALF[kind], y = null, ords = [] } = {}) => {
@@ -691,8 +691,11 @@ async function makeBazi() {
         c.paras = [spG(pick), ...proseGen(a, Y, [], evs, page)]; }
       else {
         const dg = dp && (dp.front ? dp.d.stemGod : dp.d.branchGod), srt = [...fs].sort((p, q) => q.w - p.w), nT = srt.find((f) => f.sg < 0), th0 = nT && nT.w >= 0.55 * srt[0].w ? nT : srt[0];
-        if (pY) { const g1 = gzOf(y - 1), dp1 = dayunPart(y - 1), pe = new Set(tallyEvs(monthTally(y - 1), c.key, y - 1, true, [B.tenGod(chart.dm, g1[0]), B.tenGod(chart.dm, B.HIDE[g1[1]][0]), ...(dp1 ? [dp1.d.stemGod, dp1.d.branchGod] : [])]).map((e) => e.t)); for (let i = evs.length - 1; i >= 0; i--) if (pe.has(evs[i].t)) evs.splice(i, 1); }
+        if (pY) { const g1 = gzOf(y - 1), dp1 = dayunPart(y - 1), pe = new Set(tallyEvs(monthTally(y - 1), c.key, y - 1, true, [B.tenGod(chart.dm, g1[0]), B.tenGod(chart.dm, B.HIDE[g1[1]][0]), ...(dp1 ? [dp1.d.stemGod, dp1.d.branchGod] : [])]).map((e) => e.label + e.t)); for (let i = evs.length - 1; i >= 0; i--) if (pe.has(evs[i].label + evs[i].t)) evs.splice(i, 1); }
         for (let i = evs.length - 1; i >= 0; i--) { const f1 = fs.find((f) => f !== th0 && f.card.th && evs[i].t.startsWith(f.card.th + '，')); if (f1 && f1.win && f1.win !== th0?.win && !evs.some((e, j) => j !== i && e.t.startsWith('前面說的'))) evs[i].t = `前面說的${f1.win}情況會更明顯，${evs[i].t.slice(f1.card.th.length + 1)}`; else if (f1) evs.splice(i, 1); }
+        for (const e of evs) if (e.lk && fs.some((f) => (f.card.lk || []).includes(e.lk))) e.t = e.alt;
+        // 流年只寫真的有轉折的月份：特別強的月，或跟這一類全年的方向相反的月，最多兩個
+        if (kind === '流年') { const keep = evs.filter((e) => Math.abs(e.v) >= 2 || (th0 && e.sg && e.sg !== th0.sg)).slice(0, 2); evs.splice(0, evs.length, ...keep); }
         for (const e of evs) if (th0?.card.th && e.t.startsWith(th0.card.th + '，')) e.t = `前面說的情況會更明顯，${e.t.slice(th0.card.th.length + 1)}`;
         const tie0 = (c.key === '感情' || c.key === '財務') && dg && th0?.god === dg ? (th0.sg < 0 ? '這也是這幾年一直要面對的事，今年特別明顯。' : '這也是這幾年比較順的地方，今年特別順。') : '', tie = page.tpl.has(tie0) ? '' : (page.tpl.add(tie0), tie0);
         c.paras = proseGen(AREA[c.key], Y, fs, evs, page, tie ? { ctx: tie } : {});
