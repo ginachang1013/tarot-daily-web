@@ -692,11 +692,13 @@ async function makeBazi() {
       else {
         const dg = dp && (dp.front ? dp.d.stemGod : dp.d.branchGod), srt = [...fs].sort((p, q) => q.w - p.w), nT = srt.find((f) => f.sg < 0), th0 = nT && nT.w >= 0.55 * srt[0].w ? nT : srt[0];
         if (pY) { const g1 = gzOf(y - 1), dp1 = dayunPart(y - 1), pe = new Set(tallyEvs(monthTally(y - 1), c.key, y - 1, true, [B.tenGod(chart.dm, g1[0]), B.tenGod(chart.dm, B.HIDE[g1[1]][0]), ...(dp1 ? [dp1.d.stemGod, dp1.d.branchGod] : [])]).map((e) => e.label + e.t)); for (let i = evs.length - 1; i >= 0; i--) if (pe.has(evs[i].label + evs[i].t)) evs.splice(i, 1); }
-        for (let i = evs.length - 1; i >= 0; i--) { const f1 = fs.find((f) => f !== th0 && f.card.th && evs[i].t.startsWith(f.card.th + '，')); if (f1 && f1.win && f1.win !== th0?.win && !evs.some((e, j) => j !== i && e.t.startsWith('前面說的'))) evs[i].t = `前面說的${f1.win}情況會更明顯，${evs[i].t.slice(f1.card.th.length + 1)}`; else if (f1) evs.splice(i, 1); }
+        for (let i = evs.length - 1; i >= 0; i--) { const f1 = fs.find((f) => f !== th0 && f.card.th && evs[i].t.startsWith(f.card.th + '，')); if (f1 && f1.win && f1.win !== th0?.win && !(evs[i].sg && f1.sg && evs[i].sg !== f1.sg) && !evs.some((e, j) => j !== i && /^(前面說的|這個月最容易遇到前面說的)/.test(e.t))) evs[i].t = `前面說的${f1.win}情況會更明顯，${evs[i].t.slice(f1.card.th.length + 1)}`; else if (f1) evs.splice(i, 1); }
         for (const e of evs) if (e.lk && fs.some((f) => (f.card.lk || []).includes(e.lk))) e.t = e.alt;
         // 流年只寫真的有轉折的月份：特別強的月，或跟這一類全年的方向相反的月，最多兩個
         if (kind === '流年') { const keep = evs.filter((e) => Math.abs(e.v) >= 2 || (th0 && e.sg && e.sg !== th0.sg)).slice(0, 2); evs.splice(0, evs.length, ...keep); }
-        for (const e of evs) if (th0?.card.th && e.t.startsWith(th0.card.th + '，')) e.t = `前面說的情況會更明顯，${e.t.slice(th0.card.th.length + 1)}`;
+        // 月份跟主題是同一件事：方向相同就具體說那個月會遇到什麼；方向相反（不該發生）就不寫
+        for (let i = evs.length - 1; i >= 0; i--) { const e = evs[i]; if (!(th0?.card.th && e.t.startsWith(th0.card.th + '，'))) continue; if (e.sg && th0.sg && e.sg !== th0.sg) { evs.splice(i, 1); continue; }
+          e.t = `${th0.card.sg ? `${th0.sg > 0 ? '前面說的好事在這個月最明顯' : '前面說的情況這個月最容易出現'}，像是${th0.card.sg}` : '前面說的情況會更明顯'}，${e.t.slice(th0.card.th.length + 1)}`; }
         const tie0 = (c.key === '感情' || c.key === '財務') && dg && th0?.god === dg ? (th0.sg < 0 ? '這也是這幾年一直要面對的事，今年特別明顯。' : '這也是這幾年比較順的地方，今年特別順。') : '', tie = page.tpl.has(tie0) ? '' : (page.tpl.add(tie0), tie0);
         c.paras = proseGen(AREA[c.key], Y, fs, evs, page, tie ? { ctx: tie } : {});
       }

@@ -41,6 +41,7 @@ for (let i = 0; i < N; i++) {
     const first = CATS.map((c) => [c, (yp[c] || [])[0] || '']).filter(([, t]) => t);
     for (const [c, t] of first) len.流年六類每類.push(cj((yp[c] || []).join('')));
     if (y === 2027) { yPages++; for (const c of CATS) if (/\d{1,2}\/\d{1,2} 起/.test((yp[c] || []).join(''))) monthHit[c]++; }
+    for (const c of CATS) { const m = (yp[c] || []).join('').match(/(情況會好一點|則比較順|會更好過一些|比較順的時候|好時機|比較吃力|要多留意|也要小心)[：，]?[^。：]*前面說的[^。]*。/); if (m && /好一點|比較順|好過|好時機/.test(m[1]) !== /好|順/.test(((yp[c] || [])[0] || '').split('。')[0].replace(/[^，。]*課題是|[^，。]*重點是|[^，。]*功課是|[^，。]*要做的是/, ''))) add('流年月份方向跟前面說的相反', `${tag} ${y} ${c} ${m[0].slice(0, 40)}`); }
     { const pm = CATS.filter((c) => /前面說的情況會更明顯/.test((yp[c] || []).join(''))); if (pm.length > 2) add('流年太多類寫「前面說的情況會更明顯」', `${tag} ${y} ${pm.join('、')}`); }
     for (let a = 0; a < first.length; a++) for (let z = a + 1; z < first.length; z++) { const o = ovl(first[a][1], first[z][1]); if (o > 0.5) add('流年同一年兩類太像', `${tag} ${y} ${first[a][0]}／${first[z][0]} ${Math.round(o * 100)}%`); }
   }
@@ -50,5 +51,5 @@ console.log(`各區平均字數（${N} 張盤）：${Object.entries(len).map(([k
 { const top = Math.max(0, ...meEnd.values()); check(`八字 你這個人最後一段最多 ${top}／${N} 張相同（上限三成）`, top <= Math.ceil(N * 0.3)); }
 console.log(`2027 流年寫到具體月份的張數（${yPages} 張）：${JSON.stringify(monthHit)}`);
 for (const c of ['工作', '財務', '人際']) check(`八字流年 2027 ${c} 至少三成寫到轉折月份`, monthHit[c] >= Math.ceil(yPages * 0.3), String(monthHit[c]));
-for (const k of ['本命段落順序', '本命六類缺', '本命缺字或標點', '本命同一段矛盾', '本命六類跟別區重複', '本命六類自己重複', '流年同一年兩類太像', '你這個人同日主第一段整段相同', '你這個人格局講兩次', '流年太多類寫「前面說的情況會更明顯」']) check(`八字 ${k}（${N} 張盤）`, !(prob[k] || []).length, (prob[k] || []).slice(0, 4).join('\n'));
+for (const k of ['本命段落順序', '本命六類缺', '本命缺字或標點', '本命同一段矛盾', '本命六類跟別區重複', '本命六類自己重複', '流年同一年兩類太像', '你這個人同日主第一段整段相同', '你這個人格局講兩次', '流年太多類寫「前面說的情況會更明顯」', '流年月份方向跟前面說的相反']) check(`八字 ${k}（${N} 張盤）`, !(prob[k] || []).length, (prob[k] || []).slice(0, 4).join('\n'));
 done();
