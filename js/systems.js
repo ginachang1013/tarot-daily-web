@@ -258,7 +258,7 @@ function proseGen(a, Y, facts, evs, page, opt = {}) {
       : (timed.slice(0, j).some((q) => q.sg && e.sg && q.sg !== e.sg && q.r[0] === e.r[0] && q.r[1] === e.r[1]) || (theme && theme.win && e.w === theme.win && e.sg && e.sg !== tTone)) ? (e.sg < 0 ? '同一段時間裡，{w}同時有要小心的事：{t}。' : '同一段時間裡，{w}也有比較順的事：{t}。')
         : pickU(PG.ev[j ? 'next' : 'first'][j && timed[j - 1].sg === e.sg && e.sg ? (e.sg > 0 ? 'sameP' : 'sameN') : j && e.sg && timed[j - 1].sg && timed[j - 1].sg !== e.sg ? (e.sg > 0 ? 'up' : 'down') : rel(e)], k + 3 + j)).replace('{w}', e.w).replace('{t}', e.peak ? e.t.replace(/^前面說的情況會更明顯，/, theme?.card.th ? `${theme.card.th.replace(/。$/, '')}，` : '') : e.t)).join(''));
   }
-  return out.map((x) => spG(x.replace(/([月年])前面說的情況/g, '$1，前面說的情況').replace(/(下半年最明顯|最明顯的是下半年|下半年最容易感覺到)(.*?)到了上半年，/, '$1$2上半年則是：')));
+  return out.map((x) => spG(x.replace(/([月年])前面說的情況/g, '$1，前面說的情況').replace(/(下半年最明顯|最明顯的是下半年|下半年最容易感覺到)(.*?)到了上半年，(?:([^：。，]{2,8})：)?/, (m0, a, b, l) => `${a}${b}上半年則${l || '是'}：`)));
 }
 /** 比較順、比較吃力的年份或月份：時間後面直接接那時候的事，例如「2019 年在心情上體力比較好」 */
 function whenLine(best, worst) {
@@ -577,7 +577,7 @@ async function makeBazi() {
     const f = god && BZ.godFlavor[c]?.[god]?.[sg > 0 ? 'fav' : 'unfav']; if (!f || (!base && !f.tm)) return base;
     return { ...(base || {}), tm: f.tm || base.tm, th: f.how, lk: f.lk ? [f.lk, ...(f.why ? [f.why] : []), ...(f.lk2 ? [f.lk2] : [])] : [`${f.how}。`, base.lk[0]], ...(f.lk && f.lk2 ? { lkOrd: true } : {}), sg: f.sg || base.sg, dd: [`${f.ds}。`, ...(f.dd2 ? [f.dd2] : [])], tn: `${f.how}，${f.ds}`, god };
   };
-  const YREL = { 財務: ['比劫', '食傷'], 感情: ['財', '官殺', '比劫', '食傷'], 工作: ['印', '食傷', '財'], 人際: ['印', '食傷'], 健康: ['食傷', '官殺', '比劫'], 自我: ['比劫'] };
+  const YREL = { 財務: ['比劫', '食傷'], 感情: ['財', '官殺', '比劫', '食傷'], 工作: ['印', '食傷', '財'], 人際: ['印', '食傷'], 健康: ['食傷', '官殺', '比劫', '印', '財'], 自我: ['比劫', '財'] };
   const bzFacts = (gz, kind, wins, ords = []) => {
     const midG = [], out = [], put = (c, key, w, win, sg, god) => { const card = bzCompose(c, god, sg, BZ[key]), o = ords[wins.indexOf(win)]; if (card) out.push({ c, key, card, w, win, sg, god, ...(win && o ? { ord: o[0], r: o } : {}) }); };
     const sgd = B.tenGod(chart.dm, gz[0]), bgd = B.tenGod(chart.dm, B.HIDE[gz[1]][0]);
@@ -597,13 +597,15 @@ async function makeBazi() {
     // 流年：今年的十神只落在跟它有關的幾類（比劫奪財、食傷生財、印和食傷影響工作方式……），各類才不會都從同一個十神推出來
     if (kind === '流年') for (const [god, j, w, win] of gods) {
       if (j === 'mid') { midG.push([god, w, win]); continue; }
-      for (const c of ['財務', '感情', '工作', '人際', '健康', '自我']) { if (c === '感情' && gd !== '男' && gd !== '女') continue; if (!YREL[c].includes(B.GROUP[god])) continue; if (out.some((f) => f.c === c && f.god === god)) continue; put(c, `${c}|g|${god}|${j}`, w === 2 ? 1.3 : 0.8, win, j === 'fav' ? 1 : -1, god); }
+      for (const c of ['財務', '感情', '工作', '人際', '健康', '自我']) { if (c === '感情' && gd !== '男' && gd !== '女') continue; if (out.some((f) => f.c === c && f.god === god)) continue; put(c, `${c}|g|${god}|${j}`, !YREL[c].includes(B.GROUP[god]) ? 0.25 : w === 2 ? 1.3 : 0.8, win, j === 'fav' ? 1 : -1, god); }
     }
     if (B.shenshaOf(chart, gz[1]).includes('桃花')) put('感情', '感情|peach|fav', 0.5, '', 1);
+    // 哪一類完全沒有今年的事，才借用今年其他的十神，說法還是照那一類寫
+    if (kind === '流年') for (const c of ['財務', '感情', '工作', '人際', '健康', '自我']) { if ((c === '感情' && gd !== '男' && gd !== '女') || out.some((f) => f.c === c)) continue; for (const [god, j, w, win] of gods) if (j !== 'mid' && !out.some((f) => f.c === c && f.god === god)) put(c, `${c}|g|${god}|${j}`, w === 2 ? 1.0 : 0.6, win, j === 'fav' ? 1 : -1, god); }
     // 流年：喜忌不明顯的十神，只在那一類沒有別的事時寫，說法放輕
-    if (kind === '流年') for (const c of ['財務', '感情', '工作', '人際', '健康', '自我']) { if ((c === '感情' && gd !== '男' && gd !== '女') || out.some((f) => f.c === c)) continue; for (const [god, w, win] of midG) { if (!YREL[c].includes(B.GROUP[god]) && G2CAT[B.GROUP[god]] !== c) continue; put(c, `${c}|g|${god}|mid`, w === 2 ? 0.5 : 0.4, win, 1, god); const f = out.at(-1); if (f?.god === god && f.c === c) f.card = { ...f.card, mid: true }; } }
-    if (j0 === 'unfav' && j1 === 'unfav') put('健康', '健康|both|unfav', kind === '流年' ? 1.0 : 1.5, '', -1);
-    if (j0 === 'fav' && j1 === 'fav') put('健康', '健康|both|fav', kind === '流年' ? 1.0 : 1.5, '', 1);
+    if (kind === '流年') for (const c of ['財務', '感情', '工作', '人際', '健康', '自我']) { if ((c === '感情' && gd !== '男' && gd !== '女') || out.some((f) => f.c === c)) continue; for (const [god, w, win] of [...midG].sort((p, q) => YREL[c].includes(B.GROUP[q[0]]) - YREL[c].includes(B.GROUP[p[0]]))) { put(c, `${c}|g|${god}|mid`, w === 2 ? 0.5 : 0.4, win, 1, god); const f = out.at(-1); if (f?.god === god && f.c === c) f.card = { ...f.card, mid: true }; } }
+    if (j0 === 'unfav' && j1 === 'unfav') put('健康', '健康|both|unfav', kind === '流年' ? 0.7 : 1.5, '', -1);
+    if (j0 === 'fav' && j1 === 'fav') put('健康', '健康|both|fav', kind === '流年' ? 0.7 : 1.5, '', 1);
     if (chart.strength === 'weak' && !chart.special && gods.some(([god, j]) => B.GROUP[god] === '官殺' && j === 'unfav')) put('健康', '健康|pressure|unfav', 1, '', -1);
     for (const r of B.relations(chart, gz)) {
       if (['chong', 'he', 'xing', 'hai'].includes(r.kind)) {
@@ -654,22 +656,30 @@ async function makeBazi() {
     const facts = yFacts(gz, y, ords), dp = kind === '流年' && y ? dayunPart(y) : null;
     // 相鄰兩年同一類不寫同一個課題
     const gzOf = (yy) => B.GANS[(yy - 4) % 10] + B.ZHIS[(yy - 4) % 12];
-    const thOf = (fs) => { const srt = [...fs].sort((p, q) => q.w - p.w), nT = srt.find((f) => f.sg < 0); return nT && nT.w >= 0.55 * srt[0].w ? nT : srt[0]; };
-    const pY = kind === '流年' && y ? [yFacts(gzOf(y - 2), y - 2, []), yFacts(gzOf(y - 1), y - 1, [])] : null;
-    const shownTm = (c) => { const nat = (fs) => thOf(fs.filter((f) => f.c === c))?.card.tm; const n0 = nat(pY[0]), n1 = nat(pY[1]); if (!n1 || n0 !== n1) return n1; const rest = pY[1].filter((f) => f.c === c && f.card.tm !== n1); return rest.length ? thOf(rest.map((f) => ({ ...f, w: f.w + 2 }))).card.tm : n1; };
-    const page = { i: 0, seed: seed % 4, tpl: new Set() };
     // 同一個十神最多當兩類的主題：照跟那一類的關係排（比劫先人際、再財務……），其他類改用自己的事
     const RANK = { 比劫: ['人際', '財務', '自我', '感情', '健康'], 印: ['自我', '工作', '人際'], 食傷: ['自我', '財務', '工作', '人際', '感情', '健康'], 財: ['財務', '感情', '工作'], 官殺: ['工作', '感情', '健康'] };
-    const okCross = new Map();
-    for (const f of facts) if (f.god && !okCross.has(f.god)) { const has = (cc) => facts.some((x) => x.c === cc && x.god === f.god); okCross.set(f.god, new Set((RANK[B.GROUP[f.god]] || []).filter(has).slice(0, 2))); }
+    const catFacts = (all, ck) => {
+      let fs = all.filter((f) => f.c === ck);
+      const ok = (god) => new Set((RANK[B.GROUP[god]] || []).filter((cc) => all.some((x) => x.c === cc && x.god === god)).slice(0, 2)).has(ck);
+      const bad = (f) => f.god && /\|g\|/.test(f.key) && !ok(f.god);
+      if (fs.some(bad) && fs.some((f) => !bad(f))) fs = fs.map((f) => (bad(f) ? { ...f, w: 0.3 } : f));
+      return fs;
+    };
+    const thOf = (fs) => { const srt = [...fs].sort((p, q) => q.w - p.w), nT = srt.find((f) => f.sg < 0); return nT && nT.w >= 0.55 * srt[0].w ? nT : srt[0]; };
+    const ordsOf = (yy) => { const m = months(yy); return [[+m[0].start, +m[5].start], [+m[6].start, +m[11].start]]; };
+    const pY = kind === '流年' && y ? [yFacts(gzOf(y - 1), y - 1, ordsOf(y - 1)), yFacts(gzOf(y + 1), y + 1, ordsOf(y + 1))] : null;
+    // 相鄰兩年同一類不寫同一個課題：雙數年照自己的課題寫，單數年避開前後兩年的課題（前後兩年都是雙數年，不會再換）
+    const rawTm = (fs0, c) => thOf(catFacts(fs0, c))?.card.tm;
+    let pY2 = null;
+    const shownTm = (c) => { if (y % 2 === 0) { const a = rawTm(pY[0], c); if (!a || a !== rawTm(facts, c)) return new Set(); pY2 ||= yFacts(gzOf(y - 2), y - 2, ordsOf(y - 2)); const S = new Set([rawTm(pY2, c), a]); if (!catFacts(pY[0], c).every((f) => S.has(f.card.tm))) return new Set(); const st = new Set([a]); st.prev = a; return st; } const a = thOf(catFacts(pY[0], c))?.card.tm, z = thOf(catFacts(pY[1], c))?.card.tm; const st = new Set([a, z].filter(Boolean)); st.prev = a; return st; };
+    const page = { i: 0, seed: seed % 4, tpl: new Set() };
     for (const c of cats) {
       const old = (c.paras || []).filter((x) => typeof x === 'string' && x.trim());
-      let fs = facts.filter((f) => f.c === c.key);
-      { const bad = (f) => f.god && /\|g\|/.test(f.key) && !okCross.get(f.god)?.has(c.key); if (fs.some(bad)) fs = fs.some((f) => !bad(f)) ? fs.map((f) => (bad(f) ? { ...f, w: 0.3 } : f)) : []; }
+      let fs = catFacts(facts, c.key);
       if (pY && fs.length) {
-        const pT = shownTm(c.key), t0 = thOf(fs), pl = new Set(pY[1].filter((f) => f.c === c.key).flatMap((f) => f.card.lk || []));
+        const pT = shownTm(c.key), t0 = thOf(fs), pl = new Set(pY[0].filter((f) => f.c === c.key).flatMap((f) => f.card.lk || []));
         fs = fs.map((f) => { const lk = (f.card.lk || []).filter((q) => !pl.has(q)); return lk.length < f.card.lk.length ? { ...f, card: { ...f.card, lk: lk.length ? lk : f.card.lk.slice(0, 1) } } : f; });
-        if (pT && t0.card.tm === pT) { const rest = fs.filter((f) => f.card.tm !== pT && f.w > 0.3); fs = rest.length ? [...rest.map((f) => ({ ...f, w: f.w + 2 })), ...fs.filter((f) => f.card.tm === pT).map((f) => ({ ...f, w: 0.3 }))] : fs.map((f) => (f.card.tm === pT ? { ...f, card: { ...f.card, open: '{a}方面，{Y}跟前一年一樣要{tm}。', sg: '' } } : f)); }
+        if (pT.has(t0.card.tm)) { const r0 = fs.filter((f) => !pT.has(f.card.tm)), rest = r0.some((f) => f.w > 0.3) ? r0.filter((f) => f.w > 0.3) : r0; fs = rest.length ? [...rest.map((f) => ({ ...f, w: f.w + 2 })), ...fs.filter((f) => pT.has(f.card.tm)).map((f) => ({ ...f, w: 0.3 }))] : pT.prev !== t0.card.tm ? fs : fs.map((f) => (f.card.tm === t0.card.tm ? { ...f, card: { ...f.card, open: '{a}方面，{Y}跟前一年一樣要{tm}。', sg: '' } } : f)); }
       }
       const dayY = facts.some((f) => /\|(chong|chongp|he|xing|hai)\|day$/.test(f.key)), evs = tally ? tallyEvs(tally, c.key, y, kind === '流年' && !dayY, kind === '流年' ? [B.tenGod(chart.dm, gz[0]), B.tenGod(chart.dm, B.HIDE[gz[1]][0]), ...(dp ? [dp.d.stemGod, dp.d.branchGod] : [])] : null) : [];
       if (!fs.length && !evs.length) { const o0 = (old[0] || '').split('。')[0]; const a1 = c.key === '財務' ? '錢的事' : AREA_BOX(c.key); const HD = [`${Y}${a1}稍微費力，但沒有特別集中的時候，步調放慢一點、別把事情排太滿就好。`, `${a1}在${Y}會比平常多花一點力氣，不過沒有哪一段特別難，照自己的節奏慢慢來。`, `${Y}${a1}要多花一點心思，但起伏不大，事情一件一件處理就好。`], SM = [`${Y}${a1}偏順，沒有特別要注意的時候，想做的事照自己的步調推進就好。`, `${a1}在${Y}整體偏順，想推的事可以照計畫往前走。`, `${Y}${a1}走得比較順，沒有特別卡的時候，可以多做一點想做的事。`];
