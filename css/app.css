@@ -275,20 +275,6 @@ button.card-slot { padding: 0; border: 0; background: none; line-height: inherit
 .lb-link { position: absolute; left: 50%; bottom: calc(var(--safe-bottom) + 20px); transform: translateX(-50%); padding: 10px 20px; border-radius: 999px; background: rgba(60,54,56,0.8); color: #fff; font-size: 15px; white-space: nowrap; }
 .zoom-btn { display: block; flex: none; align-self: flex-start; padding: 0; border: 0; background: none; cursor: zoom-in; }
 
-.dom-table { position: absolute; inset: 0; width: 100% !important; height: 100% !important; touch-action: none; display: block; }
-.draw-hint { text-align: center; font-size: 14px; color: var(--ink2); padding: 0 16px; min-height: 22px; }
-.draw-qline { text-align: center; font-family: var(--serif); font-size: 16px; padding: 0 20px; }
-.draw-controls { padding: 10px 16px calc(var(--safe-bottom) + 14px); display: flex; flex-direction: column; gap: 8px; }
-.draw-controls .row { justify-content: center; }
-.cut-edge { position: relative; height: 54px; border-radius: 6px; overflow: hidden; cursor: pointer; background: repeating-linear-gradient(90deg, #4F6C6B 0 3px, #E6D6BE 3px 4px); touch-action: none; }
-.cut-edge .top { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(168,120,124,0.45); }
-.cut-edge .knife { position: absolute; top: -4px; bottom: -4px; width: 3px; background: var(--primary); }
-.bottom-reveal { display: flex; align-items: center; gap: 12px; justify-content: center; }
-.bottom-reveal .tcard { width: 48px; }
-
-.lightbox { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.92); display: flex; align-items: center; justify-content: center; }
-.lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; }
-
 .dom-table { overflow: hidden; }
 .dom-card { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 50% 50%; border-radius: 4%; box-shadow: 0 0.5px 1.5px rgba(74,68,70,0.25); background: #EFE6E3; }
 .dom-card img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
