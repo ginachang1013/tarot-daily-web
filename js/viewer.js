@@ -25,7 +25,8 @@ export function settle(v, { w, h: hgt, cx, cy, W, H }) {
 
 /** 打開看圖畫面。reversed：逆位的牌倒著顯示；link：{ href, text } 下方的按鈕 */
 export function lightbox(src, { alt = '照片', reversed = false, link = null } = {}) {
-  const pic = h('div', { class: 'lb-pic' + (reversed ? ' rev' : '') }, h('img', { src, alt, draggable: 'false' }));
+  const img = h('img', { alt, draggable: 'false' });
+  const pic = h('div', { class: 'lb-pic' + (reversed ? ' rev' : '') }, img);
   const stage = h('div', { class: 'lb-stage' + (link ? ' has-link' : '') }, pic);
   const closeBtn = h('button', { class: 'lb-close', 'aria-label': '關閉', onclick: () => close() }, '✕');
   const box = h('div', { class: 'lightbox', role: 'dialog', 'aria-modal': 'true', 'aria-label': alt }, stage, closeBtn,
@@ -38,6 +39,17 @@ export function lightbox(src, { alt = '照片', reversed = false, link = null } 
     pic.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.s})`;
     box.classList.toggle('zoomed', v.s > 1.01);
   };
+  // 剛打開時整張圖剛好放得進畫面；小圖最多先放到兩倍
+  const fitImage = () => {
+    if (!img.naturalWidth) return;
+    const p = getComputedStyle(stage);
+    const W = stage.clientWidth - parseFloat(p.paddingLeft) - parseFloat(p.paddingRight);
+    const H = stage.clientHeight - parseFloat(p.paddingTop) - parseFloat(p.paddingBottom);
+    const k = Math.min(W / img.naturalWidth, H / img.naturalHeight, 2);
+    img.style.width = `${img.naturalWidth * k}px`;
+    img.style.height = `${img.naturalHeight * k}px`;
+  };
+  img.addEventListener('load', fitImage);
   const layout = () => ({ w: pic.offsetWidth, h: pic.offsetHeight, cx: pic.offsetLeft + pic.offsetWidth / 2, cy: pic.offsetTop + pic.offsetHeight / 2, W: stage.clientWidth, H: stage.clientHeight });
   const rel = (x, y) => { const r = stage.getBoundingClientRect(), l = layout(); return [x - r.left - l.cx, y - r.top - l.cy]; };
 
@@ -99,7 +111,7 @@ export function lightbox(src, { alt = '照片', reversed = false, link = null } 
   }, { passive: false });
 
   const onKey = (e) => { if (e.key === 'Escape') close(); };
-  const onResize = () => show({ s: 1, x: 0, y: 0 }); // 手機轉向
+  const onResize = () => { fitImage(); show({ s: 1, x: 0, y: 0 }); }; // 手機轉向
   const before = document.activeElement;
   const hadLock = document.body.classList.contains('no-scroll');
   let closed = false;
@@ -120,6 +132,7 @@ export function lightbox(src, { alt = '照片', reversed = false, link = null } 
   window.addEventListener('resize', onResize);
   document.addEventListener('keydown', onKey);
   document.body.append(box);
+  img.src = src;
   document.body.classList.add('no-scroll');
   closeBtn.focus({ preventScroll: true });
   return close;
