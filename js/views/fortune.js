@@ -253,7 +253,6 @@ function gejuParas(c, t) {
   if (c.special) out.push(`你的命盤符合${c.geju}的條件，喜忌跟著${c.geju}走，不另外看調候（見上面「${c.geju}、喜用和忌神」）。`);
   out.push(fillT(F.how[G.how], { mz, hide: G.hide.join('、'), gan: G.base.gan, gan0: G.hide[0], god: G.base.god, pos: G.base.at ? POS_NAME[G.base.at.key] : '', name: G.name, luTail: F.luTail[G.base.god] || '' })
 );
-  if (!c.special) out.push(`${G.name}的特質：${t.geju[G.name]}`);
   const lst = (a) => a.join('、');
   if (G.base.god === '劫財') out.push(fillT(F.ren, { name: G.name }));
   else if (G.kind === 'lu') out.push(G.use ? fillT(F.luUse.some, { use: G.use, po: G.po.length ? lst(G.po) : '把它剋掉的十神' }) : F.luUse.none);
@@ -709,9 +708,9 @@ function joinSame(a, b) {
   if (!ra || ra !== rb) return a + b;
   return a.replace(/。$/, '；') + '同時' + b.replace(SAME_ROOT, '');
 }
-/** 八字本命的六類：看各組十神透出、藏支或沒有，感情另看配偶星、日支和桃花 */
+/** 八字本命的六類：每一類先寫一段平常的樣子（依日支、格局、財星、比劫、身強弱、印和食傷），再接一兩句命盤裡的細節 */
 function baziNatalCats(c, t) {
-  const T = t.cat;
+  const T = t.cat, N = t.nb;
   const POSN = { year: '年干', month: '月干', time: '時干' };
   const others = c.pillars.filter((p) => p.key !== 'day');
   const stateOf = (grp) => {
@@ -719,75 +718,70 @@ function baziNatalCats(c, t) {
     const hide = c.pillars.filter((p) => GROUP[tenGodOf(c, HIDE[p.zhi][0])] === grp);
     if (tou.length) return { k: 'tou', gods: [...new Set(tou.map((p) => p.ganGod))].join('、'), pos: tou.map((p) => POSN[p.key]).join('、') };
     if (hide.length) return { k: 'hide', gods: [...new Set(hide.map((p) => tenGodOf(c, HIDE[p.zhi][0])))].join('、') };
-    const faint = c.pillars.flatMap((p) => HIDE[p.zhi].slice(1)).filter((g) => GROUP[tenGodOf(c, g)] === grp);
-    if (faint.length) return { k: 'faint', gods: [...new Set(faint.map((g) => tenGodOf(c, g)))].join('、') };
-    return { k: 'none' };
+    return { k: 'weak' };
   };
   const jOf = (grp) => (c.fav.includes(grp) ? 'fav' : c.unfav.includes(grp) ? 'unfav' : 'mid');
-  // 藏在地支但份量是全盤最多的一組，照「明顯」來寫，免得跟十神的份量說法相反
-  const gw = godWeights(c).w, top = Object.entries(gw).sort((a, b) => b[1] - a[1])[0][0];
-  const line = (grp) => {
-    const st = stateOf(grp);
-    const strong = st.k === 'hide' && grp === top;
-    const head = T.state[strong ? 'hideStrong' : st.k].replace('{gods}', st.gods || '').replace('{pos}', st.pos || '').replace('{grp}', grp);
-    return `${head}：${T.grp[grp][strong ? 'tou' : st.k]}${st.k === 'none' || st.k === 'faint' ? '。' : T.judge[jOf(grp)].replace('{grp}', grp)}`;
-  };
-  const tone = { 感情: 0, 工作: 0, 財務: 0, 人際: 0, 健康: 0, 自我: 0 }, toneN = { ...tone };
-  const pr = Object.fromEntries(Object.keys(tone).map((k) => [k, []])), nr = Object.fromEntries(Object.keys(tone).map((k) => [k, []]));
-  const up = (cat, n, why) => { if (n > 0) { tone[cat] += n; if (why) pr[cat].push(why); } else { toneN[cat] += n; if (why) nr[cat].push(why); } };
-  const tj = (cat, j, g) => { const R = g && T.why[g]; if (j === 'fav') up(cat, 1, R?.fav); if (j === 'unfav') up(cat, -1, R?.unfav); };
+  const gw = godWeights(c).w;
   const POSZ = { year: '年支', month: '月支', day: '日支', time: '時支' };
   const ss = shenshaZhi(c), whereOf = (star) => c.pillars.filter((p) => (ss[star] || []).includes(p.zhi)).map((p) => `${POSZ[p.key]}（${p.zhi}）`).join('、');
-  // 格局的條件寫成「名稱（意思）」：格局那一區已經有整句，這裡不重抄
-  const gx = (k) => { const ok = t.gejuFull.okExpl[k]; if (ok) { const [n, ...r] = ok.split('，'); return r.length ? `${n}（${r.join('，')}）` : n; } const bd = t.gejuFull.badExpl[k]; return bd ? `${bd.split('：')[0]}（${bd.split('：').slice(1).join('：')}）` : ''; };
-  const money = (k) => /財/.test(k);
-  const cats = Object.fromEntries(['感情', '工作', '財務', '人際', '健康', '自我'].map((k) => [k, { key: k, by: T.by[k], paras: [] }]));
-  // 感情
-  const gd = c.birth?.gender;
-  const L = cats['感情'];
+  const fillS = (x, st, j) => x.replace('{gods}', st.gods || '').replace('{where}', st.pos || '').replace('{j}', N.jTag[j] || '');
+  const cat = (key, by, [text, adv], extra = [], tails = null) => ({ key, by, paras: [[text, ...extra.filter(Boolean)].join(''), `建議：${adv}。`], flat: false, ...(tails ? { single: tails[0], partner: tails[1] } : {}) });
+  const out = [];
+  // 感情：日支本氣的十神寫平常的樣子，再接配偶星、桃花、日支被沖合
+  const day = c.pillars[2], dg = tenGodOf(c, HIDE[day.zhi][0]), gd = c.birth?.gender;
+  const lv = [];
   if (gd === '男' || gd === '女') {
-    const sg = gd === '女' ? '官殺' : '財';
-    const st = stateOf(sg);
-    L.paras.push(T.spouseState[st.k].replace('{spouse}', T.spouse[gd]).replace('{where}', st.pos || '').replace('{gods}', st.gods || '') + (st.k === 'none' || st.k === 'faint' ? '' : T.spouseJudge[jOf(sg)]));
-    Object.assign(L, { single: T.spouseTail[st.k].s, partner: T.spouseTail[st.k].p });
-  } else Object.assign(L, { by: T.byNoGender, single: T.noGenderTail.s, partner: T.noGenderTail.p });
-  if (c.hasTime || c.pillars[2]) { const d = c.pillars[2]; L.paras.push(T.day.replace('{zhi}', d.zhi).replace('{main}', HIDE[d.zhi][0]).replace('{god}', tenGodOf(c, HIDE[d.zhi][0]))); }
-  const peach = (shenshaZhi(c)['桃花'] || []);
-  const pp = c.pillars.filter((p) => peach.includes(p.zhi));
-  if (pp.length) L.paras.push(T.peach.replace('{where}', pp.map((p) => `${p.name}（${p.zhi}）`).join('、')));
-  if (!(gd === '男' || gd === '女')) L.paras.push(T.noGender);
-  // 感情：日支被沖合刑害、在三合裡；女命食傷重又見官殺
-  const day = c.pillars[2];
-  if (c.hasTime || day) for (const r of natalRelations(c).filter((x) => x.a === day || x.b === day || x.ps?.includes(day))) {
-    const o = r.a === day ? r.b : r.a, j = r.group ? jOf(r.group) : 'mid';
-    const tx = T.dayRel[r.kind === 'zixing' ? 'xing' : r.kind];
-    if (!tx) continue;
-    L.paras.push(tx.replace('{z}', day.zhi).replace('{o}', o ? `${POSZ[o.key]}${o.zhi}` : '').replace('{d}', o ? t.pillarDomain?.[o.key] || '家人和工作' : '').replace('{zs}', (r.ps || []).filter((p) => p !== day).map((p) => p.zhi).join('、')).replaceAll('{el}', r.el || '').replace('{g}', r.group || '').replace('{j}', T.dayJ[j]));
-    const kn = T.relName[r.kind] || '';
-    if (r.kind === 'chong' || r.kind === 'xing' || r.kind === 'hai') up('感情', -1, T.why.dayBad.replace('{k}', kn)); else if (j !== 'mid') up('感情', j === 'fav' ? 1 : -1, T.why[j === 'fav' ? 'dayGood' : 'dayPull'].replace('{k}', kn).replace('{el}', r.el || ''));
+    const sg = gd === '女' ? '官殺' : '財', st = stateOf(sg), j = jOf(sg);
+    lv.push(st.k === 'weak' ? N.spouseSt.weak.replace('{sp}', N.spouse[gd]) : N.spouseSt[st.k].replace('{sp}', N.spouse[gd]).replace('{gods}', st.gods).replace('{where}', st.pos || '').replace('{j}', N.spouseJ[st.k][j]));
   }
-  if (gd === '女' && gw['食傷'] >= 1.5 && gw['官殺'] > 0) { L.paras.push(T.shangJian); up('感情', -1, T.why.shangJian); }
-  if (gd === '男' || gd === '女') tj('感情', jOf(gd === '女' ? '官殺' : '財'), 'spouse');
-  // 工作、財務：格局講進來（成格的條件、破格的地方），跟錢有關的放財務
-  const A = c.gejuA || { ok: [], bad: [] };
-  const okW = [...A.ok, ...A.bad].filter((k) => !money(k) && gx(k)), okM = [...A.ok, ...A.bad].filter((k) => money(k) && gx(k));
-  cats['工作'].paras.push(line('官殺'), okW.length ? T.gejuWork.replace('{geju}', c.geju).replace('{items}', okW.map(gx).join('；')) : T.gejuPlain.replace('{geju}', c.geju));
-  tj('工作', jOf('官殺'), '官殺'); if (A.status === 'cheng') up('工作', 1, T.why.cheng.replace('{geju}', c.geju)); if (A.status === 'po') up('工作', -1, T.why.po.replace('{geju}', c.geju));
-  cats['財務'].paras.push(line('財'), ...(okM.length ? [`命盤有${okM.map(gx).join('、')}。`] : []));
-  tj('財務', jOf('財'), '財'); for (const k of okM) up('財務', A.ok.includes(k) ? 1 : -1, `命盤有${gx(k).split('（')[0]}`);
-  cats['人際'].paras.push(line('比劫'), ...(whereOf('天乙貴人') ? [T.guiren.replace('{where}', whereOf('天乙貴人'))] : []));
-  tj('人際', jOf('比劫'), '比劫'); if (whereOf('天乙貴人')) up('人際', 1, T.why.guiren);
-  cats['健康'].paras.push(c.special ? T.health.special.replace('{geju}', c.geju) : T.health[c.strength]);
-  if (c.strength === 'balanced') up('健康', 1, T.why.balanced); if (c.strength === 'weak') up('健康', -1, T.why.weak);
-  cats['自我'].paras.push(line('印'), line('食傷'), ...['華蓋', '文昌', '驛馬'].filter(whereOf).map((k) => T.selfStar[k].replace('{where}', whereOf(k))));
-  tj('自我', jOf('印'), '印'); tj('自我', jOf('食傷'), '食傷');
-  // 結論放最前面
-  for (const k of Object.keys(cats)) {
-    const p = tone[k], n = toneN[k], ty = p && n ? 'mix' : p ? 'pos' : n ? 'neg' : 'mid';
-    const jn = (a) => a.slice(0, ty === 'mix' ? 1 : 2).join('；');
-    cats[k].paras.unshift(T.sum[ty].replace('{a}', T.area[k]).replace('{p}', jn(pr[k])).replace('{n}', jn(nr[k])));
-  }
-  return Object.values(cats);
+  const peach = (ss['桃花'] || []), pp = c.pillars.filter((p) => peach.includes(p.zhi));
+  if (pp.length) lv.push(T.peach.replace('{where}', pp.map((p) => `${p.name}（${p.zhi}）`).join('、')));
+  const r0 = natalRelations(c).find((x) => (x.a === day || x.b === day || x.ps?.includes(day)) && T.dayRel[x.kind === 'zixing' ? 'xing' : x.kind]);
+  if (r0) { const o = r0.a === day ? r0.b : r0.a, j = r0.group ? jOf(r0.group) : 'mid'; lv.push(T.dayRel[r0.kind === 'zixing' ? 'xing' : r0.kind].replace('{z}', day.zhi).replace('{o}', o ? `${POSZ[o.key]}${o.zhi}` : '').replace('{d}', o ? t.pillarDomain?.[o.key] || '家人和工作' : '').replace('{zs}', (r0.ps || []).filter((p) => p !== day).map((p) => p.zhi).join('、')).replaceAll('{el}', r0.el || '').replace('{g}', r0.group || '').replace('{j}', T.dayJ[j])); }
+  if (gd === '女' && gw['食傷'] >= 1.5 && gw['官殺'] > 0) lv.push(T.shangJian);
+  if (!(gd === '男' || gd === '女')) lv.push(T.noGender);
+  const L = N.love[dg];
+  out.push(cat('感情', N.byLove, [N.loveLead.replace('{zhi}', day.zhi).replace('{god}', dg) + L[0], L[1]], lv.slice(0, 2), N.loveTail[dg]));
+  // 工作：格局寫平常的樣子，再接官殺和成格、破格
+  const gg = c.special ? null : c.gejuA?.base?.god;
+  const W = gg ? N.work[gg] : N.work[c.special?.kind === 'congStrong' ? '比肩' : '偏財'];
+  const ws = stateOf('官殺'), wj = jOf('官殺');
+  const A = c.gejuA || {};
+  out.push(cat('工作', N.byWork, W, [ws.k === 'weak' ? N.workSt.weak : fillS(N.workSt[ws.k][wj], ws, wj), !c.special && N.gejuSt[A.status] ? N.gejuSt[A.status].replace('{geju}', c.geju) : '']));
+  // 財務：財星透、藏、不明顯，再接比劫、食傷或印
+  const ms = stateOf('財'), mj = jOf('財'), mk = ms.k === 'weak' ? 'weak' : ms.k + (mj === 'unfav' ? 'U' : '');
+  const mm = gw['比劫'] >= 2.5 && ms.k !== 'weak' ? 'bijie' : gw['食傷'] >= 0.8 && gw['財'] >= 0.8 && jOf('食傷') !== 'unfav' ? 'shishang' : gw['印'] >= 2 && ms.k === 'tou' ? 'yin' : '';
+  out.push(cat('財務', N.byMoney, N.money[mk].map((x, i) => (i ? x : fillS(x, ms, mj))), [mm ? N.moneyMod[mm] : '']));
+  // 人際：比劫透、藏、不明顯，再接貴人或傷官
+  const fs = stateOf('比劫'), fj = jOf('比劫'), fk = fs.k === 'weak' ? 'weak' : fs.k + (fj === 'unfav' ? 'U' : '');
+  const shang = (gw['食傷'] >= 2 && c.pillars.some((p) => p.ganGod === '傷官' || tenGodOf(c, HIDE[p.zhi][0]) === '傷官'));
+  out.push(cat('人際', N.byFriend, N.friend[fk].map((x, i) => (i ? x : fillS(x, fs, fj))), [whereOf('天乙貴人') ? N.friendMod.guiren.replace('{where}', whereOf('天乙貴人')) : shang ? N.friendMod.shang : '']));
+  // 健康：身強弱，再接份量最重的五行
+  const tot = c.dist.reduce((a, d) => a + d.v, 0), big = [...c.dist].sort((a, b) => b.v - a.v)[0];
+  const hk = c.special ? 'special' : c.strength;
+  out.push(cat('健康', N.byHealth, N.health[hk], [big && big.v / tot >= 0.3 ? N.healthEl[big.el] : '']));
+  // 自我：印和食傷哪一組份量重
+  const yw = gw['印'] || 0, sw = gw['食傷'] || 0;
+  const sk0 = yw < 0.8 && sw < 0.8 ? 'low' : yw >= sw ? 'yin' : 'shi', sgp = sk0 === 'yin' ? '印' : '食傷', sj = jOf(sgp);
+  const sst = sk0 === 'low' ? {} : stateOf(sgp), sk = sk0 === 'low' ? 'low' : sk0 + (sj === 'unfav' ? 'U' : '');
+  const st1 = ['華蓋', '文昌', '驛馬'].find(whereOf);
+  out.push(cat('自我', N.bySelf, N.self[sk].map((x, i) => (i ? x : x.replace('{gods}', sst.gods || sgp).replace('{j}', N.jTag[sj] || ''))), [st1 ? T.selfStar[st1].replace('{where}', whereOf(st1)) : '']));
+  return out;
+}
+/** 八字本命開頭的「你這個人」：日主、月令和身強弱、格局、四柱、適合的生活方式合成一段 */
+const N_ME = (t) => t.nb.meTitle;
+function baziMe(c, t) {
+  const N = t.nb, J = (g) => (c.fav.includes(g) ? 1 : c.unfav.includes(g) ? -1 : 0);
+  const p1 = `${N.dmLead.replace('{dm}', c.dm).replace('{el}', c.dmElement)}${t.dayMaster[c.dm]}${N.dm[c.dm]}`;
+  const mz = c.pillars[1].zhi;
+  const p2 = N.season.replace('{season}', `${t.season[mz]}（月令${mz}）`).replace('{str}', N.str[c.special ? 'special' : c.strength].replace('{geju}', c.geju));
+  const gj = c.special ? N.gejuSpecial.replace('{geju}', c.geju) : N.geju[c.geju] || '';
+  const sc = c.pillars.filter((p) => p.key !== 'day').map((p) => ({ p, v: J(GROUP[p.ganGod]) + J(GROUP[tenGodOf(c, HIDE[p.zhi][0])]) }));
+  const best = sc.find((x) => x.v === 2), worst = sc.find((x) => x.v === -2), dn = (x) => `${x.p.name}（${t.pillarDomain[x.p.key]}）`;
+  const pil = best && worst ? N.pil.both : best ? N.pil.best : worst ? N.pil.worst : '';
+  const p3 = pil.replace('{best}', best ? best.p.name : '').replace('{bd}', best ? t.pillarDomain[best.p.key] : '').replace('{worst}', worst ? worst.p.name : '').replace('{wd}', worst ? t.pillarDomain[worst.p.key] : '');
+  const life = c.fav[0] && N.life[c.fav[0]] ? N.life[c.fav[0]] : '';
+  return [p1, p2 + gj, p3 + life].filter(Boolean);
 }
 function baziNatal(c, t, sys) {
   const pt = sys.texts;
@@ -808,8 +802,8 @@ function baziNatal(c, t, sys) {
 
   const mz = c.pillars[1].zhi;
   const ws = wangShuai(c.dm, mz);
+  out.push(...block(N_ME(t), ...baziMe(c, t).map((x) => para(x))));
   out.push(...block(`日主：${c.dm}${c.dmElement}`,
-    para(t.dayMaster[c.dm]),
     para(`月令是${mz}（${t.season[mz]}）：${t.dmMonth[c.dm][mz]}`),
     para(`月令對${c.dm}${c.dmElement}是「${ws}」：${t.wangshuai[ws].replace(/^.：/, '')}`),
     tiaohouLine(c) ? para(tiaohouLine(c)) : null,
@@ -876,7 +870,7 @@ function baziNatal(c, t, sys) {
       const bg = tenGodOf(c, HIDE[p.zhi][0]);
       const lines = [];
       if (p.key === 'day') {
-        lines.push(para(`天干是日主（你自己），地支${p.zhi}的本氣是${bg}${tagJ(c, bg)}。${t.dayBranch[p.zhi].replace(/^日支(.)：/, '日支$1（夫妻宮）：')}${t.pillarGroup.day[GROUP[bg]]}`));
+        lines.push(para(`天干是日主（你自己），地支${p.zhi}的本氣是${bg}${tagJ(c, bg)}。${t.dayBranch[p.zhi].replace(/^日支(.)：/, '日支$1（夫妻宮）：')}${t.nb.dayPillarLove}`));
       } else {
         const sg = p.ganGod;
         lines.push(para(`天干${sg}${tagJ(c, sg)}、地支本氣${bg}${tagJ(c, bg)}。${GROUP[bg] !== GROUP[sg] ? joinSame(t.pillarGroup[p.key][GROUP[sg]], t.pillarGroup[p.key][GROUP[bg]]) : t.pillarGroup[p.key][GROUP[sg]]}`));
